@@ -12,6 +12,7 @@ const HallRunLib = (function (root: any) {
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   const G: typeof RallyGameLib = node ? require!('../rallygame.js') : root.RallyGame;
   const Fs: typeof FirstStageLib = node ? require!('../firststage.js') : root.FirstStage;
+  const Rec: typeof RallyRecordsLib = node ? require!('../rallyrecords.js') : root.RallyRecords;
   type Hall = ReturnType<typeof H.create>;
   const TICK_MS = 20,
     CHECK_MS = 400, // a checkpoint this long after a change
@@ -125,6 +126,8 @@ const HallRunLib = (function (root: any) {
     by?: string;
     /** lines of the audit trail that are saved already */
     savedAudit?: number;
+    /** lines before that one that are not saved (their ids) */
+    unsavedAudit?: readonly string[];
     /** is told of every look at the timing: when, and how long it took (screenmeter.ts) */
     meter?: { frame(t: number, ms: number): void };
   }) {
@@ -151,8 +154,8 @@ const HallRunLib = (function (root: any) {
     const entry = (id: string | null | undefined) => (id ? hall.event().entries.find(e => e.entryId === id) || null : null);
 
     // ---- saving ----
-    // One save after the other, the event before its runs. A save that fails stays at the head and is tried again; the results are put in a file at the
-    // first failure. One that is refused for good (retry: false) is left out, or nothing after it would be saved.
+    // One save after the other, the event before its runs. A save that fails stays at the head and is tried again. While something is not saved, all of it
+    // is in a file, which is written again whenever more is waiting. One that is refused for good (retry: false) is left out, or nothing after it would be saved.
     type Job =
       | { what: 'event'; save: SF.HallEventSave }
       | { what: 'run'; save: SF.HallRunSave }
@@ -161,25 +164,42 @@ const HallRunLib = (function (root: any) {
       refused: Job[] = [];
     let working: Promise<void> | null = null,
       failing = false,
-      retryTimer: any = null; // any: as timer
+      retryTimer: any = null, // any: as timer
+      asked = 0, // how many saves there were
+      inFile = -1, // and how many when the file with what is not saved was written
+      file = '', // its path ('' : there is none, or it could not be written)
+      fileKey = '';
+    const late = new Set(opts.unsavedAudit || []);
+    const add = (j: Job) => {
+      jobs.push(j);
+      asked++;
+    };
     const newKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
     const unsaved = () => (failing ? jobs.length : 0) + refused.length;
     async function rescue() {
       const lost = [...refused, ...jobs],
-        runs = new Map<string, SF.RallyRunRecord>();
+        now = asked;
+      if (!lost.length || inFile === now) return; // (all of it is in the file)
+      const runs = new Map<string, SF.RallyRunRecord>();
       for (const j of lost) {
         const id = j.what === 'run' ? j.save.run.runId : j.what === 'correction' ? j.save.runId : '',
           run = hall.runs().find(r => r.runId === id);
         if (run) runs.set(id, run);
       }
       try {
-        await store.rescue({
+        const { context, rulebook } = hall.snapshot();
+        file = await store.rescue({
+          key: (fileKey ||= newKey()),
+          ...(context === 'practice' ? { context } : {}),
           event: hall.event(),
-          rulebook: hall.snapshot().rulebook,
+          rulebook,
           runs: [...runs.values()],
           audit: lost.flatMap(j => j.save.audit)
         });
+        inFile = now;
       } catch (e) {
+        file = '';
+        inFile = -1;
         console.error('Hall Control could not put the results in a file:', e);
       }
     }
@@ -192,8 +212,7 @@ const HallRunLib = (function (root: any) {
           if (failing) touch();
           failing = false;
         } catch (e) {
-          const first = !failing,
-            whole = j.what === 'correction' && hall.runs().find(r => r.runId === j.save.runId);
+          const whole = j.what === 'correction' && hall.runs().find(r => r.runId === j.save.runId);
           // (a correction the storage cannot place, because it has another state of this run: the whole run is sent instead)
           if (whole && (e as { retry?: boolean })?.retry === false) {
             jobs[0] = {
@@ -210,11 +229,16 @@ const HallRunLib = (function (root: any) {
             continue;
           }
           failing = true;
-          if (first) await rescue();
+          await rescue();
           clearTimeout(retryTimer);
           if (!closed) retryTimer = setTimeout(work, RETRY_MS);
           return;
         }
+      }
+      // (everything is saved: what fails after this gets a file of its own)
+      if (!refused.length) {
+        inFile = -1;
+        file = fileKey = '';
       }
     }
     function work(): Promise<void> {
@@ -225,6 +249,18 @@ const HallRunLib = (function (root: any) {
       jobs.unshift(...refused.splice(0));
       return work();
     };
+    /** before the rally or the app closes: tries everything once more, and puts what is still not saved in the file. '' or what to tell the Director */
+    async function secure(): Promise<string> {
+      if (unsaved()) await retry();
+      await saved();
+      if (unsaved()) await rescue();
+      return notSaved();
+    }
+    /** '' or why not everything is saved, and where it is */
+    const notSaved = () =>
+      unsaved()
+        ? `${lastError || 'Some results are not saved.'}\n\n${file && inFile === asked ? `What could not be saved was put in a file in the rescued results folder: ${file.split(/[\\/]/).pop()}` : 'It could not be put in a file either.'}` // prettier-ignore
+        : '';
     // The service stops of the game systems go with the event. They follow from the results too (the automatic service of a car that went on), so a
     // run that changes them saves the event as well.
     let lastService = '';
@@ -243,13 +279,13 @@ const HallRunLib = (function (root: any) {
       const rows = serviceNow();
       return rows ? JSON.stringify(rows) !== lastService : lastService !== '' && lastService !== '[]';
     };
-    const saveEvent = (audit: SF.RallyAuditEntry[]) => void jobs.push({ what: 'event', save: { saveKey: newKey(), event: structuredClone(hall.event()), rulebook: hall.snapshot().rulebook, audit, ...serviceRows() } }); // prettier-ignore
+    const saveEvent = (audit: SF.RallyAuditEntry[]) => add({ what: 'event', save: { saveKey: newKey(), event: structuredClone(hall.event()), rulebook: hall.snapshot().rulebook, audit, ...serviceRows() } }); // prettier-ignore
     function persist(changedRuns: readonly string[]) {
       const all = new Map(hall.runs().map(r => [r.runId, r])),
         runs = [...new Set(changedRuns)]
           .map(id => all.get(id))
           .filter((r): r is SF.RallyRunRecord => !!r && (r.accepted || r.corrections.length > 0 || savedRuns.has(r.runId))),
-        lines = structuredClone(hall.audit().slice(savedAudit)),
+        lines = structuredClone(hall.audit().filter((a, i) => i >= savedAudit || late.has(a.id))),
         // (a line goes with the save of its run, and so does an older one it undid; the others go with the event)
         mine = (id: string) => { const own = lines.filter(l => l.runId === id); return [...structuredClone(hall.audit().filter(a => a.undoneBy && own.some(l => l.id === a.undoneBy) && !own.some(l => l.id === a.id))), ...own]; }, // prettier-ignore
         rest = lines.filter(l => !runs.some(r => r.runId === l.runId));
@@ -261,12 +297,13 @@ const HallRunLib = (function (root: any) {
           base = { saveKey: newKey(), eventId: hall.event().id, audit: mine(r.runId) };
         // (one correction more and nothing else: only that one is saved)
         if (was && was.attempts === now.attempts && now.corrections === was.corrections + 1)
-          jobs.push({ what: 'correction', save: { ...base, runId: r.runId, correction: structuredClone(r.corrections[r.corrections.length - 1]) } }); // prettier-ignore
+          add({ what: 'correction', save: { ...base, runId: r.runId, correction: structuredClone(r.corrections[r.corrections.length - 1]) } }); // prettier-ignore
         else if (!was || was.attempts !== now.attempts || was.corrections !== now.corrections || base.audit.length)
-          jobs.push({ what: 'run', save: { ...base, run: structuredClone(r) } });
+          add({ what: 'run', save: { ...base, run: structuredClone(r) } });
         savedRuns.set(r.runId, now);
       }
       savedAudit = hall.audit().length;
+      late.clear();
       lastEvent = hall.event();
       work();
     }
@@ -568,6 +605,12 @@ const HallRunLib = (function (root: any) {
         })
         .catch(e => console.error('Hall Control could not read the records:', e));
     }
+    /** saves the event and these runs once more, without a hall that runs */
+    function saveAgain(changed: readonly string[]) {
+      for (const id of changed) savedRuns.delete(id);
+      saveEvent([]);
+      persist(changed);
+    }
     async function stop(forget = false) {
       if (!forget) await checkpoint();
       closed = true;
@@ -631,6 +674,11 @@ const HallRunLib = (function (root: any) {
       say,
       checkpoint,
       retry,
+      secure,
+      notSaved,
+      /** what is not saved is in a file */
+      filed: () => !!file && inFile === asked,
+      saveAgain,
       unsaved,
       saveError: () => lastError,
       saved,
@@ -644,15 +692,122 @@ const HallRunLib = (function (root: any) {
     };
   }
 
-  // A hall from its checkpoint, after a crash or a restart. Nobody timed the cars while the app was closed: a countdown, a practice or an armed car goes
-  // back to "called", and a car that was running gets a re-run (its time can still be typed from a stopwatch).
+  // What a run says about itself, apart from what the storage and the hall must have in common (RallyRecords.behind)
+  const stateOf = (r: SF.RallyRunRecord) => JSON.stringify([shapeOf(r), r.accepted, r.status, !!r.base]);
+  const notesOf = (r: SF.RallyRunRecord) => r.attempts.reduce((n, a) => n + a.notes.length + a.raw.filter(c => c.undone).length + (a.penalties || []).length, 0); // prettier-ignore
+  const lineOf = ({ id: _id, undoneBy: _undoneBy, ...line }: SF.RallyAuditEntry) => Rec.sorted(line);
+  // a desk whose car has another run in the storage than in the checkpoint
+  function bringOn(d: SF.RallyDeskData, r: SF.RallyRunRecord) {
+    const a = r.attempts.find(x => x.n === d.attempt),
+      clear = { held: false, nextCallUs: null, practiceEndUs: null, lightAt: null, noGreenUs: null, warned: false, graceUs: null, echoUs: null, acceptUs: null }; // prettier-ignore
+    if (r.accepted) Object.assign(d, clear, { state: 'Idle', entryId: null, attempt: null, lateOffer: false, calls: 0 });
+    else if (r.status) {
+      if (!['Finished', 'MaxTime', 'DNF'].includes(d.state)) Object.assign(d, clear, { state: r.status === 'MT' ? 'MaxTime' : r.status === 'DNF' ? 'DNF' : 'Finished', attempt: r.counting }); // prettier-ignore
+    } else if (d.attempt !== null && a?.end !== 'open') Object.assign(d, clear, { state: 'Void', attempt: null });
+  }
+  /**
+   * The checkpoint and the storage are written one after the other, and one of the two can fail: after a crash either can be behind. This puts them
+   * together: of every run the one that is further on, every line of the audit trail once, and the newest event. `stored`: the event as the storage has it,
+   * null when it has nothing of it, left out when the checkpoint is all there is to go by. changed: the runs the storage does not have like this;
+   * unsaved: the audit lines it does not have; other: the runs of which the storage has another result, which stays (a stored run is never replaced).
+   */
+  function merge(c: SF.HallCheckpoint, stored?: SF.RallyHallSnapshot | null) {
+    const snapshot = structuredClone(c.snapshot),
+      changed: string[] = [],
+      other: string[] = [];
+    if (stored === undefined) return { snapshot, changed, unsaved: [] as string[], other };
+    const there = structuredClone(stored),
+      has = new Map((there?.runs || []).map(r => [r.runId, r])),
+      taken = new Map<string, SF.RallyRunRecord>();
+    snapshot.runs = snapshot.runs.map(r => {
+      const s = has.get(r.runId);
+      if (!s) {
+        changed.push(r.runId);
+        return r;
+      }
+      const on = !Rec.behind(s, r),
+        back = !Rec.behind(r, s);
+      if (on && (!back || notesOf(r) >= notesOf(s))) {
+        if (!back || stateOf(r) !== stateOf(s)) changed.push(r.runId);
+        return r;
+      }
+      if (!back) other.push(r.runId);
+      taken.set(r.runId, s);
+      return s;
+    });
+    for (const [id, r] of has)
+      if (!snapshot.runs.some(x => x.runId === id)) {
+        snapshot.runs.push(r);
+        taken.set(id, r);
+      }
+
+    // the audit trail (a line can have another number in the storage: that one counts)
+    const left = new Map<string, SF.RallyAuditEntry[]>(),
+      number = new Map<string, string>(),
+      undone = new Map<string, string>(),
+      unsaved: SF.RallyAuditEntry[] = [];
+    for (const a of there?.audit || []) left.set(lineOf(a), [...(left.get(lineOf(a)) || []), a]);
+    const used = new Set(there?.audit.map(a => a.id));
+    let seq = Math.max(snapshot.seq, there?.seq || 0);
+    for (const a of snapshot.audit) {
+      const same = left.get(lineOf(a)) || [],
+        s = same.find(x => x.id === a.id) || same[0];
+      if (s) {
+        same.splice(same.indexOf(s), 1);
+        number.set(a.id, s.id);
+        if (s.undoneBy) undone.set(s.id, s.undoneBy);
+      } else {
+        if (used.has(a.id)) number.set(a.id, 'a' + ++seq);
+        // (of a result that is not taken over: its change cannot be undone on the other one)
+        if (a.runId && other.includes(a.runId)) delete a.correctionId;
+        unsaved.push(a);
+      }
+    }
+    for (const a of snapshot.audit) {
+      if (a.undoneBy) a.undoneBy = number.get(a.undoneBy) || a.undoneBy;
+      a.id = number.get(a.id) || a.id;
+      const by = undone.get(a.id);
+      if (by) a.undoneBy ??= by;
+    }
+    const more = [...left.values()].flat();
+    snapshot.audit.push(...(there?.audit || []).filter(a => more.includes(a)));
+    if (more.length && unsaved.length) snapshot.audit.sort((a, b) => a.wall - b.wall);
+    snapshot.seq = seq;
+    for (const a of more)
+      if (a.action === 'missedStageRun' && a.runId && !snapshot.realRun.includes(a.runId)) snapshot.realRun.push(a.runId);
+
+    // the event: that of the storage when it went on after the checkpoint, else that of the checkpoint with the cars and stages its runs need
+    if (there && more.length && !unsaved.length) Object.assign(snapshot, { event: there.event, rulebook: there.rulebook });
+    else if (there) {
+      const { event } = snapshot;
+      for (const e of there.event.entries) {
+        if (event.entries.some(x => x.entryId === e.entryId) || !snapshot.runs.some(r => r.entryId === e.entryId)) continue;
+        const group = event.groups.find(g => g.id === e.groupId),
+          cls = there.event.classes.find(x => x.id === e.classId);
+        event.entries.push({ ...e, groupId: group ? e.groupId : null });
+        if (group && !group.driverIds.includes(e.driverId)) group.driverIds.push(e.driverId);
+        if (cls && !event.classes.some(x => x.id === cls.id)) event.classes.push(cls);
+      }
+      const stages = there.event.stages.filter(s => !event.stages.some(x => x.stage === s.stage) && snapshot.runs.some(r => r.stage === s.stage)); // prettier-ignore
+      if (stages.length) event.stages = [...event.stages, ...stages].sort((a, b) => a.stage - b.stage);
+    }
+    for (const d of snapshot.desks) {
+      const r = d.entryId && taken.get(`${d.entryId}@${d.stage}`);
+      if (r) bringOn(d, r);
+    }
+    return { snapshot, changed, unsaved: unsaved.map(a => a.id), other };
+  }
+
+  // A hall from its checkpoint, after a crash or a restart, with what the storage has of it (merge). Nobody timed the cars while the app was closed: a
+  // countdown, a practice or an armed car goes back to "called", and a car that was running gets a re-run (its time can still be typed from a stopwatch).
   const STOPPED = 'the app stopped during the run';
-  function resume(c: SF.HallCheckpoint, nowUs: number, wall: number) {
-    const hall = H.restore(c.snapshot, nowUs),
+  function resume(c: SF.HallCheckpoint, nowUs: number, wall: number, stored?: SF.RallyHallSnapshot | null) {
+    const { snapshot, changed, unsaved, other } = merge(c, stored),
+      hall = H.restore(snapshot, nowUs),
       ctx: SF.RallyCtx = { nowUs: Math.max(nowUs, c.snapshot.nowUs), wall, by: 'System' },
-      savedAudit = c.snapshot.audit.length,
+      savedAudit = snapshot.audit.length,
       cars: { stage: number; entryId: string; was: 'running' | 'waiting' }[] = [];
-    if (hall.event().state === 'final') return { hall, savedAudit, cars };
+    if (hall.event().state === 'final') return { hall, savedAudit, cars, changed, unsaved, other };
     const busy = hall.event().stages.flatMap(s => (hall.desk(s.stage) ? [hall.desk(s.stage)] : [hall.desk(s.stage, 1), hall.desk(s.stage, 2)])).flatMap(d => (d ? [d.data] : [])); // prettier-ignore
     if (busy.some(d => !['Idle', 'CarCalled', 'Finished', 'MaxTime', 'DNF', 'Void', 'Closed'].includes(d.state))) hall.hallStop(ctx);
     for (const d of busy) {
@@ -670,7 +825,7 @@ const HallRunLib = (function (root: any) {
         cars.push({ stage: d.stage, entryId, was: 'waiting' });
       }
     }
-    return { hall, savedAudit, cars };
+    return { hall, savedAudit, cars, changed, unsaved, other };
   }
 
   // the announcement of the standings, as it is said
@@ -682,7 +837,7 @@ const HallRunLib = (function (root: any) {
       .join('. ')}.`; // prettier-ignore
   }
 
-  const api = { clock, create, resume, standingsText, words, STOPPED };
+  const api = { clock, create, merge, resume, standingsText, words, STOPPED };
   root.HallRun = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

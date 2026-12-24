@@ -128,6 +128,7 @@ if (!process.versions.electron) {
             ['plugin: start', plugin, `api.pluginsStart('check.one',(await api.pluginsList()).plugins[0]?.digest,true)`],
             ['timing device', '', `api.setSettings({timingHw:'ds'})`],
             ['delete the open rally', '', `api.rallyEventRemove({saveKey:'x:remove:1',eventId:HallControl.session().hall.event().id}).then(r=>{if(!r.ok)throw Error(r.error);return r})`],
+            ['merge two drivers', '', `api.mergeDrivers('one','two').then(r=>{if(r.unsupported)throw Error(r.reason);return r})`],
             ['delete its record', '', `api.remove('events',HallControl.session().hall.event().id)`]
           ]; // prettier-ignore
           for (const [what, f, code] of rows) {
@@ -276,6 +277,20 @@ if (!process.versions.electron) {
           const desk = await run(`const d=HallControl.session().hall.desk(1).data;return [d.state,d.entryId];`);
           say('stage 1 after going on', desk);
           check(desk[1] === was.running, 'the car that was driving is called again');
+          // a result that cannot be saved: the hall is closed with it, and closing the rally on Home saves it after all
+          const rows = await run(`const st=HallControl.store(),s=HallControl.session(),id=${JSON.stringify(was.running)}+'@1',old=[st.saveRun,st.saveEvent,st.saveCorrection],no=async()=>{throw Error('The disk is full.')};
+            st.saveRun=st.saveEvent=st.saveCorrection=no;
+            s.command(1,'typeTime',{us:50000000,reason:'stopwatch'});s.command(1,'accept');
+            const why=await s.secure(),stored=async()=>(await api.rallyRun(${JSON.stringify(was.event)},id))?.run?.accepted===true;
+            const before=await stored(),accepted=s.hall.runs().find(r=>r.runId===id).accepted;
+            await HallControl.close(true);const offered=HallControl.pending()?.eventId;
+            [st.saveRun,st.saveEvent,st.saveCorrection]=old;
+            await HallControl.dropCheckpoint();
+            return {why,before,accepted,offered,after:JSON.stringify(await api.rallyRun(${JSON.stringify(was.event)},id)).includes('"accepted":true'),left:await api.rallyCheckpointLoad(${JSON.stringify(was.event)})};`); // prettier-ignore
+          say('a result that could not be saved', { ...rows, left: !!rows.left });
+          check(/The disk is full/.test(rows.why) && /was put in a file/.test(rows.why), 'the hall says that it is not saved, and where it is');
+          check(rows.accepted && !rows.before && rows.offered === was.event, 'the rally that was closed with it is offered again');
+          check(rows.after && !rows.left, 'closing it on Home saves the result first');
           require('./qa-completion.cts').complete();
           app.exit(0);
         } else if (phase === 'crash') {

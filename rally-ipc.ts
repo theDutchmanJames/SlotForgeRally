@@ -123,18 +123,23 @@ function register({
   handle('runs', o => rally.read('runs', o));
   handle('home', o => rally.read('home', o));
   handle('run', (id, runId) => rally.read('run', id, runId));
+  const files = new Map<string, string>(); // the files of this run of the app, by the key of the hall
   handle('rescue', v => {
-    const r = rescueToFile(v, { folder: path.join(documents(), 'SlotForge Rally rescued results'), version: appVersion });
-    if (r.saved) showFile(r.path!);
+    const { key } = (v || {}) as { key?: unknown },
+      again = typeof key === 'string' ? files.get(key) : undefined,
+      r = rescueToFile(v, { folder: path.join(documents(), 'SlotForge Rally rescued results'), version: appVersion, ...(again ? { again } : {}) });
+    if (r.saved && r.path !== again) showFile(r.path!);
+    if (r.saved && typeof key === 'string' && key.length <= 160) files.set(key, r.path!);
     return r;
   }, true); // prettier-ignore
   return rally;
 }
 
-// Results that could not be saved go to an export file: Import adds them again, and what was saved after all is not added twice.
+// Results that could not be saved go to an export file: Import adds them again, and what was saved after all is not added twice. again: the file that this
+// hall wrote before, which gets all of it (the file as it was stays when that fails); one that somebody moved away is made anew.
 function rescueToFile(
   value: unknown,
-  o: { folder: string; version: string; now?: Date }
+  o: { folder: string; version: string; now?: Date; again?: string }
 ): { saved: boolean; path?: string; importable?: boolean; error?: string } {
   // prettier-ignore
   try {
@@ -143,7 +148,11 @@ function rescueToFile(
       day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
       base = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Rally'; // prettier-ignore -- eslint-disable-line no-control-regex
     fs.mkdirSync(o.folder, { recursive: true });
-    const target = require('./db').writeNew(o.folder, `${base} ${day}`, JSON.stringify(file));
+    const Database = require('./db'),
+      text = JSON.stringify(file),
+      over = !!o.again && fs.existsSync(o.again),
+      target = over ? o.again : Database.writeNew(o.folder, `${base} ${day}`, text);
+    if (over) Database.writeAtomic(target, text);
     return { saved: true, path: target, importable, ...(error ? { error } : {}) };
   } catch (error: unknown) {
     return { saved: false, error: (error as Error).message || String(error) };

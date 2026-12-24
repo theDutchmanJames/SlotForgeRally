@@ -443,6 +443,8 @@ declare namespace SF {
     checkpoints?: { wall: number; snapshot: RallyHallSnapshot }[];
   }
   interface RallyRescue {
+    /** made once for a series of saves that fail: with the same key the same file is written again */
+    key?: string;
     context?: RallyContext;
     event: RallyEvent;
     rulebook?: unknown;

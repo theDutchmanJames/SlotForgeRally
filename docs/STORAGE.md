@@ -56,7 +56,8 @@ car or a stage of them is deleted.
 - An accepted run is saved at once.
 - The whole hall is kept as a checkpoint less than a second after every change. After a crash, Home offers to go on. A car that was running then runs
   again, because nobody timed it, or its time is typed from a stopwatch.
-- If a save fails, Hall Control says so, goes on and tries again. The results are also put in a file in `Documents/SlotForge Rally rescued results`.
+- If a save fails, Hall Control says so, goes on and tries again. Everything that is not saved is also put in a file in `Documents/SlotForge Rally rescued results`; that file is written again whenever more is waiting.
+- After a crash the checkpoint and the stored rally are put together (`HallRun.merge`): of every run the one that is further on, every line of the audit trail once. A result that differs from the stored one never replaces it: the Director is told.
 - A simulated run (the demo, the virtual hall) is stored but never counts for records, personal bests or statistics.
 
 ## Backups, export and import

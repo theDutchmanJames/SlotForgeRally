@@ -732,6 +732,8 @@ test('a JSON backup and its restore: the same results, corrections, audit trail 
   fill(b);
   b.send('rallyEventSave', { context: 'practice', event: night('home-1') });
   b.send('rallyRunSave', { eventId: 'home-1', run: runOf('e1', 2, 25, DAY), setupName: 'Soft rears', conditions: 'dusty' });
+  const now = b.read('event', 'winter-3');
+  b.send('rallyEventSave', { event: now.event, rulebook: now.rulebook, service: [{ entryId: 'e7', loop: 1, card: { tyres: 'soft' }, minutes: 9, lateMin: 0, penaltySec: 0 }] }); // prettier-ignore
   b.store.rallyCheckpoint(null, plain(Load.fixture('now').rally.checkpoints[0].snapshot));
   const file = path.join(b.dir, 'backup.json');
   Bulk.exportLegacy(b.store, file);
@@ -861,6 +863,14 @@ test('results that could not be saved go to a file that Import reads back', asyn
     fs.existsSync = real;
   }
   assert.equal(fs.readFileSync(theirs, 'utf8'), 'theirs');
+  // the same hall again: its own file is written once more, with everything; one that was moved away is made anew
+  const more = { ...rescue, runs: f.runs.slice(0, 5) },
+    over = Ipc.rescueToFile(more, { folder, version: '0.1.0', now, again: two.path });
+  assert.deepEqual([over.path, JSON.parse(fs.readFileSync(two.path, 'utf8')).rally.events[0].runs.length], [two.path, 5]);
+  assert.equal(fs.readdirSync(folder).length, 4);
+  fs.renameSync(two.path, two.path + '.moved');
+  assert.equal(Ipc.rescueToFile(more, { folder, version: '0.1.0', now, again: two.path }).path, two.path);
+  fs.unlinkSync(two.path + '.moved');
   // a disk that is full leaves no half file
   const write = fs.writeFileSync;
   fs.writeFileSync = () => {
@@ -885,6 +895,169 @@ test('results that could not be saved go to a file that Import reads back', asyn
   assert.equal(Ipc.rescueToFile({}, { folder, version: '0.1.0' }).saved, false);
 });
 
+test('the app stops just after a result was saved, or while saves fail: the hall and the database agree again (the real storage)', async (t: Ctx) => {
+  const b = await open(t),
+    HallStore = require('../renderer/hall/hallstore.js'),
+    HallRun = require('../renderer/hall/hallrun.js'),
+    Hall = require('../renderer/rally/hall.js'),
+    scene = require('../tools/qa/fixtures/hall-scene.cts').at2043();
+  let down = false;
+  const svc = Ipc.service({ client: { request: async (op: string, ...a: Any[]) => { if (down && op === 'command') throw Error('disk I/O error'); return b.store[op](...a); }, receipt: async () => null }, records: { queue: async (fn: Any) => fn() } }), // prettier-ignore
+    api: Any = { rallyEventSave: (v: Any) => svc.write('rallyEventSave', 'save', v), rallyRunSave: (v: Any) => svc.write('rallyRunSave', 'save', v), rallyCorrectionAdd: (v: Any) => svc.write('rallyCorrectionAdd', 'save', v), rallyCheckpointSave: (v: Any) => svc.checkpoint(null, v), rallyCheckpointClear: (v: Any) => svc.checkpoint(v, null), rallyCheckpointLoad: (id: Any) => svc.read('checkpoint', id), rallyRescue: async () => ({ saved: true, path: 'x' }), rallyRecords: async () => [], rallyEvent: (id: Any) => svc.read('event', id), rallyStandingsInput: (id: Any, o: Any) => svc.read('standingsInput', id, o) }, // prettier-ignore
+    store = HallStore.app(api),
+    x = structuredClone(scene),
+    halls: Any[] = [];
+  const run = (hall: Any, us: number, wall: number, more = {}) => {
+    const s = HallRun.create({ hall, clock: HallRun.clock({ wall, us, rate: 0 }), store, ...more });
+    halls.push(s);
+    return s;
+  };
+  const resumed = async (c: Any, later: number) => {
+    const us = c.snapshot.nowUs + later * 1000,
+      r = HallRun.resume(c, us, x.wall + later, await store.loadEvent('winter-3')),
+      s = run(r.hall, us, x.wall + later, { savedAudit: r.savedAudit, unsavedAudit: r.unsaved });
+    s.start(r.changed);
+    await s.saved();
+    return { s, r };
+  };
+  const agree = (s: Any) => {
+    const runs = b.read('standingsInput', 'winter-3', { raw: true }).runs;
+    assert.equal(s.unsaved(), 0, s.saveError());
+    assert.deepEqual(runs.map((r: Any) => r.runId).sort(), s.hall.runs().filter((r: Any) => r.accepted || r.corrections.length).map((r: Any) => r.runId).sort()); // prettier-ignore
+    for (const r of runs) assert.deepEqual(r, plain(s.hall.runs().find((o: Any) => o.runId === r.runId)));
+    assert.deepEqual(b.read('event', 'winter-3').audit.map((a: Any) => a.id).sort(), s.hall.audit().map((a: Any) => a.id).sort()); // prettier-ignore
+  };
+  const one = run(Hall.restore(x.snapshot, x.snapshot.nowUs), x.snapshot.nowUs, x.wall);
+  one.start('all');
+  await one.saved();
+  await one.checkpoint();
+  const c = await store.loadCheckpoint('winter-3');
+  one.commands(4, ['stop', 'accept']);
+  await one.saved();
+  agree(one);
+  const us = b.read('run', 'winter-3', 'e12@4').result.shownUs,
+    two = await resumed(c, 60000);
+  assert.equal(two.s.hall.results().find((r: Any) => r.runId === 'e12@4').shownUs, us);
+  assert.deepEqual(
+    [two.r.changed.filter((id: string) => b.read('run', 'winter-3', id)), two.r.unsaved],
+    [[], []],
+    'nothing is saved twice'
+  );
+  agree(two.s);
+  // the other way round
+  down = true;
+  two.s.take(two.s.hall.correct('e12@4', { kind: 'editTime', value: { us: 55000000 }, reason: 'stopwatch' }, two.s.ctx()));
+  await two.s.saved();
+  await two.s.checkpoint();
+  assert.equal(two.s.unsaved() > 0, true);
+  down = false;
+  const three = await resumed(await store.loadCheckpoint(), 120000);
+  assert.equal(b.read('run', 'winter-3', 'e12@4').result.shownUs, 55000000);
+  agree(three.s);
+  for (const h of halls) await h.stop();
+});
+test('results of practice that could not be saved come back as practice', async (t: Ctx) => {
+  const b = await open(t),
+    HallRun = require('../renderer/hall/hallrun.js'),
+    HallStore = require('../renderer/hall/hallstore.js'),
+    Hall = require('../renderer/rally/hall.js'),
+    hall = Hall.create({ event: night('home-9'), runs: [runOf('e1', 2, 25, DAY)], nowUs: 1e6, wall: DAY, context: 'practice' }),
+    store = HallStore.memory({ fail: () => true }),
+    s = HallRun.create({ hall, clock: HallRun.clock({ wall: DAY, us: 1e6, rate: 0 }), store });
+  s.saveAgain(['e1@2']);
+  await s.secure();
+  await s.stop();
+  const [what] = store.rescued,
+    { path: file } = Ipc.rescueToFile({ ...what, runs: what.runs.map((run: Any) => ({ run })) }, { folder: path.join(b.dir, 'r'), version: '1' }); // prettier-ignore
+  assert.equal(b.store.command({ id: 'p', type: 'importItems', bundle: JSON.parse(fs.readFileSync(file, 'utf8')) }).rally, 1);
+  assert.equal(b.read('event', 'home-9').context, 'practice');
+  assert.equal(b.store.get('events', 'home-9'), null);
+});
+test('a rescued file with a late entry that was never saved: its runs come in with it, and so do the others', async (t: Ctx) => {
+  const b = await open(t),
+    f = tonight(Load.fixture('now')),
+    late = f.runs[0].run.entryId,
+    its = f.event.entries.find((x: Any) => x.entryId === late),
+    without = plain(f.event);
+  without.entries = without.entries.filter((x: Any) => x.entryId !== late);
+  // (its number was given to another car meanwhile, and its class is not in the stored event)
+  without.entries[0].no = its.no;
+  const highest = Math.max(...without.entries.map((x: Any) => x.no));
+  b.send('rallyEventSave', { event: without, rulebook: f.rulebook });
+  const runs = [f.runs[0], ...f.runs.filter((x: Any) => x.run.entryId !== late).slice(0, 2)],
+    { path: file, importable } = Ipc.rescueToFile({ event: f.event, rulebook: f.rulebook, audit: [], runs }, { folder: path.join(b.dir, 'r'), version: '1' }), // prettier-ignore
+    bundle = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(importable, true);
+  assert.deepEqual(b.store.command({ id: 'late', type: 'importItems', bundle }), { rally: 3 });
+  const e = b.read('event', 'winter-3').event,
+    there = e.entries.find((x: Any) => x.entryId === late);
+  assert.deepEqual([there.driverId, there.groupId, there.no], [its.driverId, its.groupId, highest + 1]);
+  assert.equal(e.entries.length, f.event.entries.length);
+  assert.deepEqual(b.read('run', 'winter-3', runs[0].run.runId).run, plain(runs[0].run));
+  // a stage that is not in the stored event comes along with the run that was driven on it
+  const short = plain(f.event),
+    on = f.runs[0].run.stage;
+  short.id = 'short';
+  short.stages = short.stages.filter((s: Any) => s.stage !== on);
+  b.send('rallyEventSave', { event: short, rulebook: f.rulebook });
+  const rally = { v: 1, events: [{ context: 'event', event: { ...f.event, id: 'short' }, rulebook: f.rulebook, runs: [f.runs[0]] }] };
+  assert.equal(b.store.command({ id: 'stage', type: 'importItems', bundle: { ...bundle, rally } }).rally, 1);
+  assert.deepEqual(b.read('event', 'short').event.stages.map((s: Any) => s.stage), f.event.stages.map((s: Any) => s.stage)); // prettier-ignore
+});
+test('an import into a rally that is here: a run that does not fit is left out and counted, the others come in', async (t: Ctx) => {
+  const b = await open(t),
+    f = tonight(Load.fixture('now')),
+    [one, two, three] = f.runs,
+    file = (event: Any, runs: Any[]) => ({ ...Load.bundle('now'), items: {}, customFields: {}, rally: { v: 1, events: [{ context: 'event', event, rulebook: f.rulebook, runs }] } }); // prettier-ignore
+  const other = plain(one);
+  other.run.corrections[0].by = 'Another computer';
+  b.send('rallyEventSave', { event: f.event, rulebook: f.rulebook });
+  b.send('rallyRunSave', { eventId: 'winter-3', run: other.run });
+  // the place of the second car is another car on the other computer
+  const theirs = plain(f.event);
+  Object.assign(theirs.entries.find((x: Any) => x.entryId === two.run.entryId), { driverId: 'x', driverName: 'Somebody', carId: 'y', carName: 'Something' }); // prettier-ignore
+  const third = f.runs.find((x: Any) => x.run.entryId !== two.run.entryId && x !== one) || three;
+  assert.deepEqual(b.store.command({ id: 'mixed', type: 'importItems', bundle: file(theirs, [one, two, third]) }), { rally: 1, _left: 2 });
+  assert.equal(b.read('run', 'winter-3', one.run.runId).run.corrections[0].by, 'Another computer', 'what is here stays');
+  assert.equal(b.read('run', 'winter-3', two.run.runId), null);
+});
+test('a rally that has not started here is taken over from a file as it was driven', async (t: Ctx) => {
+  const b = await open(t),
+    f = tonight(Load.fixture('now')),
+    before = { ...plain(f.event), state: 'setup', slot: 0, startWall: null, stages: f.event.stages.slice(0, 2) };
+  b.send('rallyEventSave', { event: before, rulebook: f.rulebook });
+  const bundle = { ...Load.bundle('now'), items: {}, customFields: {}, rally: { v: 1, events: [f] } };
+  assert.equal(b.store.command({ id: 'driven', type: 'importItems', bundle }).rally, f.runs.length);
+  assert.deepEqual(b.read('event', 'winter-3').event, plain(f.event));
+});
+test('two changes in the same millisecond are two lines of the audit trail, and one that comes again is not added twice', async (t: Ctx) => {
+  const b = await open(t),
+    line = (id: string, more: Any) => ({
+      id,
+      wall: DAY,
+      by: 'Director',
+      action: 'editEvent',
+      before: null,
+      after: null,
+      reason: '',
+      ...more
+    }),
+    audit = [line('a1', { after: { name: 'A' } }), line('a2', { after: { name: 'B' } }), line('a3', {}), line('a4', {})],
+    ids = () => b.read('event', 'n1').audit.map((a: Any) => a.id);
+  b.send('rallyEventSave', { event: night('n1'), audit });
+  assert.deepEqual(ids(), ['a1', 'a2', 'a3', 'a4']);
+  b.send('rallyEventSave', { event: night('n1'), audit: [...audit, audit[0]] });
+  assert.deepEqual(ids(), ['a1', 'a2', 'a3', 'a4']);
+});
+test('an export that is too big to be imported again is refused when it is made', async (t: Ctx) => {
+  const b = await open(t),
+    f = tonight(Load.fixture('now')),
+    long = 'x'.repeat(2.2e7),
+    event = (id: string) => ({ ...plain(f.event), id, stray: long });
+  for (const id of ['big-1', 'big-2']) b.send('rallyEventSave', { event: event(id), rulebook: null });
+  b.send('rallyRunSave', { eventId: 'big-1', run: { ...plain(f.runs[0].run), stray: 'x'.repeat(8e6) }, audit: [] });
+  assert.throws(() => Bulk.collect(b.store, { events: ['big-1', 'big-2'] }, false), /too big/);
+});
 test('a driver merged or removed: event results stay, practice goes with its driver', async (t: Ctx) => {
   const b = await open(t);
   b.store.command({ id: 'import', type: 'importItems', bundle: Load.bundle('final') });

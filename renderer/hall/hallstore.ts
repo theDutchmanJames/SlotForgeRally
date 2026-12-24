@@ -4,6 +4,7 @@
 const HallStoreLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const S: typeof RallyStageLib = typeof module !== 'undefined' ? require!('../rally/stage.js') : root.RallyStage;
+  const K: typeof RallyCorrectionsLib = typeof module !== 'undefined' ? require!('../rally/corrections.js') : root.RallyCorrections;
   const Rec: typeof RallyRecordsLib = typeof module !== 'undefined' ? require!('../rallyrecords.js') : root.RallyRecords;
   // the functions of `api` (preload.js: IPC rally:event-save, rally:run-save, …)
   const CALLS = {
@@ -47,7 +48,7 @@ const HallStoreLib = (function (root: any) {
         return e && x ? opened(e.event, e.rulebook, x.runs, e.audit, e.seq) : null;
       },
       saveCheckpoint: snapshot => write('saveCheckpoint', snapshot),
-      loadCheckpoint: async () => (await api[CALLS.loadCheckpoint]!()) || null,
+      loadCheckpoint: async eventId => (await api[CALLS.loadCheckpoint]!(eventId)) || null,
       clearCheckpoint: eventId => write('clearCheckpoint', eventId),
       async rescue(what) {
         const r = await api[CALLS.rescue]!({ ...what, runs: what.runs.map(run => ({ run })) });
@@ -59,6 +60,9 @@ const HallStoreLib = (function (root: any) {
   }
   // a hall that was not running: every desk is free
   const opened = (event: SF.RallyEvent, rulebook: unknown, runs: SF.RallyRunRecord[], audit: SF.RallyAuditEntry[], seq: number): SF.RallyHallSnapshot => ({ v: 1, context: 'event', event, rulebook, runs, audit, seq, nowUs: 0, wallAt0: 0, desks: [], firstCall: {}, toldLate: [], freeGroup: {}, realRun: [] }); // prettier-ignore
+  // (these stores add a correction to a run and nothing else: what it makes of the run, an accept for one, is worked out when the event is read)
+  const upToDate = (event: SF.RallyEvent, rulebook: unknown, runs: SF.RallyRunRecord[]) =>
+    runs.map(r => K.refresh(structuredClone(r), S.cfgFor(event.stages.find(x => x.stage === r.stage) || { stage: r.stage }, rulebook, event.overrides))); // prettier-ignore
   // the rows of the Record Book as the desks read them: only the ones of tonight's stages, run in the same way (type, laps, start, length)
   function recordsOf(event: SF.RallyEvent, rows: readonly any[]): SF.HallRecords {
     // any: SF.RallyRecordRow of the storage
@@ -114,18 +118,23 @@ const HallStoreLib = (function (root: any) {
       events: async () => Object.values(kept.events).filter(x => x.event?.state !== 'final').map(x => ({ eventId: x.event.id, name: x.event.name, date: x.event.date, state: x.event.state, runsDone: Object.keys(kept.runs).length })), // prettier-ignore
       async loadEvent(id) {
         const x = kept.events[id];
-        return x ? structuredClone(opened(x.event, x.rulebook, Object.values(kept.runs), Object.values(kept.audit), seqOf(Object.values(kept.audit)))) : null; // prettier-ignore
+        return x ? structuredClone(opened(x.event, x.rulebook, upToDate(x.event, x.rulebook, Object.values(kept.runs)), Object.values(kept.audit), seqOf(Object.values(kept.audit)))) : null; // prettier-ignore
       },
       async saveCheckpoint(snapshot) {
         may('checkpoint');
         check = JSON.stringify({ eventId: snapshot.event.id, wall: snapshot.wallAt0 + snapshot.nowUs / 1000, snapshot });
       },
-      loadCheckpoint: async () => (check ? JSON.parse(check) : null),
+      async loadCheckpoint(eventId) {
+        const c = check ? JSON.parse(check) : null;
+        return c && (!eventId || c.eventId === eventId) ? c : null;
+      },
       async clearCheckpoint() {
         check = null;
       },
       async rescue(what) {
-        rescued.push(structuredClone(what));
+        // (the same key: the same file, written again)
+        const at = rescued.findIndex(x => what.key && x.key === what.key);
+        rescued.splice(at < 0 ? rescued.length : at, 1, structuredClone(what));
         return 'rescued.json';
       },
       records: async () => more.records || {}
@@ -198,10 +207,13 @@ const HallStoreLib = (function (root: any) {
         const x = await b.get('event:' + id),
           audit = await b.all(`audit:${id}|`);
         audit.sort((p, q) => Number(p.id.slice(1)) - Number(q.id.slice(1)));
-        return x ? opened(x.event, x.rulebook, await b.all(`run:${id}|`), audit, seqOf(audit)) : null;
+        return x ? opened(x.event, x.rulebook, upToDate(x.event, x.rulebook, await b.all(`run:${id}|`)), audit, seqOf(audit)) : null;
       },
       saveCheckpoint: snapshot => b.put('checkpoint', { eventId: snapshot.event.id, wall: Date.now(), snapshot }),
-      loadCheckpoint: async () => (await b.get('checkpoint')) || null,
+      async loadCheckpoint(eventId) {
+        const c = (await b.get('checkpoint')) || null;
+        return c && (!eventId || c.eventId === eventId) ? c : null;
+      },
       clearCheckpoint: () => b.remove('checkpoint'),
       async rescue(what) {
         await b.put('rescued', what);
