@@ -14,9 +14,6 @@ type QuietGlobals = typeof globalThis & {
   WxW?: { fit(): void };
   Delta?: { fitQuick?: (root: unknown, measure: unknown, note: ((what: { why: string }) => void) | undefined) => void; fit(root: unknown): unknown };
 };
-/** the timer the painter is handed (LiveCanvas.paint's third argument): what each widget took is added to it */
-interface QuietTimer { now(): number; adds: (string | number)[][]; add(...a: (string | number)[]): number }
-
 // ---- a window like a browser's, where every write that is done is counted ----
 const writes = [];
 class Node_ {
@@ -169,43 +166,48 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
   say('back to the first colours: they are written again (the last colours are kept, not the first)', styleCalls === 4);
   delete (globalThis as QuietGlobals).Timing; delete (globalThis as QuietGlobals).Widgets; delete globalThis.Frame; }
 
-// ---- the painter tells how long each part of a widget took (1.60.1: for the Performance report; nothing is measured when nobody asks) ----
-{ const LiveCanvas = require(R + 'renderer/canvas.js');
-  let T = 0, out: { html?: string; color?: string; bg?: string; boom?: boolean } = { html: '1', color: '', bg: '' }, nowCalls = 0;
-  const tm: QuietTimer = { now: () => { nowCalls++; return T; }, adds: [], add: (...a) => tm.adds.push(a) };
-  (globalThis as QuietGlobals).Timing = { content: () => { T += 5; if (out.boom) throw new Error('x'); return out; } };
+// ---- what drawing a widget costs, for the Performance report: the painter has no timer of its own (2026-12), a live screen times each widget around it
+// (liveshow.ts) for its meter (screenmeter.ts). So the text, the page and the fit must each be done once, and all of it inside paint() ----
+{ const LiveCanvas = require(R + 'renderer/canvas.js'), Meter = require(R + 'renderer/screenmeter.js');
+  let T = 0, out: { html?: string; color?: string; bg?: string; boom?: boolean } = { html: '1', color: '', bg: '' };
+  const did = { text: 0, page: 0, colours: 0, fit: 0 };
+  const meter = Meter.create({ now: () => T, wall: () => 1 });
+  // as a live screen does it; gives what was done, how often, and the time that the meter was told
+  const draw = (x: { w: { type: string } }) => { Object.assign(did, { text: 0, page: 0, colours: 0, fit: 0 }); const t = T; LiveCanvas.paint([x], {}); meter.widget(x.w.type, T - t); return { ...did, ms: T - t }; };
+  const is = (d: ReturnType<typeof draw>, text: number, page: number, colours: number, fit: number, ms: number) => d.text === text && d.page === page && d.colours === colours && d.fit === fit && d.ms === ms;
+  (globalThis as QuietGlobals).Timing = { content: () => { T += 5; did.text++; if (out.boom) throw new Error('x'); return out; } };
   (globalThis as QuietGlobals).Widgets = { U: 1000, layoutOfWidget: require(R + 'renderer/widgets.js').layoutOfWidget };
-  globalThis.Frame = { present(){}, fit(el: unknown,w: { layoutKind?: string }){if(w.layoutKind==="rows")(globalThis as QuietGlobals).Rows!.fitText(el);}, style: () => { T += 2; return {}; }, solidity: () => 1 };
-  (globalThis as QuietGlobals).Rows = { fitText: () => { T += 11; } };
+  globalThis.Frame = { present(){}, fit(el: unknown,w: { layoutKind?: string }){if(w.layoutKind==="rows")(globalThis as QuietGlobals).Rows!.fitText(el);}, style: () => { T += 2; did.colours++; return {}; }, solidity: () => 1 };
+  (globalThis as QuietGlobals).Rows = { fitText: () => { T += 11; did.fit++; } };
   (globalThis as QuietGlobals).WxW = { fit: () => { T += 13; } };
   const mkNode = (type: string) => { const style = new Proxy({}, { set: (t, k, v) => { (t as Record<PropertyKey, unknown>)[k] = v; return true; }, get: (t, k) => (k === 'setProperty' ? (a: string, b: string) => { (t as Record<PropertyKey, unknown>)[a] = b; } : (t as Record<PropertyKey, unknown>)[k]) });
-    return { w: { type }, layout: {}, el: { style, classList: {add(){},remove(){}} }, val: { style: {}, _h: '', set innerHTML(v) { T += 7; this._h = v; }, get innerHTML() { return this._h; }, querySelectorAll: () => [] }, base: {}, last: null }; };
+    return { w: { type }, layout: {}, el: { style, classList: {add(){},remove(){}} }, val: { style: {}, _h: '', set innerHTML(v) { T += 7; did.page++; this._h = v; }, get innerHTML() { return this._h; }, querySelectorAll: () => [] }, base: {}, last: null }; };
   const n = mkNode('laptime');
-  LiveCanvas.paint([n], {}, tm);
-  say('with a timer: a widget that is drawn says its type and the three times: text 5, page 7 + 2 (the colours), fit 0', tm.adds.length === 1 && tm.adds[0][0] === 'laptime' && tm.adds[0][1] === 5 && tm.adds[0][2] === 9 && tm.adds[0][3] === 0);
-  tm.adds.length = 0; LiveCanvas.paint([n], {}, tm);
-  say('...a widget whose text did not change says only the time of making its text (nothing was written, nothing fitted)', tm.adds.length === 1 && tm.adds[0][1] === 5 && tm.adds[0][2] === 0 && tm.adds[0][3] === 0);
-  n.w.type='leaderboard'; tm.adds.length = 0; out = { html: '<div class="rrows">x</div>', color: '', bg: '' }; LiveCanvas.paint([n], {}, tm);
-  say('...a leaderboard of row designs: the fitting of its text is counted as fit (11), apart from the page (7)', tm.adds[0][1] === 5 && tm.adds[0][2] === 7 && tm.adds[0][3] === 11);
-  tm.adds.length = 0; out = { boom: true }; const b: ReturnType<typeof mkNode> & { failed?: boolean } = mkNode('lastlap'); b.failed = true; LiveCanvas.paint([b], {}, tm);
-  say('...a widget that fails says nothing (and the others go on)', tm.adds.length === 0);
-  out = { html: '1', color: '', bg: '' }; tm.adds.length = 0; LiveCanvas.paint([mkNode('a'), mkNode('b'), mkNode('c')], {}, tm);
-  say('...every widget says its own type, in order', tm.adds.map((a: (string | number)[]) => a[0]).join() === 'a,b,c');
-  nowCalls = 0; LiveCanvas.paint([mkNode('d')], {}); LiveCanvas.paint([mkNode('d')], {}, null); LiveCanvas.paint([mkNode('d')], {}, undefined);
-  say('without a timer nothing is measured (the clock is not read at all)', nowCalls === 0);
-  const n2 = mkNode('e'); LiveCanvas.paint([n2], {}); LiveCanvas.paint([n2], {}, tm);
-  say('...and the result on the page is the same with or without the timer', n2.val.innerHTML === '1');
+  say('a widget that is drawn makes its text (5), its page (7) and its colours (2) once each', is(draw(n), 1, 1, 1, 0, 14));
+  say('...a widget whose text did not change costs only the time of making its text (nothing was written, nothing fitted)', is(draw(n), 1, 0, 0, 0, 5));
+  n.w.type='leaderboard'; out = { html: '<div class="rrows">x</div>', color: '', bg: '' };
+  say('...a leaderboard of row designs: its text is fitted once (11), apart from the page (7), and that is in the time of the widget', is(draw(n), 1, 1, 0, 1, 23));
+  say('...and it is not fitted again when nothing changed', is(draw(n), 1, 0, 0, 0, 5));
+  const w = meter.figures().widgets;
+  say('the meter has every widget by its type, with all its time and its longest part', w.length === 2 && w[0].type === 'leaderboard' && w[0].ms === 28 && w[0].max === 23 && w[1].type === 'laptime' && w[1].ms === 19 && w[1].max === 14);
+  const b = mkNode('lastlap'), good = mkNode('a'), said = console.error; const T0 = T; console.error = () => {};
+  (globalThis as QuietGlobals).Timing = { content: ((w: { type: string }) => { T += 5; if (w.type === 'lastlap') throw new Error('x'); return { html: '1', color: '', bg: '' }; }) as () => unknown };
+  LiveCanvas.paint([b, good], {}); console.error = said;
+  say('...a widget that fails writes nothing and costs only its try, and the others go on', b.val.innerHTML === '' && b.last === null && good.val.innerHTML === '1' && T - T0 === 5 + 14);
+  // a live screen puts paint() between two looks at the clock and tells the meter the type of the widget
+  const show = fs.readFileSync(R + 'renderer/liveshow.js', 'utf8').replace(/\s+/g, ' ');
+  say('a live screen times each widget that it draws, and gives its meter the type and the time', /const t = performance\.now\(\);(?:(?!meter).)*LiveCanvas\.paint\(one\.list, S\);(?:(?!LiveCanvas).)*o\.meter\?\.widget\(n\.w\.type, performance\.now\(\) - t\)/.test(show));
   delete (globalThis as QuietGlobals).Timing; delete (globalThis as QuietGlobals).Widgets; delete globalThis.Frame; delete (globalThis as QuietGlobals).Rows; delete (globalThis as QuietGlobals).WxW; }
 
 // ---- 1.60.2: a widget is compared part by part, not as one long text ----
 { const LiveCanvas = require(R + 'renderer/canvas.js');
-  let out: { html: string; color: string; bg: string; disabled?: boolean } = { html: 'a', color: '', bg: '', disabled: false }, writes = 0, contentCalls = 0, T = 0;
-  (globalThis as QuietGlobals).Timing = { content: () => { contentCalls++; T += 3; return out; } };
+  let out: { html: string; color: string; bg: string; disabled?: boolean } = { html: 'a', color: '', bg: '', disabled: false }, writes = 0, contentCalls = 0;
+  (globalThis as QuietGlobals).Timing = { content: () => { contentCalls++; return out; } };
   (globalThis as QuietGlobals).Widgets = { U: 1000, layoutOfWidget: require(R + 'renderer/widgets.js').layoutOfWidget };
   globalThis.Frame = { present(){}, fit(){}, style: () => ({}), solidity: () => 1 };
   const style = new Proxy({}, { set: (t, k, v) => { (t as Record<PropertyKey, unknown>)[k] = v; return true; }, get: (t, k) => (k === 'setProperty' ? (a: string, b: string) => { (t as Record<PropertyKey, unknown>)[a] = b; } : (t as Record<PropertyKey, unknown>)[k]) });
   const n = { w: { type: 'x' }, layout: {}, el: { style, classList: {add(){},remove(){}} }, val: { style: {}, set innerHTML(v) { writes++; (this as { _h?: unknown })._h = v; }, get innerHTML(): unknown { return (this as { _h?: unknown })._h; } }, base: {}, last: null };
-  const paint: (tm?: unknown) => unknown = tm => LiveCanvas.paint([n], {}, tm);
+  const paint = () => LiveCanvas.paint([n], {});
   paint(); say('the first paint writes the widget', writes === 1 && n.val.innerHTML === 'a');
   out = { html: 'a', color: '', bg: '', disabled: false }; paint();
   say('the same text, colour, background and state again: nothing is written', writes === 1);
@@ -220,34 +222,27 @@ for (const [name, K] of [['button', HTMLButtonElement_], ['input', HTMLInputElem
   out = { html: same, color: '', bg: '' }; paint(); say('a text of three million characters that is the very same text is recognised without writing', writes === w1);
   out = { html: big + 'y', color: '', bg: '' }; paint(); say('...an equal text made again is also recognised', writes === w1);
   out = { html: big + 'z', color: '', bg: '' }; paint(); say('...one character different is written', writes === w1 + 1);
-  const tm: QuietTimer = { now: () => T, adds: [], add: (...a) => tm.adds.push(a) };
-  out = { html: 'q', color: '', bg: '' }; paint(tm); tm.adds.length = 0; T = 0; paint(tm);
-  say('with a timer an unchanged widget says its type and the time of making the text (and seeing that it is the same), nothing for the page or the fit', tm.adds.length === 1 && tm.adds[0][0] === 'x' && tm.adds[0][1] === 3 && tm.adds[0][2] === 0 && tm.adds[0][3] === 0);
+  out = { html: 'q', color: '', bg: '' }; paint(); const w2 = writes, c2 = contentCalls; paint();
+  say('an unchanged widget makes its text once to see that it is the same, and writes nothing', contentCalls === c2 + 1 && writes === w2);
   delete (globalThis as QuietGlobals).Timing; delete (globalThis as QuietGlobals).Widgets; delete globalThis.Frame; }
 
-// ---- 1.60.5: a Delta Timer badge is fitted with fitQuick, and the timer hears how it went ----
+// ---- 1.60.5: a Delta Timer badge is fitted with fitQuick ----
 { const LiveCanvas = require(R + 'renderer/canvas.js');
-  let out = { html: '<span class="dlt-badge">1</span>', color: '', bg: '' }, T = 0; const calls: unknown[][] = [];
+  let out = { html: '<span class="dlt-badge">1</span>', color: '', bg: '' }; const calls: unknown[][] = [];
   (globalThis as QuietGlobals).Timing = { content: () => out };
   (globalThis as QuietGlobals).Widgets = { U: 1000, layoutOfWidget: require(R + 'renderer/widgets.js').layoutOfWidget };
   globalThis.Frame = { present(){}, fit(){}, style: () => ({}), solidity: () => 1 };
   (globalThis as QuietGlobals).Delta = { fitQuick: (root: unknown, measure: unknown, note: ((what: { why: string }) => void) | undefined) => { calls.push(['quick', root, measure, note]); if (note) note({ why: 'first' }); }, fit: (root: unknown) => calls.push(['fit', root]) };
   const style = new Proxy({}, { set: (t, k, v) => { (t as Record<PropertyKey, unknown>)[k] = v; return true; }, get: (t, k) => (k === 'setProperty' ? (a: string, b: string) => { (t as Record<PropertyKey, unknown>)[a] = b; } : (t as Record<PropertyKey, unknown>)[k]) });
   const mk = (type: string) => ({ w: { type }, layout: {}, el: { style, classList: {add(){},remove(){}} }, val: { style: {}, innerHTML: '', id: type }, base: {}, last: null });
-  const heard: [string, { why: string }][] = []; const tm = { now: () => T, add: () => {}, note: (type: string, what: { why: string }) => heard.push([type, what]) };
   const a = mk('dbestlap');
-  LiveCanvas.paint([a], {}, tm);
-  say('a widget with a Delta badge is fitted with fitQuick, given its own value box, no measure of its own, and a note', calls.length === 1 && calls[0][0] === 'quick' && calls[0][1] === a.val && calls[0][2] === undefined && typeof calls[0][3] === 'function');
-  say('...and the note tells the timer the type of the widget and what happened to the badge', heard.length === 1 && heard[0][0] === 'dbestlap' && heard[0][1].why === 'first');
-  calls.length = 0; heard.length = 0; const b = mk('dbestlap'); LiveCanvas.paint([b], {});
-  say('without a timer there is no note (nothing to tell, nothing made)', calls.length === 1 && calls[0][3] === undefined && heard.length === 0);
-  calls.length = 0; LiveCanvas.paint([mk('drecordlap')], {}, { now: () => T, add: () => {} });
-  say('...a timer of an older kind (no note) is fine too', calls.length === 1 && calls[0][3] === undefined);
-  calls.length = 0; heard.length = 0; const c = mk('dsessionrecord'); LiveCanvas.paint([c], {}, tm); LiveCanvas.paint([c], {}, tm);
-  say('a widget whose text did not change is not fitted again, and tells nothing', calls.length === 1 && heard.length === 1);
-  delete (globalThis as QuietGlobals).Delta!.fitQuick; calls.length = 0; LiveCanvas.paint([mk('dbestlap')], {}, tm);
+  LiveCanvas.paint([a], {});
+  say('a widget with a Delta badge is fitted once with fitQuick, given its own value box, no measure of its own, and no note (nobody asks for one)', calls.length === 1 && calls[0][0] === 'quick' && calls[0][1] === a.val && calls[0][2] === undefined && calls[0][3] === undefined);
+  calls.length = 0; const c = mk('dsessionrecord'); LiveCanvas.paint([c], {}); LiveCanvas.paint([c], {});
+  say('a widget whose text did not change is not fitted again', calls.length === 1);
+  delete (globalThis as QuietGlobals).Delta!.fitQuick; calls.length = 0; LiveCanvas.paint([mk('dbestlap')], {});
   say('an older Delta without fitQuick (a stand-in) is fitted with fit(), as before', calls.length === 1 && calls[0][0] === 'fit');
-  out = { html: '<b>no badge</b>', color: '', bg: '' }; calls.length = 0; LiveCanvas.paint([mk('laptime')], {}, tm);
+  out = { html: '<b>no badge</b>', color: '', bg: '' }; calls.length = 0; LiveCanvas.paint([mk('laptime')], {});
   say('a widget without a badge does not call the Delta fit at all', calls.length === 0);
   delete (globalThis as QuietGlobals).Timing; delete (globalThis as QuietGlobals).Widgets; delete globalThis.Frame; delete (globalThis as QuietGlobals).Delta; }
 
