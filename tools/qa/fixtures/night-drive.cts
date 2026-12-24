@@ -2,7 +2,9 @@
 // The rally night without its windows: the same club, stages, imaginary cars and incidents (night-evening.cts, night-resume.cts, night-results.cts), driven
 // on a clock that is moved by hand, so a whole night takes a fraction of a second. Everything that is left to chance comes from one seed. The engine's
 // standings are compared with night-sums.cts on the same crossings, before and after the correction that makes a tie.
-//   node tools/node-ts.cts tools/qa/fixtures/night-drive.cts [how many nights] [the first seed] [missed | changes]
+//   node tools/node-ts.cts tools/qa/fixtures/night-drive.cts [how many nights] [the first seed] [missed] [early] [changes]
+// early: every third car on the lap loop, the crossover and the long loop leaves too early twice, so the second one costs a penalty and the car drives
+// on. A third of them is put back at once, a third drives on without being put back, and a third is put back and leaves some seconds after the green.
 // changes: late entries, second cars, withdrawn cars, another driver, cars out of their turn (night-changes.cts).
 // missed: the start beam misses every third car, on every stage with a sensor; stage 2 is a long loop on every other night. Somebody at the desk says
 // that it was a lap while the car drives, says it when the run is over, or says nothing. Every miss has to be told: nothing may pass in silence.
@@ -32,7 +34,7 @@ D.register(keys.kind);
 virtual.set(true);
 const NOTHING: Any = { kind: 'memory', saveEvent: async () => {}, saveRun: async () => {}, saveCorrection: async () => {}, saveCheckpoint: async () => {}, loadCheckpoint: async () => null, clearCheckpoint: async () => {}, rescue: async () => {}, records: async () => ({}), loadEvent: async () => null }; // prettier-ignore
 
-function drive(seed: number, missed = false, _early = false, changes = false) {
+function drive(seed: number, missed = false, early = false, changes = false) {
   let steady = 0,
     draws = 0,
     hall: Any,
@@ -40,7 +42,7 @@ function drive(seed: number, missed = false, _early = false, changes = false) {
   const luck = (min = 0, max = 1) => min + (max - min) * Rng.draw(seed, 'night', 0, String(draws++));
   const event = { ...Demo.event(T0), seed, startWall: T0 },
     clock = Run.clock({ wall: T0, us: 0, steady: () => steady });
-  const long = missed && seed % 2 === 0;
+  const long = (missed || early) && seed % 2 === 0;
   if (long) event.stages = event.stages.map((x: Any) => (x.stage === 2 ? { ...x, type: 'longLoop', laps: 1, splits: 0, startFinish: false } : x));
   event.entries.find((e: Any) => e.no === 17).checkIn = 'notYet'; // (the driver who does not come)
   const list = event.stages.map(Tm.own);
@@ -50,7 +52,8 @@ function drive(seed: number, missed = false, _early = false, changes = false) {
   const open = (h: Any, more: Any = {}) => {
     hall = h;
     if (missed) blind(h);
-    s = Run.create({ hall, clock, store: NOTHING, timing: { settings: () => settings, press: keys.press, ...(missed ? { noise: { beamMiss: 0 } } : {}) }, ...more });
+    if (early) back(h);
+    s = Run.create({ hall, clock, store: NOTHING, timing: { settings: () => settings, press: keys.press, ...(missed || early ? { noise: { beamMiss: 0 } } : {}) }, ...more });
     if (changes) s.onNotices(changed.hear);
     s.start();
   };
@@ -76,6 +79,53 @@ function drive(seed: number, missed = false, _early = false, changes = false) {
       lost.set(id, { stage: c.stage, tUs: c.tUs, answer: Rng.draw(seed, 'answer', c.stage, id) });
       return nothing;
     };
+  }
+  // ---- early: what becomes of a car that left too early and may drive on ----
+  const HOW = ['at once', 'drove on', 'late'];
+  const idOf = (d: Any) => `${d.entryId}@${d.stage}/${d.attempt}`,
+    attemptOf = (d: Any) => hall.runs().find((r: Any) => r.entryId === d.entryId && r.stage === d.stage)?.attempts.find((x: Any) => x.n === d.attempt);
+  // the virtual car leaves at the green: that crossing never comes in when it drove on, and comes later when it left late
+  function back(h: Any) {
+    const real = h.crossing;
+    h.crossing = (c: Any) => {
+      const d = h.desk(c.stage).data,
+        x = lost.get(idOf(d)),
+        a = x && attemptOf(d);
+      if (x && x.how !== 'at once' && a?.greenUs !== undefined && c.tUs >= a.greenUs && c.tUs - a.greenUs < 1e6) return { out: [], notices: [], changed: { stages: [], runs: [] } }; // prettier-ignore
+      return real(c);
+    };
+  }
+  function tooEarly(n: number) {
+    const d = now(n);
+    if (!d.entryId) return;
+    const id = idOf(d),
+      a = attemptOf(d),
+      key = `${d.entryId}@${n}`;
+    if (d.state === 'Countdown' && a && !a.jump && Rng.draw(seed, 'early', n, key) < 1 / 3) {
+      s.take(hall.crossing({ stage: n, role: 'lap', ...(n === 3 ? { lane: 1 } : {}), tUs: clock.nowUs(), source: 'sim' }));
+      if (now(n).state !== 'JumpStart') lost.set(id, { stage: n, how: HOW[Math.floor(Rng.draw(seed, 'how', n, key) * 3)], after: 4.5e6 + Rng.draw(seed, 'after', n, key) * 1e6, answer: Rng.draw(seed, 'answer', n, key) }); // prettier-ignore
+      return;
+    }
+    const x = lost.get(id),
+      flags: string[] = a?.timing?.flags || [];
+    if (a?.kind !== 'timed' || !['Running', 'Finished', 'MaxTime'].includes(d.state)) return;
+    if (!x && flags.some(f => f === 'lapAfterEarly' || f === 'startAfterEarly')) alarms.push(`${id}: asked for nothing`);
+    if (!x) return;
+    if (x.how === 'late' && !x.sent && d.state === 'Running' && a.greenUs !== undefined && clock.nowUs() >= a.greenUs + x.after) {
+      x.sent = true;
+      s.take(hall.crossing({ stage: n, role: 'lap', ...(n === 3 ? { lane: 1 } : {}), tUs: Math.round(a.greenUs + x.after), source: 'sim' }));
+      return tooEarly(n); // (on a long loop that crossing is its finish: the question comes before somebody accepts it)
+    }
+    // (the clock jumped over the late departure and the finish at once; or it was back within the blackout, a second pulse for the beam: then the first
+    // crossing that is seen after the green is a lap, and that is what is asked)
+    if ((x.how === 'late' && !x.sent && d.state !== 'Running') || (x.how === 'at once' && flags.includes('lapAfterEarly'))) x.how = 'drove on';
+    if (x.how === 'late' && !x.sent) return;
+    if (a.startWas || flags.includes(x.how === 'at once' ? 'startAfterEarly' : 'lapAfterEarly')) x.told = true;
+    if (x.told && !a.startWas && (d.state === 'Running' ? x.answer < 0.4 : x.answer < 0.8)) {
+      const o = s.command(n, 'startWas', { was: x.how === 'drove on' ? 'lap' : 'start' });
+      assert.equal(o.error, undefined, `seed ${seed}, ${id}: ${o.error}`);
+      x.said = d.state;
+    }
   }
   // what the desk says about a late first crossing, and what somebody answers
   function answer(n: number) {
@@ -121,7 +171,7 @@ function drive(seed: number, missed = false, _early = false, changes = false) {
       count = ran.get(n) || 0;
     if (n === 2 && d.state === 'Running' && once('max', count >= at.max)) return s.command(2, 'breakdown');
     if (n === 2 && d.state === 'Finished' && once('rerun', count >= at.rerun)) return again.set(id, 1), s.command(2, 'rerun', { reason: 'Beam missed the car' });
-    if (n === 1 && d.state === 'Countdown' && count === at.jump && !did.has('jump2')) {
+    if (!early && n === 1 && d.state === 'Countdown' && count === at.jump && !did.has('jump2')) {
       did.add(did.has('jump1') ? 'jump2' : 'jump1');
       return s.take(hall.crossing({ stage: 1, role: 'lap', tUs: clock.nowUs(), source: 'sim' }));
     }
@@ -150,6 +200,7 @@ function drive(seed: number, missed = false, _early = false, changes = false) {
     s.tick();
     f5();
     if (missed) for (const n of [1, 2, 3, 4]) answer(n);
+    if (early) for (const n of long ? [1, 2, 3] : [1, 3]) tooEarly(n);
     for (const n of [1, 2, 3, 4, 5]) act(n);
     const done = hall.results().filter((r: Any) => r.status).length;
     if (changes) changed.turn(done);
@@ -193,23 +244,32 @@ module.exports = { drive };
 
 if (require.main === module) {
   const missed = process.argv.includes('missed'),
+    early = process.argv.includes('early'),
     changes = process.argv.includes('changes'),
-    [many = 300, first = 1] = process.argv.slice(2).filter(x => x !== 'missed' && x !== 'changes').map(Number), // prettier-ignore
+    [many = 300, first = 1] = process.argv.slice(2).filter(x => x !== 'missed' && x !== 'early' && x !== 'changes').map(Number), // prettier-ignore
     tally = new Map<string, number>();
   let wrong = 0;
   for (let seed = first; seed < first + many; seed++) {
-    const r = drive(seed, missed, false, changes);
+    const r = drive(seed, missed, early, changes);
     if (changes) {
       for (const l of r.changed.log) { const what = /enters/.test(l) ? 'late entries' : /withdrawn/.test(l) ? 'withdrawn' : /checks in/.test(l) ? 'checked in late' : /goes on/.test(l) ? 'other driver' : 'called ahead'; tally.set(what, (tally.get(what) || 0) + 1); } // prettier-ignore
       tally.set('cars left behind and told', (tally.get('cars left behind and told') || 0) + r.changed.left.size);
       if (many === 1) console.log(r.changed.log.join('\n'));
     }
-    for (const [id, x] of r.lost) {
+    for (const [id, x] of early ? r.lost : []) {
+      const what = `stage ${x.stage}, ${x.how}: ${x.told ? `told, ${x.said ? 'said while ' + x.said : 'nothing said'}` : 'nothing to tell'}`;
+      tally.set(what, (tally.get(what) || 0) + 1);
+      const a = r.runs().find((y: Any) => y.runId === id.split('/')[0]).attempts.find((y: Any) => y.n === Number(id.split('/')[1]));
+      // (a crossover that is seen on its other lane first has driven half a lap: no question)
+      if (!x.told && !(x.stage === 3 && x.how === 'drove on') && a.raw.some((c: Any) => c.tUs >= a.greenUs) && a.cut?.why !== 'breakdown') r.alarms.push(`${id}: left early, and nothing was told`);
+    }
+    for (const [id, x] of early ? [] : r.lost) {
       const what = `stage ${x.stage}${x.stage === 2 && seed % 2 === 0 ? ' (long loop)' : ''}: ${x.told ? `told, ${x.said ? 'said while ' + x.said : 'nothing said'}` : 'nothing to tell'}`;
       tally.set(what, (tally.get(what) || 0) + 1);
-      // (nothing to tell: no beam saw the car at all, it broke down, or a flying start whose run is a good one from the second crossing on)
+      // (nothing to tell: no beam saw the car at all, it broke down, or a flying start whose run is a good one from the second
+      // crossing on, or was cut short by opening the hall again: that it is a lap short is told at the max time)
       const a = r.runs().find((y: Any) => y.runId === id.split('/')[0]).attempts.find((y: Any) => y.n === Number(id.split('/')[1]));
-      if (!x.told && a.kind === 'timed' && a.raw.length && a.cut?.why !== 'breakdown' && (x.stage !== 4 || a.timing.laps.length === 3)) r.alarms.push(`${id}: the start beam missed the car and nothing was told`);
+      if (!x.told && a.kind === 'timed' && a.raw.length && a.cut?.why !== 'breakdown' && (x.stage !== 4 || (a.timing.laps.length === 3 && a.was !== 'open'))) r.alarms.push(`${id}: the start beam missed the car and nothing was told`);
     }
     for (const a of r.alarms) console.log(`seed ${seed}, ${a}`);
     if (r.alarms.length) wrong++;
