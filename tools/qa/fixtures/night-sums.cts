@@ -35,7 +35,14 @@ function timeOf(stage: Any, attempt: Any, crossings: Any[]): number | null {
   }
   if (stage.type === 'pointToPoint') {
     const end = seen.find(x => x.spot === 'finish/') || seen.filter(x => x.spot === 'key')[stage.splits];
-    return end ? end.tUs - attempt.greenUs : null;
+    if (!end || stage.clock !== 'departure') return end ? end.tUs - attempt.greenUs : null;
+    // (the clock of this stage runs from the departure. Over the start before the green: from the green; but when the car crossed it again before any
+    // other beam, sooner than any lap or when somebody said that this was its start, from there)
+    const starts = seen.filter(x => x.spot === 'start/'),
+      next = seen.find(x => x.tUs >= attempt.greenUs);
+    if (!starts.length || starts[0].tUs >= attempt.greenUs) return end.tUs - (starts[0]?.tUs ?? attempt.greenUs);
+    const again = next?.spot === 'start/' && (attempt.startWas ? attempt.startWas === 'start' : next.tUs - attempt.greenUs < freeLap(stage));
+    return end.tUs - (again ? next.tUs : attempt.greenUs);
   }
   // (a car that rolls over the line before the green has started once, however often it does that)
   if (stage.start !== 'flying') while (seen.length > 1 && seen[1].tUs < attempt.greenUs) seen.splice(1, 1); // prettier-ignore

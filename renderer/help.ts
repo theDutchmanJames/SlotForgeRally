@@ -453,8 +453,9 @@ const Help = (() => {
             <li><b>It was a late start</b> keeps it that way. <b>It was a lap</b> counts from green: the laps and the time follow at once.</li>
             <li>Say it on the desk, or on the <b>Director</b> page of a phone, while the car drives or before you accept. After that: click the run and choose it there, with a reason. Without an answer it counts as a late start.</li>
             <li>A car that <b>left early</b> and got a penalty or a note: the desk asks the same of its next crossing. <b>It was the start</b> when the car was put back, <b>It was a lap</b> when it drove on.</li>
+            <li>From <b>point to point</b> with the clock from the departure it asks: was that its start? <b>Yes</b> times the car from there, <b>No</b> from green. Without an answer: from green.</li>
             <li>How late is late? <b>Late start or missed start beam, after</b> in the rulebook. 0 is automatic: from the lap times and the length of the stage.</li>
-            <li>With a <b>flying start</b> nobody knows when the car started, so no lap can be counted back. The app says that the run is one lap short, or that only a beam further on saw the car. Let the car run again, or type its time.</li>
+            <li>With a <b>flying start</b> no lap can be counted back. The app says that the run is a lap short, or that only a beam further on saw the car. Let it run again, or type its time.</li>
           </ul>`
         },
         {

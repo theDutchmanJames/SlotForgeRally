@@ -184,10 +184,15 @@ const RallyRunLib = (function (root: any) {
   function firstOf(a: SF.RallyAttempt, cfg: SF.RallyStageCfg): SF.RallyFirst | null {
     const go = a.greenUs ?? a.powerUs,
       flags = a.timing?.flags || [];
-    if (a.kind !== 'timed' || !a.timing || go === undefined || S.runCfg(cfgOf(a, cfg)).kind === 'p2p') return null;
+    if (a.kind !== 'timed' || !a.timing || go === undefined) return null;
+    const rc = S.runCfg(cfgOf(a, cfg)),
+      p2p = rc.kind === 'p2p';
+    // (from point to point the answer only counts when the clock runs from the departure)
+    if (p2p && rc.clockFrom !== 'departure') return null;
     const was = a.early || a.startWas || null;
-    if (!was && !flags.some(f => f === 'lateStart' || f === 'lapAfterEarly' || f === 'startAfterEarly')) return null;
-    return { early: (a.timing.departureUs ?? go) < go, was, open: !was && !flags.includes('startAfterEarly') };
+    if (!was && !flags.some(f => f === 'lateStart' || f === 'lapAfterEarly' || f === 'againAfterEarly' || f === 'startAfterEarly'))
+      return null;
+    return { early: (a.timing.departureUs ?? go) < go, was, open: !was && !flags.includes('startAfterEarly'), ...(p2p ? { p2p } : {}) };
   }
 
   const api = { derive, verdicts, practice, points, deltas, projected, firstOf };

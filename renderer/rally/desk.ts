@@ -361,6 +361,7 @@ const RallyDeskLib = (function (root: any) {
         if (t.flags.includes('noDeparture') && !was?.flags.includes('noDeparture')) tell('noDeparture');
         if (t.flags.includes('startAfterEarly') && !was?.flags.includes('startAfterEarly')) tell('startAfterEarly');
         if (t.flags.includes('lapAfterEarly') && !was?.flags.includes('lapAfterEarly')) tell('lapAfterEarly');
+        if (t.flags.includes('againAfterEarly') && !was?.flags.includes('againAfterEarly')) tell('againAfterEarly');
         if (t.flags.includes('lateStart') && !was?.flags.includes('lateStart')) tell('lateStart');
         if (t.end === 'finished') finished(a);
         else if (t.end !== 'open')
@@ -778,7 +779,8 @@ const RallyDeskLib = (function (root: any) {
       startWas(x, ctx) {
         const a = attempt();
         const first = a && R.firstOf(a, cfg);
-        if (x.was !== 'start' && x.was !== 'lap') return first?.early ? 'Was it the start, or a lap?' : 'Was it a late start, or a lap?';
+        if (x.was !== 'start' && x.was !== 'lap')
+          return first?.p2p ? 'Was it its start, or not?' : first?.early ? 'Was it the start, or a lap?' : 'Was it a late start, or a lap?';
         if (!a || !first) return 'This run has no late first crossing.';
         if (a.startWas === x.was) return 'That is how it counts already.';
         if (run().corrections.some(c => c.attempt === a.n)) return 'This run has been corrected: change it in the run detail.';
@@ -787,7 +789,7 @@ const RallyDeskLib = (function (root: any) {
         if (d.state === 'Running' || d.state === 'Finished') judge();
         else if (a.cut?.why !== 'maxTime' || !inTime(a)) a.timing = R.derive(a, cfg);
         save();
-        audit('startWas', ctx.by, ctx.nowUs, { before, after: small(), reason: first.early ? `After the early start its next crossing was ${x.was === 'lap' ? 'a lap' : 'the start'}` : x.was === 'lap' ? 'The start beam missed the car: its first crossing was a lap' : 'It was a late start' }); // prettier-ignore
+        audit('startWas', ctx.by, ctx.nowUs, { before, after: small(), reason: first.p2p ? `After the early start it crossed the start line again: ${x.was === 'start' ? 'that was its start, and its time runs from there' : 'that was not its start, and its time runs from the green'}` : first.early ? `After the early start its next crossing was ${x.was === 'lap' ? 'a lap' : 'the start'}` : x.was === 'lap' ? 'The start beam missed the car: its first crossing was a lap' : 'It was a late start' }); // prettier-ignore
         return null;
       },
       close(x, ctx) {
