@@ -336,6 +336,7 @@
     "tests/gamewidgets.test.ts",
     "tests/hallkeys.test.ts",
     "tests/hallpeople.test.ts",
+    "tests/boxnight.test.ts",
     "tests/hallrun.test.ts",
     "tests/hallstrip.test.ts",
     "tests/homeodd.test.ts",

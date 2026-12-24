@@ -140,9 +140,11 @@ const RallyDeskLib = (function (root: any) {
     const send = (c: SF.RallyDeskCommandBody) => void out.push({ ...c, ...at } as SF.RallyDeskCommand);
     const tell = (kind: SF.RallyNotice['kind'], more: Partial<SF.RallyNotice> = {}) =>
       void notices.push({ kind, ...at, ...(d.entryId ? { entryId: d.entryId } : {}), ...more });
-    const power = (on: boolean) => {
-      if (d.power === on) return;
+    // (a power that a board switched off by itself is sent again when somebody goes on with the stage, and not when the desk does that alone)
+    const power = (on: boolean, alone = false) => {
+      if (d.power === on && !(on && d.powerLost && !alone)) return;
       d.power = on;
+      delete d.powerLost;
       send({ cmd: 'power', on });
     };
     // the lights of this countdown are on the board (onScreen: the board did not answer when it was started, so the app counts down)
@@ -210,13 +212,13 @@ const RallyDeskLib = (function (root: any) {
     }
     const maxCutUs = () => (cfg.run.power.boardMaxCut ? rc.maxUs : null);
     // the car stands at the line (or, flying, may come round)
-    function setReady(us: number) {
+    function setReady(us: number, alone = false) {
       stopTimers();
       d.held = false;
       d.attempt = null;
       go('Ready');
       send({ cmd: 'arm', startType: rc.startType, maxCutUs: maxCutUs() });
-      power(cfg.run.power.mode === 'always' || rc.startType === 'flying');
+      power(cfg.run.power.mode === 'always' || rc.startType === 'flying', alone);
       if (rc.startType === 'flying' || rc.startType === 'manual') {
         newAttempt('timed', us).armUs = us;
         save();
@@ -408,7 +410,7 @@ const RallyDeskLib = (function (root: any) {
           const p = R.practice(a!, cfg);
           touched = true;
           save();
-          if (p.done) practiceOver(c.tUs);
+          if (p.done) practiceOver(c.tUs, true);
           break;
         }
         case 'Ready':
@@ -484,6 +486,12 @@ const RallyDeskLib = (function (root: any) {
     function status(s: SF.RallyStatusEvent): SF.RallyDeskOutput {
       see(s.tUs);
       const a = attempt();
+      // (what the relay really does: a safe state, a restart of the board)
+      if (s.kind === 'powerOff' && d.power) d.powerLost = touched = true;
+      else if (s.kind === 'powerOn' && d.powerLost) {
+        delete d.powerLost;
+        touched = true;
+      }
       switch (s.kind) {
         case 'green':
           if (d.state === 'Countdown' && boardLights()) green(s.tUs);
@@ -521,22 +529,22 @@ const RallyDeskLib = (function (root: any) {
     }
 
     // ---- commands ----
-    function practiceOver(us: number) {
+    function practiceOver(us: number, alone = false) {
       const a = attempt()!;
       a.end = 'finished';
       a.endWall = wallAt(us);
       save();
       tell('practiceDone');
-      setReady(us);
+      setReady(us, alone);
     }
-    function leave() {
+    function leave(alone = false) {
       stopTimers();
       d.entryId = null;
       d.attempt = null;
       d.held = false;
       d.lateOffer = false;
       d.calls = 0;
-      power(cfg.run.power.mode === 'always');
+      power(cfg.run.power.mode === 'always', alone);
       go('Idle');
     }
     function callCar(entryId: string, x: Args, ctx: Ctx): Why {
@@ -674,7 +682,7 @@ const RallyDeskLib = (function (root: any) {
         // (a run with nothing to accept cannot be here, but a time that was undone can)
         const why = run().accepted ? null : correct({ kind: 'accept' }, ctx);
         if (why) return why;
-        leave();
+        leave(ctx.by === 'System');
         return null;
       },
       rerun(x, ctx) {
@@ -837,6 +845,15 @@ const RallyDeskLib = (function (root: any) {
       return result();
     }
 
+    // the track of this stage without power until somebody goes on with it
+    function powerOff(ctx: Ctx): SF.RallyDeskOutput {
+      clockOf(ctx);
+      d.power = null;
+      power(false);
+      touched = true;
+      return result();
+    }
+
     // ---- timers ----
     // every timer that is set: its name and moment
     function timers(): SF.RallyDeskTimer[] {
@@ -879,7 +896,7 @@ const RallyDeskLib = (function (root: any) {
           tell('calledAgain', { nth: d.calls, ...(d.lateOffer ? { lateOffer: true } : {}) });
           break;
         case 'practiceEnd':
-          practiceOver(t.us);
+          practiceOver(t.us, true);
           break;
         case 'lights':
           lightStep(t.us);
@@ -954,7 +971,7 @@ const RallyDeskLib = (function (root: any) {
         result: o,
         lights: lights_,
         lightsOnScreen: !boardLights(),
-        power: d.power,
+        power: d.powerLost ? false : d.power,
         maxTimeUs: rc.maxUs,
         leftUs: deadlineUs === null ? null : Math.max(0, deadlineUs - nowUs),
         lateOffer: d.lateOffer,
@@ -994,6 +1011,7 @@ const RallyDeskLib = (function (root: any) {
       status,
       command,
       hallStop,
+      powerOff,
       nextDue,
       fire,
       tick,

@@ -74,7 +74,7 @@ for (const kind of S.BOARDS)
 
 test('a car over a stage: its beams from the go, a double pulse, the outputs', () => {
   const b = board({ board: 'mega', layout: K.readyLayouts('mega')[0].layout, id: 'A', uid: '7F3A12C4', name: 'Hall board' });
-  assert.deepEqual(b.lines().slice(0, 1).concat('...'), ['HELLO SFRALLY 1.0.0 1 mega id=A uid=7F3A12C4', '...']);
+  assert.deepEqual(b.lines().slice(0, 1).concat('...'), ['HELLO SFRALLY 1.0.1 1 mega id=A uid=7F3A12C4', '...']);
   b.send('ARM 2 beg=s fin=f n=1 max=120000 add=200 cut=1 pf=1 go=1');
   b.send('START 2 R 1000 0 j=a jb=b pw=g');
   // the run of the worked example (PROTOCOL.md): 26.310 s, splits 8.420 and 17.950

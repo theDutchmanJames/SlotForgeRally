@@ -317,3 +317,32 @@ test('the virtual hall drives a stage as its desk lets it, and only while it is 
   assert.ok(got.every((c: Any) => c.source === 'sim' && c.stage === 2));
   assert.deepEqual(seen, ['start', 'split1', 'split2', 'finish'], 'the lights of the Timing Desk follow');
 });
+
+test('the virtual hall: after a restart of a flying start the car of the run before does not drive on', () => {
+  const V = VH.create({ wanted: () => true }),
+    R = D.create(),
+    got: Any[] = [],
+    stage = { ...STAGES[0], overrides: { run: { startType: 'flying' } } };
+  let now = 0;
+  R.register(V.kind);
+  V.kind.autoConnect!();
+  const b = R.bindStage(stage, [], { crossing: (c: Any) => void got.push(c), status() {}, nowUs: () => now }, { device: 'virtual', seed: 7, entries: [{ entryId: 'e7' }], noise: { jitterUs: [0, 0], doublePulse: 0, beamMiss: 0, latencyMs: [0, 0] } }), // prettier-ignore
+    desk = (state: string, attempt: number, startUs: number | null) =>
+      b.desk!({ stage: stage.stage, state, entryId: 'e7', attempt, startUs, held: false } as Any),
+    until = (us: number) => {
+      while (now < us) b.tick!((now += 20000));
+    };
+  desk('Ready', 1, null);
+  until(5e6);
+  assert.equal(got.length, 1, 'it is on its first lap');
+  desk('Running', 1, got[0].tUs);
+  // (the desk starts it again)
+  desk('Ready', 2, null);
+  got.length = 0;
+  until(7.6e6);
+  assert.equal(got.length, 1, 'the new start');
+  const start = got[0].tUs;
+  desk('Running', 2, start);
+  until(200e6);
+  assert.equal(got.length, 1 + stage.laps, `one start and ${stage.laps} laps: ${got.map(c => c.tUs)}`);
+});

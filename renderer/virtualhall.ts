@@ -58,7 +58,7 @@ const VirtualHallLib = (function (root: any) {
       at(atUs, () => {
         const now = desks.get(d.lane || 0);
         if (!ctx.on() || !now || now.held || now.entryId !== d.entryId || !during.includes(now.state)) return;
-        if (now.attempt !== d.attempt && d.state !== 'Ready') return;
+        if (d.attempt !== null && now.attempt !== d.attempt) return; // (also after a restart of a flying start)
         const lane = d.lane || b.lane;
         if (ctx.beam) return ctx.beam({ role: b.role, ...(lane ? { lane } : {}) });
         reply(

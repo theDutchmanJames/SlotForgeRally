@@ -823,6 +823,8 @@ declare namespace SF {
     /** the marshal stopped the car: no power, the clock goes on */
     held: boolean;
     power: boolean | null;
+    /** the power is on for the desk, but the board switched it off by itself (its safe state, a restart) */
+    powerLost?: boolean;
     nowUs: number;
     /** the wall clock at 0 µs of the app clock */
     wallAt0: number;

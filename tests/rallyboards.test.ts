@@ -265,6 +265,33 @@ test('an older sketch without a countdown: the app drives the lights and judges 
   assert.equal(h.units[0].sim.slot(2).lights, 'S');
 });
 
+test('the slowest lights of the rulebook: the green comes when the engine expects it, also from a sketch that cannot wait that long', () => {
+  const Lights = require('../renderer/rally/lights.js');
+  for (const reds of [0, 1, 5, 6, 10])
+    for (const intervalMs of [200, 3000])
+      for (const delayMs of [0, 5000]) {
+        const st = Boards.startFor(
+          { type: 'lapLoop', startType: 'standing' },
+          { schedule: { reds, intervalMs, delayMs }, onJump: 'abort' }
+        );
+        assert.equal((Math.max(0, st.reds - 1) * st.stepMs + st.holdMs) * 1000, Lights.greenUs({ reds, intervalMs, delayMs }));
+        assert.ok(K.C.start(1, st).includes(` ${st.stepMs} ${st.holdMs} `), 'nothing cut off on the way');
+      }
+  for (const version of [undefined, '1.0.0']) {
+    const h = hall([{ ...A(), version }], { sources: DATA });
+    h.B.setStage(2, { type: 'pointToPoint', startType: 'standing', clockFrom: 'green', power: 'countdown' });
+    const schedule = { reds: 10, intervalMs: 3000, delayMs: 5000 };
+    assert.equal(h.B.command({ cmd: 'countdown', stage: 2, schedule, onJump: 'abort', maxCutUs: 0 }).ok, true);
+    h.run(20000);
+    assert.equal(h.units[0].sim.slot(2).lights, '5');
+    h.run(14000);
+    const go = h.status.find(x => x.kind === 'green');
+    near(go?.tUs, 50000 + 32e6, 2500);
+    assert.equal(h.units[0].sim.slot(2).lights, 'G');
+    assert.ok(!h.hints.some(x => x.kind === 'refused' || x.kind === 'countdownLost'));
+  }
+});
+
 test('hints: a double pulse, a car on the line, a restart with a run on it, a silent board', () => {
   const h = hall([A()], { sources: DATA });
   h.run(3000);

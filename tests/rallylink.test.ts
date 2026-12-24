@@ -153,6 +153,22 @@ test('the clock: a restart starts a new offset and keeps the rate; the correctio
   assert.equal(K.createClock({ ppm: 1000, correct: false }).factor(), 1);
 });
 
+test('the clock: ticks that come late are late, and only a lateness that stays is another clock', () => {
+  const c = K.createClock();
+  for (let i = 1; i <= 40; i++) assert.equal(c.tick(i * 250000, 1000 + i * 250), false);
+  // 8 s in one go, and then on time again
+  for (let i = 41; i <= 72; i++) assert.equal(c.tick(i * 250000, 1000 + 72 * 250), false);
+  near(c.toPc(60 * 250000), 1000 + 60 * 250, 1e-6);
+  // a queue that empties slowly is no restart
+  for (let i = 73; i <= 113; i++) assert.equal(c.tick(i * 250000, 1000 + i * 250 + (113 - i) * 200), false);
+  near(c.toPc(113 * 250000), 1000 + 113 * 250, 1e-6);
+  // a board that started again, longer ago than it had run before: its time never went back
+  let again = 0;
+  for (let i = 114; i <= 160; i++) again += c.tick(i * 250000, 60000 + i * 250) ? 1 : 0;
+  assert.equal(again, 1);
+  near(c.toPc(160 * 250000), 60000 + 160 * 250, 1e-6);
+});
+
 // a link on a virtual board and a fake clock; `drop` loses lines on the way
 function rig(o: Record<string, unknown> = {}) {
   let now = 0,
@@ -195,7 +211,7 @@ test('the link: hello, the features, events with both clocks', () => {
   assert.equal(r.link.version.uid, '7F3A12C4');
   assert.equal(r.link.name, 'Hall board');
   assert.ok(r.link.has('cut') && r.link.ready);
-  assert.deepEqual(r.link.sketch(), { state: 'match', fw: '1.0.0', expects: '1.0.0', missing: [], usable: true });
+  assert.deepEqual(r.link.sketch(), { state: 'match', fw: '1.0.1', expects: '1.0.1', missing: [], usable: true });
   r.run(1000);
   r.take();
   r.sim.beam(2, 'start', true);
@@ -301,6 +317,29 @@ test('the link: a restart is seen by an unasked HELLO; the runs on it are lost',
   r.link.send(K.C.hello());
   r.run(3000);
   assert.deepEqual(r.take('restart'), []);
+});
+
+test('the link: a restart of which only the numbers tell: its hello was lost, and its clock is past the last tick', () => {
+  const r = rig({ layout: hall() });
+  r.run(1000);
+  for (let i = 0; i < 3; i++) {
+    r.sim.beam(1, 'lap1', true);
+    r.run(100);
+    r.sim.beam(1, 'lap1', false);
+    r.run(100);
+  }
+  r.take();
+  r.drop(() => true);
+  r.sim.start();
+  r.run(2600);
+  r.drop(null);
+  r.run(1200);
+  assert.deepEqual(r.take('restart').map(e => e.boot), [2]); // prettier-ignore
+  r.sim.beam(1, 'lap1', true);
+  r.run(20);
+  const [p] = r.take('pass');
+  assert.deepEqual([p.seq, p.boot], [1, 2]);
+  near(p.at, r.now() - 20, 0.01);
 });
 
 test('the link: nothing goes to an AVR in its bootloader; a START never goes out late', () => {
