@@ -230,7 +230,7 @@ test('an older sketch is amber and usable; another SlotForge sketch is said in w
   await until(() => b.get('board:B')?.connected, 'the board');
   const s = b.get('board:B').status;
   assert.deepEqual([s.state, s.text, !!s.silent], ['warn', 'Older sketch', false]);
-  assert.match(s.health[0], /0\.9\.0 · app wants 1\.0\.0/);
+  assert.match(s.health[0], /0\.9\.0 · app wants 1\.0\.1/);
   await b.boards.closeAll();
   const stage: Any = {
     getInfo: () => ({ usbVendorId: 0x2341, usbProductId: 1 }),
@@ -329,4 +329,76 @@ test('an ESP32 with USB of its own is named, and what it cannot do is said (hw18
   assert.match(d.name, /^ESP32 with its own USB \(303A:1001\)$/i);
   assert.match(d.hint, /classic ESP32/);
   assert.equal(d.likely, null, 'it is not taken for a Rally board');
+});
+
+// a port whose reading can break off like a real one: the stream ends with an error (a framing error, a buffer that ran over), and the port has a new one
+function rough(o: Any, usb?: [number, number]) {
+  const p = port(o, usb),
+    made: Any = Object.assign(p, { cut: false, closed: 0, dead: false });
+  const { open, close } = p.port;
+  let ctrl: Any = null,
+    off = () => {};
+  const fresh = () => {
+    p.port.readable = new ReadableStream({ start: c => void (ctrl = c) });
+    if (made.dead) ctrl.error(new Error('The device has been lost'));
+  };
+  p.port.open = async (x: Any) => {
+    await open(x);
+    off();
+    // (the bytes of the board, and none while the line is bad)
+    off = p.sim.onData((b: Uint8Array) => !made.cut && !made.dead && ctrl.enqueue(b));
+    fresh();
+  };
+  p.port.close = async () => {
+    made.closed++;
+    off();
+    await close();
+  };
+  // half a line arrives, then the error; the bytes of the next moments are lost
+  made.breaks = (half: string) => {
+    ctrl.enqueue(Uint8Array.from(Array.from(half, c => c.charCodeAt(0))));
+    const was = ctrl;
+    setTimeout(() => {
+      fresh();
+      was.error(new Error('Framing error'));
+    }, 10);
+  };
+  return made;
+}
+test('a reading error of the port: it stays open, half a line is no message, and the crossing of that moment is asked for again', async () => {
+  const p = rough(A),
+    b = bench([p]),
+    heard: Any[] = [];
+  await b.boards.kind.usePort(p.port, { name: 'COM3' });
+  await until(() => b.boards.layoutOf('board:A')?.slots[1].inputs.start && b.get('board:A').status.state === 'ok', 'the board');
+  const link = b.boards.link('board:A');
+  link.on((m: Any) => heard.push(m));
+  p.sim.beam(2, 'start', true);
+  await until(() => heard.some(m => m.type === 'pass'), 'a crossing');
+  for (const half of ['X 9', 'T 12']) {
+    heard.length = 0;
+    p.cut = true;
+    p.breaks(half);
+    p.sim.beam(1, 'lap1', true);
+    await wait(60);
+    p.sim.beam(1, 'lap1', false);
+    p.cut = false;
+    await until(() => heard.some(m => m.type === 'pass' && m.role === 'lap1'), 'the crossing that was lost');
+    await wait(100);
+    assert.deepEqual(heard.filter(m => ['pass', 'restart', 'hello', 'gone'].includes(m.type)).map(m => m.type), ['pass']); // prettier-ignore
+    await wait(500);
+  }
+  assert.deepEqual([p.opened, p.closed, link.boot, b.get('board:A').connected], [1, 0, 1, true]);
+});
+test('a port whose every reading fails is let go, and looked for again', async () => {
+  const p = rough(A),
+    b = bench([p]);
+  await b.boards.kind.usePort(p.port, { name: 'COM3' });
+  await until(() => b.get('board:A')?.connected, 'the board');
+  p.dead = true;
+  p.breaks('');
+  await until(() => p.closed === 1, 'the end of it');
+  assert.equal(b.get('board:A').connected, false);
+  p.dead = false;
+  await until(() => b.get('board:A').connected, 'the board again', 9000);
 });

@@ -35,7 +35,8 @@ const RallyBoardLib = (function (root: any) {
   };
   const KIND = 'board',
     HELLO_MS = 3200,
-    RETRY_MS = 2000;
+    RETRY_MS = 2000,
+    READ_TRIES = 5; // (reading errors in a row before a port is given up)
   const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
   type Options = {
@@ -155,8 +156,13 @@ const RallyBoardLib = (function (root: any) {
       link.setListening(!!p.listen);
       link.setSender(b => {
         // (a port that breaks while something is on its way: the reader sees it)
-        u.writer ??= port.writable?.getWriter();
-        u.writer?.write(b).catch(() => {});
+        const w = (u.writer ??= port.writable?.getWriter());
+        w?.write(b).catch(() => {
+          // (a port that is still there has a new stream after an error)
+          if (u.writer !== w || u.closing) return;
+          u.writer = null;
+          w.releaseLock?.();
+        });
       });
       link.setConnected(true);
       void read(u);
@@ -171,20 +177,29 @@ const RallyBoardLib = (function (root: any) {
     }
     const otherText = (sketch: string) =>
       `This board runs SlotForge ${{ SFMEGA: 'Timing', SFSTAGE: 'Stage', SFGRID: 'Grid' }[sketch] || ''}’s sketch. Download the Rally sketch on this page and upload it with the Arduino IDE.`.replace('SlotForge ’s', 'another'); // prettier-ignore
+    // A framing error, a break on the line or a full buffer ends the stream, not the port: it has a new one at once. A device that is gone has none (null).
+    // Closing the port for such an error would restart an Arduino, and the run on it would be lost
     async function read(u: Unit) {
+      let bad = 0; // (errors in a row, with nothing read between them)
       try {
-        while (!u.closing && u.port.readable) {
+        while (!u.closing && u.port.readable && bad < READ_TRIES) {
           const reader = (u.reader = u.port.readable.getReader());
           try {
             for (;;) {
               const { value, done } = await reader.read();
               if (done) return;
-              if (value && value.length) u.link.feed(value);
+              if (!value || !value.length) continue;
+              bad = 0;
+              u.link.feed(value);
             }
+          } catch (x) {
+            bad++;
+            u.link.broken();
           } finally {
             u.reader = null;
             reader.releaseLock();
           }
+          if (bad > 1) await wait(50 * bad);
         }
       } catch (x) {
         /* the cable came loose, or the port was closed */
