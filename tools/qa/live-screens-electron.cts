@@ -322,12 +322,12 @@ async function go(win: Electron.BrowserWindow) {
   await shot(tvPage, '4-browser-screen');
   // a layout that is made and changed after the page was loaded; and a screen that is off waits without an answer, and comes back
   const fresh = await run(
-    `return (await api.add('layouts',{name:'Made later',scope:'stage',ratioW:16,ratioH:9,widgets:[{...Widgets.newWidget('text',null,40,40),w:600,h:120,text:'First words'}],laneColors:[],guides:{v:[],h:[]}})).id;`
+    `return (await api.add('layouts',{name:'Made later',scope:'stage',ratioW:16,ratioH:9,widgets:[{...Widgets.newWidget('textrace',null,40,40),w:600,h:120,opt:{text:'First words'}}],laneColors:[],guides:{v:[],h:[]}})).id;`
   );
   await run(`await LiveShow.load();await LiveHost.change(x=>{x.screens[2].layout='${fresh}'});`);
   await until('a layout made later on the browser screen', async () => (await textOf(tvPage)).includes('First words'));
   await run(
-    `const l=await api.getRecord('layouts','${fresh}');l.widgets[0].text='Other words';await api.update('layouts','${fresh}',{widgets:l.widgets});`
+    `const l=await api.getRecord('layouts','${fresh}');l.widgets[0].opt.text='Other words';await api.update('layouts','${fresh}',{widgets:l.widgets});`
   );
   await until('a layout changed later on the browser screen', async () => (await textOf(tvPage)).includes('Other words'));
   await run(`await LiveHost.change(x=>{x.screens[2].on=false});`);

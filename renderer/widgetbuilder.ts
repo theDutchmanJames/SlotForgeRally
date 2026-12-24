@@ -293,7 +293,7 @@ function renderWidgetBuilderEditor(box: any) {
       wbPrevStage = wbPrevStage === n ? 0 : n;
       box.querySelectorAll('[data-wbstage]').forEach((x: HTMLElement) => {
         x.classList.toggle('on', x === l && !!wbPrevStage);
-        x.setAttribute('aria-pressed', String(x === l));
+        x.setAttribute('aria-pressed', String(x === l && !!wbPrevStage));
       });
       box._wbShow();
     });

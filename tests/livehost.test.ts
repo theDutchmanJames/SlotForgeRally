@@ -23,7 +23,7 @@ g.api = {
 };
 g.state = { settings: {} };
 g.ScreenSet = S;
-for (const [name, file] of [['RallyShare', 'rallyshare'], ['RallyFrame', 'rallyframe'], ['StageBinding', 'stagebinding'], ['RallyWidgets', 'rallywidgets'], ['RallyLayouts', 'layouts/rally'], ['RallyEditor', 'rallyeditor'], ['HallPeople', 'hall/hallpeople']]) g[name] = require('../renderer/' + file + '.js'); // prettier-ignore
+for (const [name, file] of [['RallyShare', 'rallyshare'], ['RallyFrame', 'rallyframe'], ['StageBinding', 'stagebinding'], ['RallyWidgets', 'rallywidgets'], ['RallyLayouts', 'layouts/rally'], ['RallyEditor', 'rallyeditor'], ['HallPeople', 'hall/hallpeople'], ['HallBook', 'hall/hallbook']]) g[name] = require('../renderer/' + file + '.js'); // prettier-ignore
 g.RallyWidgets.register(require('../renderer/widgets.js'));
 g.HallControl = { session: () => session, scene: () => null };
 const Host = require('../renderer/livehost.js'),

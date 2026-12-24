@@ -126,6 +126,7 @@ const FrameLib = (function (root: any) {
       ? { laneColorStyle: (l as { laneColorStyle?: string }).laneColorStyle }
       : {}),
     ...(l?.widgetAppearance ? { widgetAppearance: cleanAppearance(l.widgetAppearance) } : {}),
+    ...((l as { widgetTheme?: string } | null)?.widgetTheme ? { widgetTheme: (l as { widgetTheme?: string }).widgetTheme } : {}), // (WidgetThemes.clean reads it)
     ...(l?.widgetFonts
       ? {
           widgetFonts:

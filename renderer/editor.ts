@@ -869,6 +869,7 @@ async function renderRowList(box: any) {
       penText: l.penText,
       leaderBg: l.leaderBg,
       leaderText: l.leaderText,
+      rowTheme: l.rowTheme,
       // (the states of a rally: colours and which are used)
       ...Object.fromEntries(Rows.STATES.flatMap(([k]) => [k + 'Bg', k + 'Text', k + 'On']).flatMap(k => ((l as unknown as Record<string, unknown>)[k] === undefined ? [] : [[k, (l as unknown as Record<string, unknown>)[k]]]))) // prettier-ignore
     });
@@ -2146,7 +2147,7 @@ function edAddAndSave({
     }
     const token = hist.commit(); // what is saved is this state, whatever is changed while the save runs
     if (row) {
-      const data = clone({ ...d, name: d.name, note: (d.note || '').trim(), kind: 'row', widgets: [...d.widgets, ...(ed.unknown || [])] }); // (2.4.0 review: the unknown widgets back)
+      const data = clone({ ...d, name: d.name, note: (d.note || '').trim(), kind: 'row', rowTheme: d.rowTheme || '', widgets: [...d.widgets, ...(ed.unknown || [])] }); // (2.4.0 review: the unknown widgets back)
       if (ed.id) await api.update('rowdesigns', ed.id, data);
       else {
         const r = await api.add('rowdesigns', data);
@@ -2165,6 +2166,7 @@ function edAddAndSave({
       widgets: [...d.widgets, ...(ed.unknown || [])], // (2.4.0 review: the widgets this version does not know, back)
       guides: d.guides,
       laneColors: d.laneColors,
+      ...{ widgetTheme: '', classSet: '', stageSet: '' }, // (one that was taken off: a save only changes the fields it names)
       ...Frame.pickLayout(d),
       ...Backdrop.pick(d),
       ...RallyEditor.pick(d)

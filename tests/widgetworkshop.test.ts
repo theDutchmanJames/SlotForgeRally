@@ -148,6 +148,14 @@ test('the rules of a simple picture: "and" conditions must all hold', () => {
   assert.equal(L.conditionsOf(r).length, 2);
 });
 
+test('Start from: a blank widget for the whole rally stays one; a ready one is about one car; a standard widget brings its own', () => {
+  Object.assign(globalThis, { WidgetCompose: require('../renderer/widgetcompose.js'), Widgets: W });
+  const { typeFrom } = require('../renderer/widgetstudio.js');
+  assert.deepEqual([typeFrom('blank', 'textrace'), typeFrom('blank', 'textlane')], ['textrace', 'textlane']);
+  assert.equal(typeFrom('stagecard', 'textrace'), 'textlane');
+  assert.deepEqual([typeFrom('standard:clock', 'textlane'), typeFrom('standard:name', 'textrace')], ['textrace', 'textlane']);
+});
+
 test('the workshop is wired: the list, the save hook, the switch, five stages and Play a rally', () => {
   const wb = code('renderer/widgetbuilder.js'),
     ws = code('renderer/widgetworkshop.js'),
@@ -157,6 +165,7 @@ test('the workshop is wired: the list, the save hook, the switch, five stages an
   assert(has(wb, 'await wwAfterSave({ ...data, id: wbEd.id }, wbEd.saved, msg);'));
   assert(has(st, 'wwAfterSave'));
   assert(has(wb, 'data-wbstage'), 'the stage of the sample');
+  assert(has(wb, "setAttribute('aria-pressed', String(x === l && !!wbPrevStage))"), 'a stage that is switched off again is not pressed');
   assert(has(wb, 'data-wbplay'));
   assert(has(wb, 'RallyWidgets.sampleState(moment, wbPrevStage || stage)'));
   assert(has(ws, 'data-ww-mode="canvas"'));
