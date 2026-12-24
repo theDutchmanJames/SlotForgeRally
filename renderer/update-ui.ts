@@ -247,7 +247,7 @@
       dismissed.add(version);
       dialog()?.close();
       show();
-      say(`${app} ${version} skipped. You will hear about the next version; Settings → Updates still has this one.`);
+      say(`${app} ${version} skipped. You will hear about the next version; App Settings → Updates and help still has this one.`);
     } catch (e: unknown) {
       say((e as Error).message, true);
       load();

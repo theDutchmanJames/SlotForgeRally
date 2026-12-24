@@ -587,13 +587,7 @@ const HomePageLib = (function (root: any) {
   // ---- a new rally: the wizard of Rally Setup, with what is known filled in ----
   const stageRefs = (ids: string[]) => ids.map((id, i) => ({ ...RallyRecords.stageOf(data!.stages.find(s => s.id === id) as unknown as Rec, i + 1), id })); // prettier-ignore
   const newRally = (from?: Rec) => RallySetup.make(from);
-  const freshEntry = (e: SF.RallyEntry, i: number): SF.RallyEntry => ({
-    ...e,
-    entryId: `e${i + 1}`,
-    checkIn: 'notYet',
-    scrut: [],
-    parc: []
-  });
+
   async function ready(id: string) {
     if (id === 'demo') return demo();
     if (id === 'club') {
@@ -603,7 +597,7 @@ const HomePageLib = (function (root: any) {
     const all: Rec[] = await api.list('events' as SF.Entity),
       last = copied && all.find(x => x.id === copied!.eventId);
     if (id === 'copy' && last) return newRally(last);
-    if (id === 'round') await round(last || null);
+    if (id === 'round') await round(last || null, all);
   }
   // when the round starts and on which stages: as the last rally, unless something else is chosen (the start time is remembered)
   function askRound(name: string, old: SF.RallyEvent | null): Promise<{ time: string; stages: string[] | null } | null> {
@@ -626,9 +620,9 @@ const HomePageLib = (function (root: any) {
       }
     });
   }
-  // the next round of the championship: its roster as entries, each with the car (and number) of the last rally. The rally is saved at once: the round
-  // of the championship names it.
-  async function round(last: Rec | null) {
+  // the next round of the championship: its roster as entries, each with the car (and number) of the last rally, checked by the rulebook as entries that are
+  // typed. The rally is saved at once: the round of the championship names it.
+  async function round(last: Rec | null, events: Rec[]) {
     const s = data!.season!,
       rec = championships.find(c => c.id === s.id)!,
       champ = RallyRecords.champOf(rec),
@@ -648,35 +642,28 @@ const HomePageLib = (function (root: any) {
     const all: Rec[] = await api.list('drivers'),
       book = rulebooks.find(b => b.id === rec.rulebook),
       cfg = RallyRulebook.resolve(book ? RallyRecords.rulebookOf(book) : null, {}).cfg,
-      entries: SF.RallyEntry[] = [];
-    // (who has a car on the list of the championship gets that one, with its number and class)
-    const listed = RallyRecords.seasonEntries(champ.roster.filter(x => x.from <= n), { drivers: all, slotcars: data!.cars, classes: old?.classes.length ? old.classes : classes.map(RallyRecords.classOf) }).found; // prettier-ignore
-    for (const x of listed) entries.push(RallyRecords.entryOf({ driver: all.find(d => d.id === x.driverId)!, car: data!.cars.find(c => c.id === x.carId)!, no: x.no || 0, entryId: '', classId: x.classId }, cfg, s.next!.date)); // prettier-ignore
-    for (const r of champ.roster.filter(x => (x.from || 1) <= n && !listed.some(l => l.driverId === x.driverId))) {
-      const driver = all.find(d => d.id === r.driverId);
-      if (!driver) continue;
-      const was = old?.entries.filter(e => e.driverId === r.driverId) || [];
-      if (was.length) entries.push(...was);
-      else {
-        const last = await safe('the last run', api.rallyRuns({ driverId: r.driverId, limit: 1 }), null),
-          car = data!.cars.find(c => c.id === last?.runs[0]?.carId) || data!.cars.find(c => !entries.some(e => e.carId === c.id)); // prettier-ignore
-        if (car) entries.push(RallyRecords.entryOf({ driver, car, no: 0, entryId: '' }, cfg, s.next!.date));
-      }
-    }
-    const used = new Set<number>(),
-      numbered = entries.map((e, i) => {
-        let no = e.no;
-        for (let x = 1; !no || used.has(no); x++) no = x;
-        used.add(no);
-        return freshEntry({ ...e, no }, i);
-      }),
-      eventId = `rally-${Date.now().toString(36)}`,
+      season = RallyRecords.seasonOf(rec, n, events),
       date = s.next!.date || today(),
-      cls = old?.classes.length ? old.classes : classes.map(RallyRecords.classOf),
-      draft = RallyRecords.eventDraft(
-        { id: eventId, name: `${champ.name}: ${s.next!.name}`, date, startWall: new Date(`${date}T${asked.time}`).getTime(), rulebookId: champ.rulebookId, stages: asked.stages ? chosen(asked.stages) : old!.stages, classes: cls, entries: numbered, state: 'setup', championship: { id: champ.id, round: n } },
-        { rulebooks }
-      ); // prettier-ignore
+      refs = { drivers: all, slotcars: data!.cars, raceclasses: classes, rulebooks };
+    // (the classes of the last rally when it had the same rulebook, else those of the rulebook and of the cars on the list of the championship)
+    const same = !!old?.classes.length && (old.rulebookId || RallyRecords.DEFAULT_ID) === champ.rulebookId,
+      on = EventWizard.classesOf(champ.rulebookId, refs, season.roster.map(x => x.classId || '')), // prettier-ignore
+      cls = same ? old!.classes : classes.filter(c => on.includes(c.id)).map(RallyRecords.classOf);
+    const cars: Record<string, string> = {};
+    for (const { driverId, carId } of season.roster) {
+      if (carId || old?.entries.some(e => e.driverId === driverId)) continue;
+      const r = await safe('the last run', api.rallyRuns({ driverId, limit: 1 }), null);
+      if (r?.runs[0]?.carId) cars[driverId] = r.runs[0].carId;
+    }
+    const eventId = `rally-${Date.now().toString(36)}`,
+      // (the numbers of a rally with other rules say nothing when this rulebook gives them its own way)
+      numbers = same || cfg.entries.carNumbers === 'oneUp',
+      before = old?.entries.map(e => (numbers ? e : { ...e, no: 0 })),
+      wanted = HomeFacts.roundRows(season.roster, { ...refs, classes: cls, old: before, cars }),
+      base = RallyEvent.create({ id: eventId, name: `${champ.name}: ${s.next!.name}`, date, startWall: new Date(`${date}T${asked.time}`).getTime(), rulebookId: champ.rulebookId, stages: asked.stages ? chosen(asked.stages) : old!.stages, classes: cls, state: 'setup', championship: { id: champ.id, round: n } }), // prettier-ignore
+      entered = EventForms.addRows(base, wanted.rows, { cfg, lists: refs, season }),
+      draft = RallyRecords.eventDraft(entered.event, { rulebooks }),
+      problems = [...(wanted.noCar.length ? [`Without a car: ${wanted.noCar.join(', ')}. Add these by hand.`] : []), ...entered.problems];
     const { id: _id, ...fields } = draft,
       made: Rec = await api.add('events' as SF.Entity, { ...fields, custom: {} } as Parameters<typeof api.add>[1]);
     await api.update('championships', rec.id, {
@@ -684,6 +671,7 @@ const HomePageLib = (function (root: any) {
     });
     pick(made.id);
     await openEvent(made.id);
+    if (problems.length) await Dialog.alert(EventForms.addedText(entered.added.length, problems));
   }
   async function demo() {
     await HallControl.open({ event: HallDemo.event(Date.now()) });
@@ -817,8 +805,7 @@ const HomePageLib = (function (root: any) {
         await goRecords('tracks');
         return openForm('tracks', null);
       case 'guide':
-        state.settings = await api.setSettings({ setupGuide: { step: 0 } });
-        return again();
+        return void (await SetupWizard.again());
       case 'practice':
         return practice();
       case 'ghost':

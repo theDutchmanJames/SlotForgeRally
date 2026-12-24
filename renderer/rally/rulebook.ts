@@ -1003,7 +1003,8 @@ const RallyRulebookLib = (function (root: any) {
       SINCE = 'on every stage since the last check that passed (since the start of the rally when it never passed one)';
     out.push(
       say(
-        `Late to the line after two calls: +${trim(p.lateToLineSec)} s.`,
+        // (without a repeat of the call it is never offered)
+        p.lateToLineSec > 0 && cfg.run.callRepeatSec > 0 && `Late to the line after the call was repeated twice: +${trim(p.lateToLineSec)} s.`, // prettier-ignore
         'A wrong car configuration ' +
           {
             seconds: `costs +${trim(p.wrongConfigSec)} s${p.wrongConfigFor === 'every' ? ' ' + SINCE : ', once, on the last stage driven'}.`,

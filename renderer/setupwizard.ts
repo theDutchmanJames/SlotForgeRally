@@ -685,7 +685,19 @@ const SetupWizardLib = (function (root: any) {
     }
     el.innerHTML = `<b>Setup guide</b><span>step ${S!.guideBack!.step} · ${esc(S!.guideBack!.title)}</span><button type="button" class="btn primary sm" data-wzback>← Back to the guide</button>`;
   }
-  const guide = { STEPS, VERSION, PRESETS, shouldShow, progressOf, namesOf, render, stop, pill, demo };
+  /** starts the guide again, from its first step on Home (App Settings, Find and Home). Not while a rally is open: Home shows that rally then */
+  async function again(): Promise<boolean> {
+    const s = typeof HallControl !== 'undefined' ? HallControl.session() : null;
+    if (s) {
+      await Dialog.alert(`"${s.hall.event().name}" is open in Hall Control. Close that rally first, then start the guide again.`, { title: 'The setup guide has to wait' }); // prettier-ignore
+      return false;
+    }
+    await save({ setupGuide: { step: 0 } });
+    state.tab = 'home';
+    await render_();
+    return true;
+  }
+  const guide = { STEPS, VERSION, PRESETS, shouldShow, progressOf, namesOf, render, stop, pill, demo, again };
   root.SetupWizard = guide;
   if (typeof module !== 'undefined') module.exports = guide;
   return guide;

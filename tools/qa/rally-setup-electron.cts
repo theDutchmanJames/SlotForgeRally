@@ -454,6 +454,23 @@ if (!process.versions.electron) {
         await closed();
         e = await stored();
         assert.deepEqual([e.stages[4].use, e.stages[4].name.endsWith(' (reverse)'), e.groups.length], [{ reversed: true }, true, 4]);
+        // ---- another rulebook, until the start ----
+        const mine = await run(`return (await api.list('rulebooks')).find(r=>r.name==='My rulebook').id;`),
+          prior = await stored();
+        await click('[data-do="basics"]');
+        await type('[data-in="rulebookId"]', mine);
+        await shots('8-another-rulebook');
+        await click('[data-do="ok"]');
+        await closed();
+        await has('Rulebook My rulebook');
+        e = await stored();
+        assert.equal(e.rulebookId, mine);
+        assert.deepEqual([e.entries.length, e.entries.filter((x: Any) => x.checkIn === 'in').length, e.stages.length, e.groups.length], [prior.entries.length, prior.entries.filter((x: Any) => x.checkIn === 'in').length, prior.stages.length, prior.groups.length]); // prettier-ignore
+        assert.equal(await run(`return EventDesk.session().hall.rulebook().name;`), 'My rulebook');
+        await click('[data-do="basics"]');
+        await type('[data-in="rulebookId"]', prior.rulebookId);
+        await click('[data-do="ok"]');
+        await closed();
         // ---- the entry fee ----
         await run(`await EventDesk.overrides({...RallyRecords.flat(EventDesk.session().hall.event().overrides),'entries.fee':true});`);
         await click('[data-do="page"][data-id="checkin"]');
@@ -516,6 +533,9 @@ if (!process.versions.electron) {
         await click('[data-do="stage-add"]');
         await click('[data-do="next"]');
         await click('[data-do="season"]');
+        // (the car with a magnet: it is entered, and the window says that it is outside its class)
+        await has('22 entries added.', 'outside Modern: has a magnet');
+        await ok();
         await has('16 drivers · 22 cars');
         await shots('11-wizard-from-championship');
         assert.equal(await run(`return document.querySelector('[data-do="season"]');`), null, 'nobody is left to enter');

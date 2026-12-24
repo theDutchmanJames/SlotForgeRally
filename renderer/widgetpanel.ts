@@ -1,4 +1,4 @@
-// (2026-12) The settings of a widget in the Layout Editor: main folders (Arrange, Content, Text, Look, Effects, Race states, Saved styles) with
+// (2026-12) The settings of a widget in the Layout Editor: main folders (Arrange, Content, Text, Look, Effects, Stage states, Saved styles) with
 // subfolders of one line inside. A line says how its subject is set; one subfolder is open at a time; a rare setting waits behind "More
 // settings"; a setting that depends on another shows when that one is on; a setting that does nothing for the widget is left out.
 // Pure functions that make HTML. Every control keeps its id and its data attributes, so the editor's handlers (editor.ts) work as they did.
@@ -670,7 +670,7 @@ const WidgetPanel = (() => {
         main:
           `<div class="row">${button('copy', 'Copy the look')}${button('paste', 'Paste the look')}${button('reset', 'Back to standard')}</div>` +
           hint(
-            'Copies everything under Text, Look, Effects and Race states, and between two widgets of the same kind also its colours and style. The lane, the place and size, the title text and what the widget shows stay as they are.'
+            'Copies everything under Text, Look, Effects and Stage states, and between two widgets of the same kind also its colours and style. The stage, the place and size, the title text and what the widget shows stay as they are.'
           ),
         find: 'reuse appearance copy appearance paste appearance reset appearance overrides'
       }

@@ -571,10 +571,10 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       'interface size ' + us + '%, speeds in ' + Speed.unitName(su) + ', distances in ' + Speed.distUnitName(du),
       `<div class="field" style="max-width:480px"><label for="uiscale">Interface size (the text, buttons and check boxes of the whole app)</label>
       <select id="uiscale">${UiScale.LEVELS.map(([k, t]) => `<option value="${k}"${k === us ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <span class="muted hint">Makes everything in this window bigger, for reading from a distance or with glasses. It does not change the layouts of the live screens: they always fit the window, and the size of their widgets is set in the Layout Editor. It is only for this window: the Live Race window and the pages on phones keep their size.</span></div>
+      <span class="muted hint">Makes everything in this window bigger, for reading from a distance or with glasses. It does not change the layouts of the live screens: they always fit the window, and the size of their widgets is set in the Layout Editor. It is only for this window: the live screens and the pages on phones keep their size.</span></div>
     <div class="field" style="max-width:480px"><label for="depthlevel">Depth (how much cards, buttons, folders and widgets stand up from the page)</label>
       <select id="depthlevel">${Depth.LEVELS.map(([k, t]) => `<option value="${k}"${k === dp ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <span class="muted hint">A light edge on top, a thin lip underneath and a soft shadow, so a card looks a little thick and a button a little shallow. A pressed button moves down. Flat is the plain look of before, and it is a little lighter to draw, which can help on a slow computer such as a Raspberry Pi. It applies to the whole app, the live screens and the widgets of your layouts, on this computer and on the devices that follow the race.</span></div>
+      <span class="muted hint">A light edge on top, a thin lip underneath and a soft shadow, so a card looks a little thick and a button a little shallow. A pressed button moves down. Flat is the plain look of before, and it is a little lighter to draw, which can help on a slow computer such as a Raspberry Pi. It applies to the whole app, the live screens and the widgets of your layouts, on this computer and on the devices that follow the rally.</span></div>
     <div class="field" style="max-width:480px"><label for="timedp">Times show to</label>
       <select id="timedp">${Speed.TIME_DP.map(([k, t]) => `<option value="${k}"${k === Speed.timesOf(S).dp ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
     <div class="field" style="max-width:480px"><label for="timeshow">Decimals not shown are</label>
@@ -586,7 +586,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       <span class="muted hint">The average speed and the scale speed of the laps, sessions and records. The Speed widget in a layout has a Unit choice of its own.</span></div>
     <div class="field" style="max-width:480px"><label for="pdfmode">PDF prints (the results, the time cards, the championship, the racing rules, the QR code)</label>
       <select id="pdfmode"><option value="colour"${state.settings.pdfMode === 'mono' ? '' : ' selected'}>Colour</option><option value="mono"${state.settings.pdfMode === 'mono' ? ' selected' : ''}>Monochrome (saves ink)</option></select>
-      <span class="muted hint">Colour keeps the page white and uses colour only in thin lines and pale tints. Monochrome uses no colour at all: the lanes are numbers in a ring, the best lap is underlined. Export to PDF can change it too.</span></div>
+      <span class="muted hint">Colour keeps the page white and uses colour only in thin lines and pale tints. Monochrome uses greys only: every place and every note is in words or figures as well, so nothing is lost.</span></div>
     <div class="field" style="max-width:480px"><label for="distunit">Distance unit (the distance driven in the tables and on Home, and the lengths of a track)</label>
       <select id="distunit">${Speed.DIST_UNITS.map(([k, t]) => `<option value="${k}"${k === du ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
       <span class="muted hint">Feet and miles show the distance in the tables and on the At a glance card in feet (up to a mile) and miles, and you type the length of a track, its lanes and its pieces in feet and inches. Everything stays saved in metres, so you can change this at any time and nothing is lost.</span></div>`
@@ -693,12 +693,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
   }
   // (2.4.0) Updates: the update check of every SlotForge app (update-ui.js), its section in this page
   if ($('updatehost') && typeof UpdateUI !== 'undefined') UpdateUI.start({ settings: $('updatehost'), ...UPDATE_UI });
-  if ($('guiderun'))
-    $('guiderun').onclick = async () => {
-      state.settings = await api.setSettings({ setupGuide: { step: 0 } });
-      state.tab = 'home';
-      await render();
-    };
+  if ($('guiderun')) $('guiderun').onclick = () => SetupWizard.again();
   if ($('diagsave'))
     $('diagsave').onclick = async () => {
       $('diagsave').disabled = true;

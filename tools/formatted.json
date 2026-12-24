@@ -375,6 +375,7 @@
     "tests/carfigures.test.ts",
     "tests/formparts.test.ts",
     "tests/rallybests.test.ts",
+    "tests/everyday.test.ts",
     "tests/rallyentries.test.ts",
     "tests/rallytwin.test.ts",
     "renderer/formparts.ts",

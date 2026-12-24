@@ -44,7 +44,7 @@ const EventFormsLib = (function (root: any) {
     if (event.classes.length && !cls) return { level: 'block' as const, text: 'Choose a class.' };
     const num = a.no === null ? { ok: true } : Ev.checkNumber(event.entries, a.no, entryId);
     if ('error' in num) return { level: 'block' as const, text: num.error as string };
-    const lim = Ev.checkLimits(event.entries, { ...a, entryId }, cfg),
+    const lim = Ev.checkLimits(event.entries, { ...a, entryId }, cfg, event.classes),
       fit = car && cls ? Ev.checkClass(car, cls, cfg) : null,
       was = Ev.checkSeason(season?.classes, a, event.classes, cfg),
       why = [
@@ -54,6 +54,50 @@ const EventFormsLib = (function (root: any) {
       ];
     return { level: lim.level === 'block' || fit?.level === 'block' || was?.level === 'block' ? ('block' as const) : why.length ? ('warn' as const) : null, text: why.join(' '), ask: car ? C.askText(car, cls) : '' }; // prettier-ignore
   }
+  /** a line of a list of entries: from a file, from the championship, or from another rally */
+  interface EntryRow {
+    driverId: string;
+    carId: string;
+    classId: string;
+    no?: number;
+  }
+  /** Enters a whole list, each line checked as one that is typed. What the rulebook blocks stays out, what it only warns about comes in; both are told in
+      `problems`. The numbers that are given are kept free for their cars; the others get the next number of the rulebook. added: the ids of the new entries */
+  function addRows(
+    event: SF.RallyEvent,
+    rows: readonly EntryRow[],
+    o: { cfg: SF.RallyCfg; lists: Lists; season?: Season | null }
+  ): { event: SF.RallyEvent; added: string[]; problems: string[] } {
+    const { cfg, lists, season } = o,
+      problems: string[] = [],
+      added: string[] = [],
+      taken = new Set(event.entries.map(e => e.no)),
+      given = rows.map(r => {
+        const mine = !!r.no && r.no > 0 && !taken.has(r.no);
+        if (mine) taken.add(r.no!);
+        return mine ? r.no! : 0;
+      });
+    let entries = event.entries;
+    rows.forEach((r, i) => {
+      const at = { ...event, entries },
+        kept = given.slice(i + 1).filter(Boolean).map(no => ({ no })), // prettier-ignore
+        no = given[i] || Ev.nextNumber([...entries, ...kept], r, cfg, { roster: season?.roster, classes: event.classes }),
+        car = lists.slotcars.find(x => x.id === r.carId),
+        x = entryOf({ driverId: r.driverId, carId: r.carId, classId: r.classId, no }, lists, cfg, event.date, newId(entries)),
+        c = entryCheck(at, cfg, { ...r, no }, car ? Rec.carOf(car) : null, undefined, season),
+        name = `${T.nameOf(x)}, ${x.carName}`;
+      if (c.level === 'block') return void problems.push(`${name}: left out. ${c.text}`);
+      if (c.level) problems.push(`${name}: added as car ${no}. ${c.text}`);
+      entries = [...entries, { ...x, groupId: event.groups.find(g => g.driverIds.includes(r.driverId))?.id ?? null }];
+      added.push(x.entryId);
+    });
+    return { event: { ...event, entries }, added, problems };
+  }
+  /** what is said after it: how many were added, and what went wrong */
+  const addedText = (n: number, problems: readonly string[]) =>
+    [`${T.plural(n, 'entry', 'entries')} added.`, ...problems.slice(0, 12), problems.length > 12 ? `And ${problems.length - 12} more.` : '']
+      .filter(Boolean)
+      .join('\n');
   /** Who drives which car, as the setup guide has it (settings.driverCars): the entries it would make in the classes of this rally, without the cars and
       drivers that are gone and the ones already entered. Only ever offered: somebody chooses them. */
   function suggestions(
@@ -86,8 +130,9 @@ const EventFormsLib = (function (root: any) {
     lists: Lists;
     date: string;
     pairs: unknown;
+    season?: Season | null;
   }): Promise<SF.RallyEntry[] | null> {
-    const { event, cfg, lists, date } = o,
+    const { event, cfg, lists, date, season } = o,
       name = (list: string, id: string, f: (r: Row) => string) => f(lists[list].find(r => r.id === id)!),
       list = suggestions(event, o.pairs, lists).sort((a, b) => name('drivers', a.driverId, Rec.driverName).localeCompare(name('drivers', b.driverId, Rec.driverName))), // prettier-ignore
       on = new Map<number, boolean>();
@@ -96,9 +141,10 @@ const EventFormsLib = (function (root: any) {
       const entries = [...event.entries];
       return list.map((p, i) => {
         const at = { ...event, entries },
-          c = entryCheck(at, cfg, { ...p, no: null }, Rec.carOf(lists.slotcars.find(r => r.id === p.carId)!)),
-          want = c.level !== 'block' && (on.get(i) ?? !c.level);
-        if (want) entries.push(entryOf({ ...p, no: Ev.nextNumber(entries, p, cfg)! }, lists, cfg, date, newId(entries)));
+          c = entryCheck(at, cfg, { ...p, no: null }, Rec.carOf(lists.slotcars.find(r => r.id === p.carId)!), undefined, season),
+          want = c.level !== 'block' && (on.get(i) ?? !c.level),
+          no = Ev.nextNumber(entries, p, cfg, { roster: season?.roster, classes: event.classes });
+        if (want) entries.push(entryOf({ ...p, no }, lists, cfg, date, newId(entries)));
         return { p, c, want, entry: want ? entries[entries.length - 1] : null };
       });
     };
@@ -202,7 +248,7 @@ const EventFormsLib = (function (root: any) {
       cls: 'ru-mid',
       draw() {
         const c = check(),
-          next = a.driverId ? Ev.nextNumber(event.entries, a, cfg, { roster: o.season?.roster }) : null,
+          next = a.driverId ? Ev.nextNumber(event.entries, a, cfg, { roster: o.season?.roster, classes: event.classes }) : null,
           mine = old || !a.driverId || a.carId || !o.season ? [] : Rec.seasonEntries(o.season.roster.filter(r => r.driverId === a.driverId), { ...cardb, classes: event.classes, entries: event.entries }).found, // prettier-ignore
           hints =
             old || !a.driverId || a.carId
@@ -627,6 +673,8 @@ const EventFormsLib = (function (root: any) {
   const api = {
     refsOf,
     entryCheck,
+    addRows,
+    addedText,
     suggestions,
     offered,
     suggest,

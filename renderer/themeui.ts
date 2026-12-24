@@ -57,7 +57,7 @@ function renderThemeSettings(box: any) {
     name
   ]: string[]) => `<button type="button" class="themetile" data-theme="${k}" data-pick="${k}" aria-pressed="${current === k}"${k === 'custom' ? ` style="${customVars(colors)}"` : ''}>
       <span class="themesw" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>${current === k ? '✓ ' : ''}${esc(name)}</span></button>`;
-  box.innerHTML = `<section data-settings-group="themes"><h3>Choose a theme</h3><p class="muted">Choose how the app looks. The theme is used on this computer and on tablets and phones that follow the race. Choose <em>Custom</em> to use your own colours, which you set below.</p>
+  box.innerHTML = `<section data-settings-group="themes"><h3>Choose a theme</h3><p class="muted">Choose how the app looks. The theme is used on this computer and on tablets and phones that follow the rally. Choose <em>Custom</em> to use your own colours, which you set below.</p>
     <div class="themegrid" role="group" aria-label="Theme">${Theme.THEMES.map(tile).join('')}</div>
     </section><section data-settings-group="colours"><h3>Your own colours</h3>
     <p class="muted">Click a colour to change it. The app changes while you choose, and switches to the Custom theme.</p>

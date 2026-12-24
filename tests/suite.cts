@@ -277,6 +277,7 @@ module.exports = [
   ['carfigures.test.js', 'node-test'],
   ['formparts.test.js', 'node-test'],
   ['rallybests.test.js', 'node-test'],
+  ['everyday.test.js', 'node-test'], // (entering cars and the settings around a rally night: fixes of the review)
   ['rallyentries.test.js', 'node-test'],
   ['rallytwin.test.js', 'node-test'],
   ['rallyguard.test.js', 'node-test'],

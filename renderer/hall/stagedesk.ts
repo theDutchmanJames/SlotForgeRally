@@ -7,6 +7,7 @@ const StageDeskLib = (function (root: any) {
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   const Choices: typeof HallChoicesLib = node ? require!('./hallchoices.js') : root.HallChoices;
   const K: typeof HallKeysLib = node ? require!('./hallkeys.js') : root.HallKeys;
+  const L: typeof RallyLightsLib = node ? require!('../rally/lights.js') : root.RallyLights;
   const R: typeof RallyRunLib = node ? require!('../rally/run.js') : root.RallyRun;
   const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
   const G: typeof RallyGameLib = node ? require!('../rallygame.js') : root.RallyGame;
@@ -121,6 +122,7 @@ const StageDeskLib = (function (root: any) {
       cfg = sc.cfgOf(st),
       e = sc.entry(d.entryId),
       how = sc.cfg.timing,
+      classed = sc.event.classes.length > 0, // (without classes the desk does not speak of them)
       late = lateText(d);
     switch (d.state) {
       case 'Idle': {
@@ -171,14 +173,21 @@ const StageDeskLib = (function (root: any) {
           side: side(`${d.lights.reds} of ${reds}`, 'reds')
         };
       }
-      case 'JumpStart':
+      case 'JumpStart': {
+        const { jump } = cfg.run,
+          counted = jump.mode === 'restartThenPenalty', // (else every jump start is a restart)
+          left = jump.restarts - d.jumps,
+          next = !counted
+            ? ''
+            : L.jumpLeadsTo(jump, d.jumps + 1) === 'penalty'
+              ? ` · next time +${jump.penaltySec} s`
+              : ` · ${T.plural(left, 'more free restart')}`;
         return {
           title: 'Jump start',
-          sub: esc(
-            `The car left before green${cfg.run.jump.mode === 'restartThenPenalty' ? ` · next time +${cfg.run.jump.penaltySec} s` : ''}`
-          ),
-          side: side('Restart', `${d.jumps} of ${cfg.run.jump.restarts}`)
+          sub: esc(`The car left before green${next}`),
+          side: side('Restart', counted ? `${d.jumps} of ${jump.restarts}` : `number ${d.jumps}`)
         };
+      }
       case 'Running': {
         const s = cfg.stage,
           at = d.expected?.role || '',
@@ -202,7 +211,7 @@ const StageDeskLib = (function (root: any) {
         return {
           title: 'Finished · check it',
           sub: esc(flags ? flags[0].toUpperCase() + flags.slice(1) : 'Shown as provisional until accepted'),
-          side: d.live?.pos ? side(`P${d.live.pos} stage`, `P${d.live.classPos} class`) : ''
+          side: d.live?.pos ? side(`P${d.live.pos} stage`, classed ? `P${d.live.classPos} class` : '') : ''
         };
       }
       case 'MaxTime':
@@ -304,7 +313,7 @@ const StageDeskLib = (function (root: any) {
         html: `${mono(T.time(rec.us, how))} ${dim(esc(`· ${rec.no ? rec.no + ' ' : ''}${rec.name}${rec.date ? ' · ' + T.day(rec.date) : ''}`))}`,
         right: dim(esc(className))
       });
-    else
+    else if (sc.event.classes.length)
       out.push({
         label: 'Class',
         html: cls ? `${mono(T.time(cls.us, how))} ${dim(esc(who(cls)))}` : dim('no time in this class yet'),
@@ -435,7 +444,7 @@ const StageDeskLib = (function (root: any) {
       first = sc.entry(w.next2[0]);
     const none = n && first ? `No car on the stage. Slot ${n.slot} at ${T.hm(n.startWall)}: group ${n.group}, ${first.no} ${T.nameOf(first)} first.` : first ? `No car on the stage. ${first.no} ${T.nameOf(first)} is next.` : 'No car on the stage.'; // prettier-ignore
     return {
-      head: `${T.tile(s, 'lg')}<span class="rh-nm"><b>${esc(s.name)}</b><small>${esc(T.stageText(sc.cfgOf(stage)))}</small></span>${lanesHtml(sc, stage)}<span class="rh-fk"><span>focus <kbd>Ctrl ${stage}</kbd></span>${stage <= 5 ? `<span>timing <kbd>F${stage}</kbd></span>` : ''}</span>`,
+      head: `${T.tile(s, 'lg')}<span class="rh-nm"><b>${esc(s.name)}</b><small>${esc(T.stageText(sc.cfgOf(stage)))}</small></span>${lanesHtml(sc, stage)}<span class="rh-fk"><span>focus <kbd>Ctrl ${stage}</kbd></span>${((key: string) => (key ? `<span>timing <kbd>${esc(key)}</kbd></span>` : ''))(timingKey(sc, stage))}</span>`,
       band: `<b>${esc(b.title)}</b><small>${b.sub}</small><span class="rh-k">${b.side}</span>${lateAsk(d, sc)}`,
       car: e
         ? `${T.face(sc.photo(e.driverId))}<span class="rh-who"><b>${T.plate(e.no)}<span>${esc(T.nameOf(e))}</span></b><small>${esc(T.carOf(e))} ${T.badge(sc.event, e.classId)}</small></span>`
@@ -449,6 +458,11 @@ const StageDeskLib = (function (root: any) {
         .join(''), // prettier-ignore
       say: m ? `<p class="rh-say rh-${m.tone}">${esc(m.text)}</p>` : ''
     };
+  }
+  // the key that times a stage: its own, or the usual one when nothing is known of its timing ('' : it has none)
+  function timingKey(sc: Scene, stage: number): string {
+    const src = sc.source(stage);
+    return src ? src.key : stage <= 5 ? `F${stage}` : '';
   }
   const deskClass = (d: Desk, sc: Scene) => `rh-sd ${T.stateClass(d.state)}${sc.focus === d.stage ? ' rh-foc' : ''}`;
   const FRAME =
@@ -488,18 +502,19 @@ const StageDeskLib = (function (root: any) {
         return `<div><small>${esc(title)}</small><b class="${gapUs === null ? 'rh-dim' : gapUs > 0 ? 'rh-bad' : 'rh-good'}">${gapUs === null ? '–' : esc(T.gap(gapUs, how))}</b><span>${row ? esc(`${row.no} ${T.nameOf(sc.entry(row.entryId))} · `) + mono(T.time(row.us, how)) + esc((p ? ` · ${pointWord(p.key, sc, stage)}` : '') + extra) : 'no time yet'}</span></div>`;
       };
     const same = lead && cls && lead.entryId === cls.entryId,
+      classed = sc.event.classes.length > 0,
       posNow = d.live?.pos ?? d.live?.projectedPos,
       posClass = d.live?.classPos ?? d.live?.projectedClassPos;
     const deltas = [
       deltaTile(
-        same ? 'To the stage and class leader' : 'To the stage leader',
+        same && classed ? 'To the stage and class leader' : 'To the stage leader',
         lead,
         d.live?.leader,
-        same ? ` · ${T.className(sc.event, e?.classId)}` : ''
+        same && classed ? ` · ${T.className(sc.event, e?.classId)}` : ''
       ),
-      same || !e ? '' : deltaTile('To the class leader', cls, d.live?.classLeader, ` · ${T.className(sc.event, e.classId)}`),
+      same || !e || !classed ? '' : deltaTile('To the class leader', cls, d.live?.classLeader, ` · ${T.className(sc.event, e.classId)}`),
       `<div><small>Stage record</small><b>${rec ? esc(T.time(rec.us, how)) : '–'}</b><span>${rec ? esc([rec.name, rec.car, T.day(rec.date, true)].filter(Boolean).join(' · ')) : 'none yet'}</span></div>`,
-      `<div><small>${d.live?.pos ? 'Position on the stage' : 'Provisional position'}</small><b>${posNow ? `P${posNow} <span class="rh-unit">stage</span>` : '–'}</b><span>${esc([posClass ? `P${posClass} in class` : '', standing?.label ? `overall ${/^\d/.test(standing.label) ? 'P' : ''}${standing.label} after stage ${sc.standings.after}` : ''].filter(Boolean).join(' · ')) || 'nothing to compare yet'}</span></div>`
+      `<div><small>${d.live?.pos ? 'Position on the stage' : 'Provisional position'}</small><b>${posNow ? `P${posNow} <span class="rh-unit">stage</span>` : '–'}</b><span>${esc([posClass && classed ? `P${posClass} in class` : '', standing?.label ? `overall ${/^\d/.test(standing.label) ? 'P' : ''}${standing.label} after stage ${sc.standings.after}` : ''].filter(Boolean).join(' · ')) || 'nothing to compare yet'}</span></div>`
     ].filter(Boolean);
     const practice = d.state === 'Practice' ? '' : practiceText(d, sc);
     const list = cells(d, sc);
@@ -509,7 +524,7 @@ const StageDeskLib = (function (root: any) {
     const doneOn = (id: string) => rows.find(r => r.entryId === id);
     const src = sc.source(stage),
       pass = src?.lastPass,
-      key = src ? src.key : stage <= 5 ? `F${stage}` : '';
+      key = timingKey(sc, stage);
     const start = { standing: `Standing start · ${T.plural(cfg.run.lights.reds, 'red')}, then green`, flying: 'Flying start · first crossing', power: 'Start on power', manual: 'By hand' }[cfg.run.startType]; // prettier-ignore
     const by = [w.marshal.now, w.marshal.next].map(sc.entry).filter(x => !!x).map(x => `${x.no} ${T.nameOf(x)}`); // prettier-ignore
     return {
@@ -655,7 +670,7 @@ const StageDeskLib = (function (root: any) {
     return { el, stage, big, draw, frame };
   }
 
-  const api = { ASKS, lateAsk, ranOf, parts, bigParts, html, caps, cells, band, facts, liveValues, clockUs, deskOf, stageOf, whereOf, pointWord, keyWord, noteWord, flagsText, FLAGS, WHY, create }; // prettier-ignore
+  const api = { ASKS, timingKey, lateAsk, ranOf, parts, bigParts, html, caps, cells, band, facts, liveValues, clockUs, deskOf, stageOf, whereOf, pointWord, keyWord, noteWord, flagsText, FLAGS, WHY, create }; // prettier-ignore
   root.StageDesk = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

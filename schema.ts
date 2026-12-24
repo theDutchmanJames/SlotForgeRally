@@ -218,7 +218,7 @@ module.exports = {
         ref: 'raceclasses',
         createClass: true,
         blank: 'No class selected',
-        hint: 'Label this car, for example GT3 or Prototype. Choose a class or create one here. The class rules look at it, and results are kept per class.'
+        hint: 'Label this car, for example Classic or Modern. Choose a class or create one here. The class rules look at it, and results are kept per class.'
       },
       { key: 'brand', group: 'basics', label: 'Brand', type: 'text' },
       { key: 'manufacturer', group: 'basics', label: 'Manufacturer', type: 'text' },

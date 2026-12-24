@@ -360,7 +360,8 @@ const HomeFactsLib = (function (root: any) {
       some = (l: SF.RallyEntry[]) => list([...l.slice(0, 3).map(name), ...(l.length > 3 ? [`${l.length - 3} more`] : [])]);
     if (!event.stages.length) out.push({ level: 'bad', title: 'The rally has no stages', sub: 'Choose at least one stage', fix: edit });
     if (!inside.length) out.push({ level: 'bad', title: 'Nobody is entered', sub: 'Add the drivers and their cars', fix: edit });
-    const noClass = inside.filter(e => !event.classes.some(c => c.id === e.classId));
+    // (a rally can also run without classes)
+    const noClass = event.classes.length ? inside.filter(e => !event.classes.some(c => c.id === e.classId)) : [];
     if (noClass.length) out.push({ level: 'bad', title: `${plural(noClass.length, 'car')} without a class`, sub: some(noClass), fix: edit }); // prettier-ignore
     const same = inside.filter((e, i) => inside.findIndex(x => x.no === e.no) !== i);
     if (same.length)
@@ -405,7 +406,7 @@ const HomeFactsLib = (function (root: any) {
         title: `${plural(people, 'driver')}, ${plural(cars, 'car')}${event.groups.length ? ` in ${plural(event.groups.length, 'group')}` : ''}`,
         sub: [
           cfg.control.scrutineering && inside.every(e => Ev.scrutState(e) === 'passed') ? 'All cars scrutineered' : '',
-          limit ? `max ${plural(limit, 'car')} per class per driver` : ''
+          limit ? `max ${plural(limit, 'car')} ${event.classes.length ? 'per class ' : ''}per driver` : ''
         ]
           .filter(Boolean)
           .join(' · ')
@@ -468,8 +469,45 @@ const HomeFactsLib = (function (root: any) {
   /** what was chosen as the stages of the round: null when it is what the last rally had (they are copied then, with their own rules) */
   const roundPicked = (picked: readonly string[], last: readonly { id: string }[] | null | undefined): string[] | null =>
     last?.length && last.length === picked.length && last.every(s => picked.includes(s.id)) ? null : [...picked];
+  /**
+   * Who drives what in the next round: the car of the championship's list, else the cars of the last rally, else the car of his last run (cars: driver id →
+   * car id). A driver without a car that is known is not given one: noCar has his name.
+   */
+  function roundRows(
+    roster: readonly SF.RallyRosterEntry[],
+    o: {
+      drivers: readonly Record<string, any>[]; // any: records of the Database
+      slotcars: readonly Record<string, any>[];
+      classes: readonly SF.RallyClass[];
+      old?: readonly SF.RallyEntry[];
+      cars?: Readonly<Record<string, string | undefined>>;
+    }
+  ): { rows: { driverId: string; carId: string; classId: string; no?: number }[]; noCar: string[] } {
+    const rows: { driverId: string; carId: string; classId: string; no?: number }[] = Records.seasonEntries(roster, { drivers: o.drivers, slotcars: o.slotcars, classes: o.classes }).found, // prettier-ignore
+      noCar: string[] = [],
+      seen = new Set(rows.map(r => r.driverId)),
+      carOf = (id: string | undefined) => o.slotcars.find(c => c.id === id),
+      classFor = (car: Record<string, any>, id = '') => {
+        // any: a record of the Database -- prettier-ignore
+        const own = Records.carOf(car);
+        return ([id, own.classId].find(x => o.classes.some(c => c.id === x)) || Records.suggestClass(own, o.classes)?.id || o.classes[0]?.id || '') as string; // prettier-ignore
+      };
+    for (const { driverId, no } of roster) {
+      const driver = o.drivers.find(d => d.id === driverId);
+      if (!driver || seen.has(driverId)) continue;
+      seen.add(driverId);
+      const all = (o.old || []).filter(e => e.driverId === driverId && carOf(e.carId)),
+        was = all.some(e => e.checkIn !== 'wd') ? all.filter(e => e.checkIn !== 'wd') : all,
+        car = carOf(o.cars?.[driverId]);
+      if (was.length)
+        rows.push(...was.map((e, i) => ({ driverId, carId: e.carId, classId: classFor(carOf(e.carId)!, e.classId), no: (!i && no) || e.no }))); // prettier-ignore
+      else if (car) rows.push({ driverId, carId: String(car.id), classId: classFor(car), ...(no ? { no } : {}) });
+      else noCar.push(Records.driverName(driver));
+    }
+    return { rows, noCar };
+  }
 
-  const api = { list, variantOf, deskOf, nextOn, hereOn, groupTo, allDone, nobody, runsOf, otherDay, order, classId, beat, overview, bestOf, bestsWanted, resultsKey, nextUp, rotation, comingUp, night, form, headToHead, milestones, season, checks, tieText, jumpText, practiceOf, roundTime, roundStages, roundPicked }; // prettier-ignore
+  const api = { list, variantOf, deskOf, nextOn, hereOn, groupTo, allDone, nobody, runsOf, otherDay, order, classId, beat, overview, bestOf, bestsWanted, resultsKey, nextUp, rotation, comingUp, night, form, headToHead, milestones, season, checks, tieText, jumpText, practiceOf, roundTime, roundStages, roundPicked, roundRows }; // prettier-ignore
   root.HomeFacts = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

@@ -191,7 +191,7 @@ const WidgetSettings = (() => {
           : '') +
       (a[key] !== 'none' ? ap(key + 'Width', 'Thickness (layout units)') : '');
     const reset = (name: string) =>
-      `<button type="button" class="btn ws-group-reset" data-ws-action="reset-group" data-group="${name}"${selection.some(x => (resetKeys as Record<string, string[]>)[name].some((k: string) => Object.hasOwn(x.appearance || {}, k)) || (name === 'lap-highlights' && (x.opt?.pbColor || x.opt?.recordColor))) ? '' : ' disabled'}>Use ${defaults ? 'original' : 'layout / original'} ${name === 'lap-highlights' ? 'Lap Highlights' : name === 'timing-colours' ? 'Timing Colours' : name}</button>`;
+      `<button type="button" class="btn ws-group-reset" data-ws-action="reset-group" data-group="${name}"${selection.some(x => (resetKeys as Record<string, string[]>)[name].some((k: string) => Object.hasOwn(x.appearance || {}, k)) || (name === 'lap-highlights' && (x.opt?.pbColor || x.opt?.recordColor))) ? '' : ' disabled'}>Use ${defaults ? 'original' : 'layout / original'} ${name === 'lap-highlights' ? 'Stage highlights' : name === 'timing-colours' ? 'Timing Colours' : name}</button>`;
     const background =
       ap('fill', 'Fill style', Frame.APP_CHOICES.fill) +
       (a.fill !== 'none'
@@ -317,7 +317,7 @@ const WidgetSettings = (() => {
           : section(
               'reuse',
               'Reuse appearance',
-              '<div class="row"><button type="button" class="btn" data-ws-action="copy">Copy appearance</button><button type="button" class="btn" data-ws-action="paste">Paste appearance</button><button type="button" class="btn" data-ws-action="reset">Reset appearance overrides</button></div><p class="muted hint">Copies everything under Text, Look, Effects and Race states, and between two widgets of the same kind also its colours and style. The lane, the place and size, the title text and what the widget shows stay as they are.</p>',
+              '<div class="row"><button type="button" class="btn" data-ws-action="copy">Copy appearance</button><button type="button" class="btn" data-ws-action="paste">Paste appearance</button><button type="button" class="btn" data-ws-action="reset">Reset appearance overrides</button></div><p class="muted hint">Copies everything under Text, Look, Effects and Stage states, and between two widgets of the same kind also its colours and style. The stage, the place and size, the title text and what the widget shows stay as they are.</p>',
               'layers'
             )),
       status:
@@ -364,12 +364,12 @@ const WidgetSettings = (() => {
         ) +
         section(
           'warnings',
-          'Race-state colours',
+          'Stage state colours',
           ap(
             'highlights',
-            'Show race-state colours',
+            'Colour the widget for the state of its stage',
             null,
-            'Highlights ongoing race states and warnings. Lap Highlights above are independent. Values, state badges and warning icons remain visible when this is off.'
+            'Such as a jump start, max time or a warning. The Stage highlights above are separate. Values, badges and warning icons stay visible when this is off.'
           ) +
             ap(
               'highlightTarget',

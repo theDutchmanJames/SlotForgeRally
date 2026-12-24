@@ -92,6 +92,11 @@ const HomeBoardsLib = (function (root: any) {
         last = main.filter(r => r.pos !== null)[main.filter(r => r.pos !== null).length - 1];
       body = rows.map(r => line(r, r.label || '–', gapOf(r.gapUs))).join('') + (last && !rows.includes(last) ? line(last, last.label, gapOf(last.gapUs), true) : ''); // prettier-ignore
     }
+    if (!body) {
+      const some = by === 'class' ? s.event.classes.length : s.event.groups.length,
+        [one, all] = by === 'class' ? ['class', 'classes'] : ['group', 'groups'];
+      body = `<tr><td class="l" colspan="${cols}">${some ? `No ${one} has a time yet.` : `This rally has no ${all}.`}</td></tr>`;
+    }
     const leaders = s.event.classes.flatMap(c => {
         const r = main.find(x => x.classId === c.id && x.classPos === 1);
         return r ? [`<b>${esc(c.name)}</b> ${esc(T.nameOf(s.entry(r.entryId)))}`] : [];
@@ -243,16 +248,21 @@ const HomeBoardsLib = (function (root: any) {
       START = { standing: 'Standing', flying: 'Flying', power: 'On power', manual: 'By hand' },
       odd = event.stages.filter(x => s.cfgOf(x.stage).run.startType !== cfg.run.startType).map(x => `S${x.stage} ${START[s.cfgOf(x.stage).run.startType].toLowerCase()}`), // prettier-ignore
       p = cfg.run.practice,
-      limit = cfg.entries.perClassPerDriver,
+      { perClassPerDriver, perDriver } = cfg.entries,
+      classed = event.classes.length > 0,
+      // (without classes the limit of a class is that of the whole rally)
+      each = classed ? perDriver : Math.min(...[perDriver, perClassPerDriver].filter(n => n > 0), Infinity),
+      cars = [classed && perClassPerDriver ? `${plural(perClassPerDriver, 'car')} a class` : '', each && each < Infinity ? `${plural(each, 'car')} a driver` : ''].filter(Boolean), // prettier-ignore
+      max = event.stages.filter(x => s.cfgOf(x.stage).run.maxTimeSec !== cfg.run.maxTimeSec).map(x => `S${x.stage} ${s.cfgOf(x.stage).run.maxTimeSec} s`), // prettier-ignore
       SYSTEMS: [keyof SF.RallyCfg['game'], string][] = [['service', 'Service'], ['fuel', 'Fuel'], ['tyres', 'Tyres'], ['damage', 'Damage'], ['weather', 'Weather']], // prettier-ignore
       on = SYSTEMS.filter(([k]) => (cfg.game[k] as { mode?: string }).mode !== 'off').map(x => x[1]),
       tiles: [string, string, string][] = [
-        ['#e5484d', 'Max time', `<span class="rm-num">${cfg.run.maxTimeSec} s</span> a stage`],
+        ['#e5484d', 'Max time', `<span class="rm-num">${cfg.run.maxTimeSec} s</span> a stage${esc(max.map(x => ` · ${x}`).join(''))}`],
         ['#f2b705', 'Start', esc([START[cfg.run.startType], ...odd].join(' · '))],
         ['#3fb0a8', 'Practice', p.mode === 'laps' && p.laps ? `<span class="rm-num">${p.laps}</span> ${p.laps === 1 ? 'lap' : 'laps'} first` : p.mode === 'time' ? `<span class="rm-num">${p.timeSec} s</span> first` : 'None'], // prettier-ignore
         ['#ff7a3d', 'Jump start', esc(F.jumpText(cfg)[0].toUpperCase() + F.jumpText(cfg).slice(1))],
         ['#b57aff', 'Tie-break', esc(F.tieText(cfg)[0].toUpperCase() + F.tieText(cfg).slice(1))],
-        ['#5b8def', 'Classes', limit ? `Max ${plural(limit, 'car')} each` : 'As many cars as you like']
+        ['#5b8def', 'Cars', cars.length ? `At most ${cars.join(', ')}` : 'As many cars as you like']
       ];
     const awards = cfg.awards.filter(a => a.on).map(a => a.label.toLowerCase());
     return {

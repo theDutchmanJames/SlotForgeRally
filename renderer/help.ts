@@ -38,7 +38,7 @@ const Help = (() => {
             <li><b>Live screens</b> shows every monitor the app found. Pick what each one shows and open it, or let phones follow with a QR code.</li>
             <li>When a step opens another page, a button there brings you back to the guide.</li>
             <li>No hardware yet? The <b>Test run</b> can use imaginary cars. The stages and drivers you made stay; the test does not count for a record.</li>
-            <li>Start it again under <b>App Settings → Updates and help → Setup guide</b>, or with <b>Run the setup guide again</b> in Find.</li>
+            <li>Start it again under <b>App Settings → Updates and help → Setup guide</b>, or with <b>Run the setup guide again</b> in Find. Close an open rally first.</li>
           </ul>`
         },
         {
@@ -142,6 +142,7 @@ const Help = (() => {
             <li>A rally of a championship is the round that is planned for its date. On another date the window asks which round it is, or a new one. It takes the rulebook of the championship; you can choose another.</li>
             <li><b>From a previous event…</b> copies an old rally, so you only change what is different.</li>
             <li>The <b>Event dashboard</b> shows how far you are and <b>what still blocks the start</b>, with a button to put each thing right.</li>
+            <li><b>Name, date and rulebook…</b> on the dashboard takes another rulebook, until the start. What you changed for this rally only then starts again.</li>
             <li><b>Rules of this rally…</b> changes a rule for tonight only. The rulebook stays as it is.</li>
             <li>Until the start, the rally follows your stages, drivers, cars and rulebook. From the start on it keeps its own copy, so a later change in the Database does not rewrite a result.</li>
             <li>One rally at a time runs in Hall Control.</li>
@@ -203,7 +204,7 @@ const Help = (() => {
             <li><b>A stage somebody missed</b> counts as the max time. A <b>DNF</b> on a stage: the car is not classified.</li>
             <li><b>The winner</b> has the lowest total of all stage times. Times show to 0.01 s, and the total adds up the times as you see them.</li>
             <li><b>A tie</b> goes to the faster car on stage 1. Still equal: they share the place.</li>
-            <li><b>Late to the line:</b> 10 seconds. <b>Wrong car or set-up</b> (wrong configuration): exclusion.</li>
+            <li><b>Late to the line:</b> 10 seconds. The stage desk offers it when a car was called and the call was repeated twice. <b>Wrong car or set-up</b> (wrong configuration): exclusion.</li>
             <li><b>Protests:</b> 10 minutes after the last run.</li>
             <li>Every rule can be changed in a rulebook of your own.</li>
           </ul>`

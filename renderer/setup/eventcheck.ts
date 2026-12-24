@@ -33,6 +33,8 @@ const EventCheckLib = (function (root: any) {
     resume?: boolean;
     /** the class of every car in the championship (Rec.seasonOf) */
     season?: Readonly<Record<string, string>>;
+    /** the cars of the Database, to see whether each fits its class; left out: not looked at */
+    cars?: readonly Record<string, unknown>[];
   }
 
   // the entries that take part as far as is known now: a car that is not checked in yet still counts in the plan
@@ -129,7 +131,15 @@ const EventCheckLib = (function (root: any) {
     const noClass = on.filter(e => event.classes.length && !event.classes.some(c => c.id === e.classId));
     if (noClass.length) add('class', 'block', `${cap(cars(noClass))} ${noClass.length === 1 ? 'has' : 'have'} no class of tonight`, 'Choose a class for them.', page('entries', 'Entries')); // prettier-ignore
     const over = on.filter(e => !Ev.checkLimits(event.entries, e, cfg).ok);
-    if (over.length) add('limits', 'look', `${cap(cars(over))}: over the entry limit`, Ev.checkLimits(event.entries, over[0], cfg).why.join(' '), page('entries', 'Entries')); // prettier-ignore
+    if (over.length) add('limits', 'look', `${cap(cars(over))}: over the entry limit`, Ev.checkLimits(event.entries, over[0], cfg, event.classes).why.join(' '), page('entries', 'Entries')); // prettier-ignore
+    const outside = on.flatMap(e => {
+      const rec = facts.cars?.find(r => r.id === e.carId),
+        cls = event.classes.find(c => c.id === e.classId),
+        car = rec && cls ? Rec.carOf(rec) : null,
+        fit = car ? Ev.checkClass(car, cls!, cfg) : null;
+      return fit?.level ? [{ e, level: fit.level, text: `${name(e)}: ${fitText(car!, cls)}.` }] : [];
+    });
+    if (outside.length) add('outside', outside[0].level === 'block' ? 'block' : 'look', `${cap(cars(outside.map(x => x.e)))} ${outside.length === 1 ? 'does not fit its class' : 'do not fit their class'}`, `${outside.slice(0, 3).map(x => x.text).join(' ')}${outside.length > 3 ? ` And ${outside.length - 3} more.` : ''}`, page('entries', 'Entries')); // prettier-ignore
     const moved = on.flatMap(e => {
       const w = Ev.checkSeason(facts.season, e, event.classes, cfg);
       return w ? [{ e, w }] : [];

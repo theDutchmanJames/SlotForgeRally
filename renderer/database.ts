@@ -593,7 +593,7 @@ function openForm(e: string, item?: any, preset?: any) {
         input = byId('f-' + key + '-new'),
         label = input.value.trim();
       if (!label) {
-        byId('err').textContent = 'Enter a Race Class name, such as GT3 or Prototype.';
+        byId('err').textContent = 'Give the class a name, such as Classic.';
         input.focus();
         return;
       }
@@ -620,7 +620,7 @@ function openForm(e: string, item?: any, preset?: any) {
         onInput({ target: select });
         byId('err').textContent = '';
       } catch (x) {
-        byId('err').textContent = 'Could not create the Race Class: ' + (x as Error).message;
+        byId('err').textContent = 'The class could not be made: ' + (x as Error).message;
       } finally {
         classSaving = false;
         button.disabled = false;
