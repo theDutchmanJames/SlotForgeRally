@@ -36,7 +36,7 @@ What is not done, or was never tried. What is done is not listed here: the histo
 
 - **Laps as shown**: each lap is rounded or cut off by itself, so 12.345 + 12.345 shows as 12.35 and 12.35 beside a stage time of 24.69. In the stored times the laps add up exactly. Showing a lap as the difference of two shown running times would add up, but equal laps could then look different, and a lap could differ from the fastest lap in the records.
 - **Plugins and content packs of SlotForge Timing** ask for a version of Timing, and Rally refuses them with a clear message. Should it take some of them later?
-- **The licence** (section 5) names "race-screen layouts", "track designs" and drawings of track pieces, which Rally does not have. It gives rights that nobody can use, so it does no
+- **The licence** (section 5) still uses the words of Timing: "race-screen layouts", "track designs" and drawings of track pieces. Rally does have screen layouts (Layout Editor, Widget Builder, Live Screens); it has no track designer. The section only gives rights, so it does no harm; new words are for the owner of the licence to choose.
   harm; the maker decides whether to change the text.
 - **The old commits** carry an e-mail address of their author. Decide before the source is published.
 

@@ -1,8 +1,8 @@
 # WP10: taking the lap race out
 
 **Steps A to G are done; H (leftovers) is not.** The text below is the plan as it was made and names files that are gone.
-First made on `rally-home` (b96956f), by reading who names whose globals and `require`s; brought up to date on 23 December 2026 with
-`rally-fix` 575b4d7, which holds rally-guard, rally-release, rally-database and rally-mic. In what was added since, a search for the globals and `require`s of the lap race
+First made on `rally-home` (37e1a8a), by reading who names whose globals and `require`s; brought up to date on 23 December 2026 with
+`rally-fix` 8e05eba, which holds rally-guard, rally-release, rally-database and rally-mic. In what was added since, a search for the globals and `require`s of the lap race
 found no new reader: Practice, the service card on the phone, the Library and the microphone use the rally's own files. **Section 7 says which steps can start while other branches are open.**
 It follows UI-SPEC WP10; the four game systems (fuel, tyres, damage, weather) were listed file by file in the open points ("WP8 step 4", in the history of `docs/RALLY-TODO.md`), and only get their place in the order here.
 
@@ -57,7 +57,7 @@ of formulas kept in the rulebook (`rally/ruling.ts`). So the pages, the worker a
 `pluginworker.js` and `pluginrulehost.ts`, `state.rulePlugins` in `database.ts`, the lap snapshot in `plugindisplay.ts` (`S.eng`) and `live.pluginDisplayState` in `race.ts`. A plugin made for it must then be refused
 with a message. `docs/PLUGIN-RULES.md` was removed with the release work and comes back, rewritten, with that branch.
 
-**Protections that only looked at the lap race: done** (24f64c8 and rally-guard). An open rally refuses a restore, an import, changes of packs and plugins, another timing device, its own
+**Protections that only looked at the lap race: done** (defc6d0 and rally-guard). An open rally refuses a restore, an import, changes of packs and plugins, another timing device, its own
 deletion and loading the page again; closing the app asks; the computer stays awake.
 
 ## 3. What only serves the lap race
@@ -138,7 +138,7 @@ Left standing on purpose:
 
 **F. The storage. Done.** Nothing reads or writes a race or a lap: `sessions` and `laps` are out of the schema, and `history-read`, `driver-progress`, `renderer/stats`, `sqlite-history`, `sqlite-history-detail`, `sqlite-home` and `sqlite-lap-effects` are gone, with their channels in `main.ts` and `preload.js`.
 - The rows stay in the file, in both kinds of backup and after a restore (`docs/STORAGE.md`, "A database with lap races"). The tables `history_*` and `home_*` stay in an old file and are not made in a new one.
-- The mileage of a car keeps its laps: `sqlite-car-statistics.ts` keeps one sum per car and race. `tests/oldmileage.test.ts` proves it on the profile, the backup file and the backup folder of build ae2413e.
+- The mileage of a car keeps its laps: `sqlite-car-statistics.ts` keeps one sum per car and race. `tests/oldmileage.test.ts` proves it on the profile, the backup file and the backup folder of build f7379bd.
 - `carStatisticsVersion` is 2 now, so that an earlier build makes its own sums again instead of reading ours. The format of the file is still 6: an earlier build opens it.
 - Known limits: when all sums must be made again (a restore of a JSON backup, or an earlier build that had the file open), laps on a stage that was deleted count as laps, without metres. In the JSON storage of the tests it is always so.
 - Left standing: the storage of an open lap race (`setRaceResume`, `race-resume.json`), because the storage tests and old files use it.
@@ -172,7 +172,7 @@ What stays, and why:
 
 ## 7. What is still open on other branches
 
-As it was on 23 December 2026: what each branch has changed against `rally-fix` 575b4d7, with the files not committed yet in its folder. Look again before a step starts:
+As it was on 23 December 2026: what each branch has changed against `rally-fix` 8e05eba, with the files not committed yet in its folder. Look again before a step starts:
 `git diff --stat rally-fix...<branch>` and `git status` in its folder.
 
 | Branch | Files that this plan touches |

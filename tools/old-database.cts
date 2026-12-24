@@ -1,8 +1,8 @@
 'use strict';
 // Makes tests/fixtures/olddb: a database as an earlier build of SlotForge Rally 0.1 left it, with its lap races. tests/olddatabase.test.ts opens it.
-// Everything is written and read by the code of that build, never by the code of this folder. To make it again (commit ae2413e is the last one before the
+// Everything is written and read by the code of that build, never by the code of this folder. To make it again (commit f7379bd is the last one before the
 // removal of the lap race):
-//   git archive ae2413e | tar -x -C <empty folder>
+//   git archive f7379bd | tar -x -C <empty folder>
 //   node <that folder>/tools/node-ts.cts tools/old-database.cts <that folder>
 // (without a node_modules folder there, NODE_PATH may point to one)
 // The profile is a new folder in the temporary folder of the system and is removed again: no profile of a user is opened.

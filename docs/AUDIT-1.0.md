@@ -1,6 +1,6 @@
 # Audit for version 1.0: is it solved?
 
-The first audit (commit `4e74aae`) compared 470 rows of the inventory with the app and called 38 "partly" and one "missing". This is the second look, on `rally-fix` at `0b493cf`. Nothing was repaired for it. What was repaired afterwards has a line that starts with **Repaired**.
+The first audit (commit `5fdd001`) compared 470 rows of the inventory with the app and called 38 "partly" and one "missing". This is the second look, on `rally-fix` at `09a4bec`. Nothing was repaired for it. What was repaired afterwards has a line that starts with **Repaired**.
 
 ## How it was tried
 

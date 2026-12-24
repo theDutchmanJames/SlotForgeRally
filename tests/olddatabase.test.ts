@@ -1,5 +1,5 @@
 'use strict';
-// A database of an earlier 0.1 build (commit ae2413e, the last one with the lap race) is opened by this version. Every rally, run, correction, car, driver,
+// A database of an earlier 0.1 build (commit f7379bd, the last one with the lap race) is opened by this version. Every rally, run, correction, car, driver,
 // stage, picture and setting is still there with the same values, and the rows of the lap race stay in the file or are named, also when this version has no
 // page for them (docs/WP10-REMOVAL.md, step F). The files are made by the code of that build: tools/old-database.cts.
 const { test } = require('node:test'),
@@ -54,7 +54,7 @@ function whole(file: string) {
 }
 
 test('the old database has a row of everything: a check of the fixture itself', () => {
-  assert.equal(answers.made, 'ae2413e');
+  assert.equal(answers.made, 'ae2413e'); // (its number when the database was made; the history was written again on 2026-12-24 and it is f7379bd now)
   for (const entity of LAP) assert.ok(backup.data[entity].length, entity);
   assert.deepEqual([backup.data.sessions.length, backup.data.laps.length], [2, 20]);
   for (const entity of [

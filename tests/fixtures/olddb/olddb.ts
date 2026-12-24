@@ -1,5 +1,5 @@
 'use strict';
-// The database that an earlier build of 0.1 (commit ae2413e) left, made by tools/old-database.cts, and how to look at one without the pages of the app: the
+// The database that an earlier build of 0.1 (commit f7379bd) left, made by tools/old-database.cts, and how to look at one without the pages of the app: the
 // rows of every table as they are in the file, also the ones this version has no page for.
 const assert = require('node:assert/strict'),
   fs = require('node:fs'),
