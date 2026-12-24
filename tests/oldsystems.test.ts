@@ -74,6 +74,61 @@ test('it moves to SQLite, is changed and opened again there: the rows stay', asy
   assert.deepEqual(now['@meta'].customFields.racesetups, data().customFields.racesetups);
 });
 
+// (H of docs/WP10-REMOVAL.md: the app no longer names these; the values are what an earlier version saved)
+const SETTINGS = {
+  driverGrid: { cols: 2, rows: 1, boards: [{ c: 1, r: 1, w: 1, h: 1, opt: {} }] },
+  liveGrid: { cols: 1, rows: 1, boards: [{ c: 1, r: 1, w: 1, h: 1, opt: { from: 2 } }] },
+  lastSetupId: 'setup',
+  champTag: { champId: 'c', roundId: 'r', sessionId: 's', setupId: 'setup' },
+  assignments: { setup: [{ driverId: 'driver', carId: 'car' }] },
+  heatEdits: { setup: { key: 'k', schedule: [[{ p: 0, lane: 0 }]] } },
+  heatSeeds: { setup: 7 },
+  soloLane: { setup: 2 },
+  raceEstimates: { fuel: 'track' },
+  dsPause: 'stop',
+  directorView: 'cards',
+  resultsView: { compact: true },
+  resultsLook: 'classic',
+  setupHidden: ['weather'],
+  raceMonitor: 'big',
+  pdfPages: { laps: false },
+  tyreStints: true,
+  tyreWornRed: true,
+  padLayout: 'v',
+  padDamage: [10],
+  padLaps: [1, 2],
+  padPoints: [1, 5]
+};
+const STAGE = { sectors: 3, sectorNames: 'Start, Hairpin', targetLap: 7, minLap: 2, maxLap: 40, deslotTime: 12 };
+test('the settings and the stage fields of the lap race: an old profile opens, is saved from the pages and keeps every value', async (t: Ctx) => {
+  const old = { ...data(), settings: { theme: 'dark', ...SETTINGS }, tracks: [{ ...data().tracks[0], ...STAGE }] };
+  const stage = (row: Any, name: string) => {
+    assert.equal(row.name, name);
+    for (const [key, value] of Object.entries(STAGE)) assert.deepEqual(row[key], value, key);
+  };
+  const settings = (now: Any) => {
+    for (const [key, value] of Object.entries({ ...SETTINGS, theme: 'light', padSeconds: [3] })) assert.deepEqual(now[key], value, key);
+  };
+  const json = database(t, old),
+    db = new Database(json.file);
+  db.setSettings({ theme: 'light', padSeconds: [3] });
+  db.update('tracks', 'stage', { name: 'New quarry', length: 21 });
+  await db.writesIdle();
+  settings(inFile(json.file).settings);
+  stage(inFile(json.file).tracks[0], 'New quarry');
+
+  const { profile } = database(t, old);
+  Activation.request(profile);
+  await O.use(profile, async (app: Any) => {
+    await app.lifecycle.updateSettings({ theme: 'light', padSeconds: [3] });
+    await app.records.update('tracks', 'stage', { name: 'New quarry', length: 21 });
+  });
+  await O.use(profile, async (app: Any) => {
+    settings(app.lifecycle.settings());
+    stage(await app.records.get('tracks', 'stage'), 'New quarry');
+  });
+});
+
 test('a backup with such rows is accepted, and restored with the rows in it', async (t: Ctx) => {
   const profile = O.folder(t),
     file = path.join(O.folder(t), 'backup.json'),
