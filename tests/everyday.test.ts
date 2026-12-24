@@ -12,6 +12,7 @@ const E = require('../renderer/rally/event.js'),
   UI = require('../renderer/setup/rulebookui.js'),
   Words = require('../renderer/setup/rulebookwords.js'),
   Facts = require('../renderer/home/homefacts.js'),
+  Boards = require('../renderer/home/homeboards.js'),
   Desk = require('../renderer/hall/stagedesk.js');
 const { code, has } = require('./source.cjs');
 type Any = any; // records of the database and of the engine
@@ -239,3 +240,72 @@ test('no page names a part of the lap-race app, or a place in App Settings that 
   assert.doesNotMatch(require('../rally-read.js').NEEDS_SQLITE, /Convert it/, 'there is no button that converts');
 });
 export type {};
+
+// ---- a rally that is there already ----
+test('a rally takes another rulebook until it starts: its classes and juniors follow, its entries stay', () => {
+  const l = withBooks(
+    book('one', { 'entries.classes': [OLD] }),
+    book('two', { 'entries.classes': [NEW], 'entries.juniorBy': 'age', 'entries.juniorMaxAge': 17, 'groups.mode': 'free' })
+  );
+  const rec: Any = Rec.eventDraft(
+    {
+      id: 'ev', name: 'Tonight', date: '2026-12-22', state: 'checkin', rulebookId: 'one', overrides: { 'run.maxTimeSec': 90 }, stages: [{ id: 't1' }, { id: 't2' }], classes: [OLD],
+      entries: [{ entryId: 'e1', no: 1, driverId: 'a', driverName: 'Anna', carId: 'k1', carName: 'Kade One', classId: 'old', groupId: 'A', tags: [], rtr: false, checkIn: 'in', scrut: [], parc: [] }]
+    },
+    l
+  ); // prettier-ignore
+  assert.ok(rec.rotation, 'a rotation of the old rulebook');
+  const next: Any = Wiz.rebook(rec, 'two', l);
+  assert.equal(next.rulebookId, 'two');
+  assert.deepEqual(next.overrides, {});
+  assert.deepEqual(next.classes.map((c: Any) => c.id), ['old', 'new']); // prettier-ignore -- (Old Cars has a car in it)
+  assert.deepEqual(next.entries[0].tags, ['junior']);
+  assert.equal(next.entries[0].checkIn, 'in');
+  assert.equal(next.rotation, null);
+  assert.equal(rec.rulebookId, 'one', 'the record itself is not changed');
+  // (classes chosen by hand stay as they are; a rally that has started keeps its rules)
+  assert.deepEqual(Wiz.rebook({ ...rec, classes: [OLD, NEW] }, 'two', l).classes.map((c: Any) => c.id), ['old', 'new']); // prettier-ignore
+  assert.deepEqual(Wiz.rebook({ ...rec, classes: [], entries: [] }, 'two', l).classes, []);
+  assert.equal(Wiz.rebook({ ...rec, state: 'running' }, 'two', l).rulebookId, 'one');
+  assert.deepEqual(Wiz.bookList(l).map((b: Any) => b[0]), ['default', 'one', 'two']); // prettier-ignore
+});
+
+test('a rally without classes: Home says so in the standings, and the desk does not speak of a class', () => {
+  const Scene = require('../tools/qa/fixtures/hall-scene.cts'),
+    Devices = {
+      Devices: require('../renderer/devices.js'),
+      DeviceFacts: require('../renderer/devicefacts.js'),
+      DsTiming: require('../renderer/dstiming.js'),
+      Hardware: require('../renderer/hardware.js'),
+      LapBoxes: require('../renderer/lapboxes.js'),
+      RallyStage: require('../renderer/rally/stage.js'),
+      StageSources: require('../renderer/stagesources.js'),
+      FakeBoards: require('./fixtures/rally/fakeboard.ts')
+    },
+    Run = require('../renderer/hall/hallrun.js');
+  const x = structuredClone(Scene.at2043());
+  x.snapshot.event.classes = [];
+  const clock = Run.clock({ wall: x.wall, us: x.snapshot.nowUs, steady: () => 0 }),
+    hall = require('../renderer/rally/hall.js').restore(x.snapshot, clock.nowUs()),
+    { stageSources } = Scene.devices(Devices, x.snapshot.event.stages),
+    scene = Run.create({ hall, clock, store: require('../renderer/hall/hallstore.js').memory(), timing: { settings: () => ({ stageSources }) }, records: x.records }).scene(3); // prettier-ignore
+  const card = (by: string) => Boards.html({ scene, nights: [] }, { opt: { card: 'standings', by } });
+  has(card('class'), 'This rally has no classes.');
+  assert.ok(!card('group').includes('This rally has no'));
+  for (const stage of [1, 2, 3, 4, 5])
+    assert.doesNotMatch(Desk.html(stage, scene) + Object.values(Desk.bigParts(stage, scene)).join(), /Class<|in this class|class leader|P\d class|in class/, `stage ${stage}`);
+});
+
+test('Home says the car limit there is, and a max time of one stage', () => {
+  const night = (over: Any, more: Any = {}) => {
+    const c = cfgOf(over),
+      ev = event({ stages: [{ stage: 1, id: 't1', name: 'Forest' }, { stage: 2, id: 't2', name: 'Quarry', overrides: { run: { maxTimeSec: 45 } } }], ...more }); // prettier-ignore
+    return { event: ev, cfg: c, cfgOf: (n: number) => (n === 2 ? cfgOf({ ...over, 'run.maxTimeSec': 45 }) : c), results: [], rows: () => [], entry: () => null }; // prettier-ignore
+  };
+  const rules = (over: Any, more?: Any) => Boards.html({ scene: night(over, more), nights: [] }, { id: 'x', card: 'rules' });
+  has(rules({}), '120 s a stage · S2 45 s', 'At most 1 car a class');
+  has(rules({ 'entries.perClassPerDriver': 0, 'entries.perDriver': 2 }), 'At most 2 cars a driver');
+  has(rules({ 'entries.perClassPerDriver': 1, 'entries.perDriver': 2 }), 'At most 1 car a class, 2 cars a driver');
+  has(rules({ 'entries.perClassPerDriver': 3, 'entries.perDriver': 2 }, { classes: [] }), 'At most 2 cars a driver');
+  has(rules({ 'entries.perClassPerDriver': 0 }), 'As many cars as you like');
+});

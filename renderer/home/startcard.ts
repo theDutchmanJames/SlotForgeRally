@@ -62,7 +62,7 @@ const StartCardLib = (function (root: any) {
               : chip('<i class="rm-dot off"></i>', e.state === 'checkin' ? 'Check-in' : 'Not started', hours(sc) ? `${T.day(e.date)} · ${hours(sc)}` : T.day(e.date)); // prettier-ignore
     return [
       state,
-      chip(ico('users', 14), plural(people, 'driver'), `${plural(inside.length, 'car')} · ${plural(e.classes.length, 'class', 'classes')}`),
+      chip(ico('users', 14), plural(people, 'driver'), `${plural(inside.length, 'car')}${e.classes.length ? ` · ${plural(e.classes.length, 'class', 'classes')}` : ''}`),
       e.groups.length
         ? chip('', e.groups.length > 1 ? `Groups ${e.groups[0].id}–${e.groups[e.groups.length - 1].id}` : `Group ${e.groups[0].id}`, `${even ? `${e.groups.length} × ${sizes[0]} · ` : ''}${sc.cfg.groups.slotMin} min a stage`) // prettier-ignore
         : '',

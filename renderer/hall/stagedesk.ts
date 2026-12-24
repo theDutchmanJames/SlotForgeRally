@@ -122,6 +122,7 @@ const StageDeskLib = (function (root: any) {
       cfg = sc.cfgOf(st),
       e = sc.entry(d.entryId),
       how = sc.cfg.timing,
+      classed = sc.event.classes.length > 0, // (without classes the desk does not speak of them)
       late = lateText(d);
     switch (d.state) {
       case 'Idle': {
@@ -210,7 +211,7 @@ const StageDeskLib = (function (root: any) {
         return {
           title: 'Finished · check it',
           sub: esc(flags ? flags[0].toUpperCase() + flags.slice(1) : 'Shown as provisional until accepted'),
-          side: d.live?.pos ? side(`P${d.live.pos} stage`, `P${d.live.classPos} class`) : ''
+          side: d.live?.pos ? side(`P${d.live.pos} stage`, classed ? `P${d.live.classPos} class` : '') : ''
         };
       }
       case 'MaxTime':
@@ -312,7 +313,7 @@ const StageDeskLib = (function (root: any) {
         html: `${mono(T.time(rec.us, how))} ${dim(esc(`· ${rec.no ? rec.no + ' ' : ''}${rec.name}${rec.date ? ' · ' + T.day(rec.date) : ''}`))}`,
         right: dim(esc(className))
       });
-    else
+    else if (sc.event.classes.length)
       out.push({
         label: 'Class',
         html: cls ? `${mono(T.time(cls.us, how))} ${dim(esc(who(cls)))}` : dim('no time in this class yet'),
@@ -500,18 +501,19 @@ const StageDeskLib = (function (root: any) {
         return `<div><small>${esc(title)}</small><b class="${gapUs === null ? 'rh-dim' : gapUs > 0 ? 'rh-bad' : 'rh-good'}">${gapUs === null ? '–' : esc(T.gap(gapUs, how))}</b><span>${row ? esc(`${row.no} ${T.nameOf(sc.entry(row.entryId))} · `) + mono(T.time(row.us, how)) + esc((p ? ` · ${pointWord(p.key, sc, stage)}` : '') + extra) : 'no time yet'}</span></div>`;
       };
     const same = lead && cls && lead.entryId === cls.entryId,
+      classed = sc.event.classes.length > 0,
       posNow = d.live?.pos ?? d.live?.projectedPos,
       posClass = d.live?.classPos ?? d.live?.projectedClassPos;
     const deltas = [
       deltaTile(
-        same ? 'To the stage and class leader' : 'To the stage leader',
+        same && classed ? 'To the stage and class leader' : 'To the stage leader',
         lead,
         d.live?.leader,
-        same ? ` · ${T.className(sc.event, e?.classId)}` : ''
+        same && classed ? ` · ${T.className(sc.event, e?.classId)}` : ''
       ),
-      same || !e ? '' : deltaTile('To the class leader', cls, d.live?.classLeader, ` · ${T.className(sc.event, e.classId)}`),
+      same || !e || !classed ? '' : deltaTile('To the class leader', cls, d.live?.classLeader, ` · ${T.className(sc.event, e.classId)}`),
       `<div><small>Stage record</small><b>${rec ? esc(T.time(rec.us, how)) : '–'}</b><span>${rec ? esc([rec.name, rec.car, T.day(rec.date, true)].filter(Boolean).join(' · ')) : 'none yet'}</span></div>`,
-      `<div><small>${d.live?.pos ? 'Position on the stage' : 'Provisional position'}</small><b>${posNow ? `P${posNow} <span class="rh-unit">stage</span>` : '–'}</b><span>${esc([posClass ? `P${posClass} in class` : '', standing?.label ? `overall ${/^\d/.test(standing.label) ? 'P' : ''}${standing.label} after stage ${sc.standings.after}` : ''].filter(Boolean).join(' · ')) || 'nothing to compare yet'}</span></div>`
+      `<div><small>${d.live?.pos ? 'Position on the stage' : 'Provisional position'}</small><b>${posNow ? `P${posNow} <span class="rh-unit">stage</span>` : '–'}</b><span>${esc([posClass && classed ? `P${posClass} in class` : '', standing?.label ? `overall ${/^\d/.test(standing.label) ? 'P' : ''}${standing.label} after stage ${sc.standings.after}` : ''].filter(Boolean).join(' · ')) || 'nothing to compare yet'}</span></div>`
     ].filter(Boolean);
     const practice = d.state === 'Practice' ? '' : practiceText(d, sc);
     const list = cells(d, sc);

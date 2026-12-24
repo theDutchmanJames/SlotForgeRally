@@ -129,6 +129,34 @@ const EventWizardLib = (function (root: any) {
   /** the rulebook is chosen here: what was changed for this rally only starts again */
   const withBook = (d: Draft, rulebookId: string, lists: Lists): Draft =>
     followed(d, { ...d, rulebookId, overrides: {}, ruled: true }, lists);
+  /** the rulebooks to choose from */
+  const bookList = (lists: Lists): [string, string][] => [[Rec.DEFAULT_ID, 'Default rulebook'], ...lists.rulebooks.filter(r => !Rec.isDefault(r)).map((r): [string, string] => [r.id, String(r.name)])]; // prettier-ignore
+  /**
+   * The record of a rally that has not started, under another rulebook: what was changed for this rally only starts again, its classes follow when they are
+   * still those of the old rulebook (one with a car in it stays), and who is a junior now by age is one. Entries, groups and check-in stay; the rotation is
+   * planned again when the new rulebook makes it another way.
+   */
+  function rebook(rec: Row, rulebookId: string, lists: Lists): Row {
+    if (rec.rulebookId === rulebookId || Rec.hasStarted(rec)) return rec;
+    const entries = (rec.entries || []) as SF.RallyEntry[],
+      now = ((rec.classes || []) as Row[]).map(c => String(c.id)),
+      followsBook = String([...now].sort()) === String([...classesOf(rec.rulebookId || Rec.DEFAULT_ID, lists)].sort()),
+      next: Row = { ...rec, rulebookId, overrides: {} };
+    if (followsBook)
+      next.classes = classesOf(rulebookId, lists, entries.map(e => e.classId)).map(id => Rec.classOf(lists.raceclasses.find(r => r.id === id)!)); // prettier-ignore
+    const how = (r: Row) => {
+        const { event, rulebook } = Rec.eventOf(r, lists);
+        return Rules.resolve(rulebook, event.overrides).cfg;
+      },
+      cfg = how(next);
+    if (how(rec).groups.mode !== cfg.groups.mode) next.rotation = null;
+    next.entries = entries.map(e => {
+      const d = lists.drivers.find(r => r.id === e.driverId),
+        tags = e.tags || [];
+      return d && !tags.includes('junior') && Rec.isJunior(d, cfg, String(rec.date || '')) ? { ...e, tags: ['junior', ...tags] } : e;
+    });
+    return next;
+  }
   // the rulebook a draft gets with this championship: that of the championship, unless somebody chose one here
   function withChamp(d: Draft, champ: string, lists: Lists): Draft {
     const rec = lists.championships.find(c => c.id === champ),
@@ -189,7 +217,7 @@ const EventWizardLib = (function (root: any) {
     const x = engine(d, lists),
       g = x.cfg.groups;
     if (step === 0)
-      return `<h3>What is it called, and by which rules?</h3><div class="ss-sheet">${K.row('Name', '', K.input('name', d.name, 'Name', { hold: 'Such as Winter Stages, club night 3', max: 120 }), { cls: 'ru-wide' })}${K.row('Date', '', K.input('date', d.date, 'Date', { type: 'date' }))}${K.row('First car at', 'The start of slot 1. The other times follow from it.', K.input('time', d.time, 'First car at', { type: 'time' }))}${K.row('Where', '', K.input('venue', d.venue, 'Where', { max: 120 }), { cls: 'ru-wide' })}${K.row('Rulebook', !d.ruled && d.champ ? 'The one of the championship. You can choose another.' : 'How this rally is run. You can still change a rule for this rally only.', K.pick('rulebookId', [[Rec.DEFAULT_ID, 'Default rulebook'], ...lists.rulebooks.filter(r => !Rec.isDefault(r)).map((r): [string, string] => [r.id, String(r.name)])], d.rulebookId, 'Rulebook'))}${K.row('Round of a championship', 'Its points then count for that season.', K.pick('champ', [['', 'None'], ...lists.championships.map((r): [string, string] => [r.id, String(r.name)])], d.champ, 'Round of a championship'))}${roundRow(d, lists)}</div><p class="ru-say">${esc(W.chips(x.values).map(c => c.text).join(' · '))}</p>`; // prettier-ignore
+      return `<h3>What is it called, and by which rules?</h3><div class="ss-sheet">${K.row('Name', '', K.input('name', d.name, 'Name', { hold: 'Such as Winter Stages, club night 3', max: 120 }), { cls: 'ru-wide' })}${K.row('Date', '', K.input('date', d.date, 'Date', { type: 'date' }))}${K.row('First car at', 'The start of slot 1. The other times follow from it.', K.input('time', d.time, 'First car at', { type: 'time' }))}${K.row('Where', '', K.input('venue', d.venue, 'Where', { max: 120 }), { cls: 'ru-wide' })}${K.row('Rulebook', !d.ruled && d.champ ? 'The one of the championship. You can choose another.' : 'How this rally is run. You can still change a rule for this rally only.', K.pick('rulebookId', bookList(lists), d.rulebookId, 'Rulebook'))}${K.row('Round of a championship', 'Its points then count for that season.', K.pick('champ', [['', 'None'], ...lists.championships.map((r): [string, string] => [r.id, String(r.name)])], d.champ, 'Round of a championship'))}${roundRow(d, lists)}</div><p class="ru-say">${esc(W.chips(x.values).map(c => c.text).join(' · '))}</p>`; // prettier-ignore
     if (step === 1) return `<h3>Which stages tonight?</h3>${F.stagesHtml(d.stages, lists.tracks, x.cfg)}`;
     if (step === 2)
       return `<h3>Which classes, and who drives what?</h3>${F.classesHtml(d.classes, lists.raceclasses, id => d.entries.filter(e => e.classId === id).length)}<div class="ru-bar ru-gap">${btn('add', 'Add entry', { icon: 'plus', cls: '' })}${((n: number) => (n ? btn('season', `From the championship (${n})`, { cls: '' }) : ''))(seasonNew(d, lists, x.event.classes).found.length)}${((n: number) => (n ? btn('suggest', `Suggested entries (${n})…`, { cls: '' }) : ''))(F.suggestions(x.event, pairs, lists).length)}${btn('import', 'Import entries…', { cls: 'ghost' })}<span class="rq-r rq-hint">${plural(new Set(d.entries.map(e => e.driverId)).size, 'driver')} · ${plural(d.entries.length, 'car')}</span></div>${d.entries.length ? `<div class="rq-box"><div class="rq-scroll"><table class="rq-t rq-small"><tbody>${d.entries.map(e => `<tr><td><span class="rq-no">${e.no}</span></td><td class="rq-strong">${esc(T.nameOf(e))}</td><td>${esc(e.carName || '')}</td><td>${esc(x.event.classes.find(c => c.id === e.classId)?.name || '') || '<span class="rq-red">No class</span>'}</td><td>${btn('drop-entry', '×', { id: e.entryId, cls: 'sm ghost', title: `Take car ${e.no} out` })}</td></tr>`).join('')}</tbody></table></div></div>` : '<p class="rq-hint">You can also add the entries later, and at the door on the night itself.</p>'}`; // prettier-ignore
@@ -344,7 +372,7 @@ const EventWizardLib = (function (root: any) {
     return String(row.id);
   }
 
-  const api_ = { STEPS, fresh, classesOf, roundOf, withChamp, withBook, withRows, record, engine, grouped, missing, plain, stepHtml, startOf, dayOf, run };
+  const api_ = { STEPS, fresh, classesOf, roundOf, withChamp, withBook, withRows, bookList, rebook, record, engine, grouped, missing, plain, stepHtml, startOf, dayOf, run };
   root.EventWizard = api_;
   if (typeof module !== 'undefined') module.exports = api_;
   return api_;

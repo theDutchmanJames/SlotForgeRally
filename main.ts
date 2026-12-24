@@ -586,7 +586,7 @@ function netStatus() {
 function netPairing() {
   if (!net.server || !net.server.pairing) return { error: 'Turn on "Share on my network" first.' };
   const p = net.server.pairing();
-  if (!p) return { error: 'Set a password for the Race Director first.' };
+  if (!p) return { error: 'Set a password for the Director first.' };
   const st = netStatus();
   return {
     expiresAt: p.expiresAt,

@@ -406,7 +406,7 @@ const HomeFactsLib = (function (root: any) {
         title: `${plural(people, 'driver')}, ${plural(cars, 'car')}${event.groups.length ? ` in ${plural(event.groups.length, 'group')}` : ''}`,
         sub: [
           cfg.control.scrutineering && inside.every(e => Ev.scrutState(e) === 'passed') ? 'All cars scrutineered' : '',
-          limit ? `max ${plural(limit, 'car')} per class per driver` : ''
+          limit ? `max ${plural(limit, 'car')} ${event.classes.length ? 'per class ' : ''}per driver` : ''
         ]
           .filter(Boolean)
           .join(' · ')
