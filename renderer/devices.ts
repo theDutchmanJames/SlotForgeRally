@@ -83,26 +83,32 @@ const DevicesLib = (function (root: any) {
             best = us - Math.round((a + b) * 500);
           }
         }
-        return best;
+        return { us: best, took };
       };
       return (at: number) => {
         const now = apart();
-        if (off === null || Math.abs(now - off) > 2000) off = now;
+        // (a reading that took long says less: it is only as good as half that time)
+        if (off === null || Math.abs(now.us - off) > 2000 + now.took * 500) off = now.us;
         return Math.round(at * 1000) + off;
       };
     }
     // Within a run every moment is put on the computer's clock with the device's own steps, from the first event of the run on: a message that came late
     // over USB does not make a lap longer. A step that cannot be right (the device started again, a message got lost) starts anew.
+    // The first event is put on a whole µs, once, and the steps of the device are whole µs: every difference is exactly what the device measured. (Each
+    // moment rounded by itself made a run one µs longer or shorter than its laps.) A DS has a clock for every lane, and a crossover hears two of them.
     function runClock() {
-      let a: { clock: string; hw: number; at: number } | null = null;
+      const from = new Map<string, { hw: number; atUs: number }>();
       return {
-        reset: () => void (a = null),
+        reset: () => from.clear(),
+        /** ms of the computer's clock, on a whole µs */
         at(e: SF.DeviceEvent) {
-          if (e.hw === undefined || !e.clock) return e.at;
-          const t = a && a.clock === e.clock ? a.at + (e.hw - a.hw) : null;
-          if (t !== null && Math.abs(t - e.at) <= (e.sure ? 2000 : 250)) return t;
-          a = { clock: e.clock, hw: e.hw, at: e.at };
-          return e.at;
+          const atUs = Math.round(e.at * 1000);
+          if (e.hw === undefined || !e.clock) return atUs / 1000;
+          const a = from.get(e.clock),
+            t = a ? a.atUs + Math.round((e.hw - a.hw) * 1000) : null;
+          if (t !== null && Math.abs(t - atUs) <= (e.sure ? 2000000 : 250000)) return t / 1000;
+          from.set(e.clock, { hw: e.hw, atUs });
+          return atUs / 1000;
         }
       };
     }

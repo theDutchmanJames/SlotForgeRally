@@ -88,7 +88,7 @@ const VirtualHallLib = (function (root: any) {
       ...(s.type === 'crossover' ? { lane: s.crossoverStartLane } : {})
     };
     function drive(d: SF.DeviceDeskHint) {
-      const t0 = sink.nowUs();
+      const t0 = Math.round(sink.nowUs());
       if (d.state === 'Practice') {
         const want = cfg.run.practice.mode === 'laps' ? cfg.run.practice.laps + 1 : 3;
         let t = t0 + us(1.5);
@@ -100,7 +100,7 @@ const VirtualHallLib = (function (root: any) {
         }
         return;
       }
-      const go = d.state === 'Ready' ? t0 + us(2.5) : (d.startUs ?? t0),
+      const go = d.state === 'Ready' ? t0 + us(2.5) : Math.round(d.startUs ?? t0),
         w = secondsOf(d),
         during: SF.RallyDeskState[] = ['Ready', 'Running'];
       if (flying) pass(d, go, first, during);

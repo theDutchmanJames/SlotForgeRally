@@ -239,7 +239,16 @@ function evening(s: SF.Settings, stages = STAGES) {
   return { hall, E, go, notices, state: (n: number) => hall.desk(n)!.data.state, run: (id: string, n: number) => hall.runs().find((r: Any) => r.runId === `${id}@${n}`) }; // prettier-ignore
 }
 
-test('an evening on all devices at once: a board and a DS time their own stages through the real hall, the key takes over when a board goes', () => {
+test('an evening on all devices at once: a board and a DS time their own stages through the real hall, the key takes over when a board goes', (c: Any) => {
+  // (a clock of its own, that stands still: moments between two whole microseconds, which once made the run on the DS 1 µs longer or shorter; and others)
+  let clock = 0;
+  c.mock.method(performance, 'now', () => clock);
+  for (const start of [18536.0005, 84072.0025, 215144.0005, 215145.0015, 477288.0025, 600000, 800000.1234567]) {
+    clock = start;
+    allDevices();
+  }
+});
+function allDevices() {
   boards.commands.length = 0;
   const x = evening(NIGHT());
   // stage 4 on the DS (flying), stage 5 on Board B (its lights), at the same time
@@ -248,7 +257,7 @@ test('an evening on all devices at once: a board and a DS time their own stages 
   x.go(4, 'arm');
   x.go(5, 'arm');
   x.go(5, 'start');
-  const t = performance.now(); // (after the calls: on a busy computer they take longer than the first crossing is away)
+  const t = performance.now();
   const sent = boards.commands.map((c: { board: string; c: { cmd: string } }) => c.board + ' ' + c.c.cmd);
   assert.ok(sent.includes('B countdown') && !sent.some((c: string) => c.startsWith('A')), sent.join());
   let seq = 0;
@@ -281,7 +290,7 @@ test('an evening on all devices at once: a board and a DS time their own stages 
   boards.set('B', true);
   x.E.off();
   boards.pass('A', 'A8', t);
-});
+}
 
 test('the virtual hall times stages 1 to 3 and 5 while the DS times stage 4', () => {
   virtual.set(true);
