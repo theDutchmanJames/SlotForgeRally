@@ -98,7 +98,7 @@ const RallyResultsLib = (function (root: any) {
       if (!s || wanted !== id) return false;
       session = s;
       own = true;
-      const c = await store.loadCheckpoint().catch(() => null);
+      const c = await store.loadCheckpoint(id).catch(() => null);
       readOnly =
         c && c.eventId === id && c.snapshot.event.state !== 'final'
           ? 'This rally was still open when the app stopped. Resume it or close it on Home before you change or publish anything.'
@@ -344,7 +344,7 @@ const RallyResultsLib = (function (root: any) {
     await s.saved();
     await draw();
     if (s.unsaved()) {
-      await Dialog.alert(`It could not be saved: ${s.saveError()}\n\nThe results are safe in a file in the rescued results folder. Try again on the final check page.`); // prettier-ignore
+      await Dialog.alert(`It could not be saved: ${s.notSaved()}\n\nTry again on the final check page.`);
       return false;
     }
     return true;
@@ -630,6 +630,12 @@ const RallyResultsLib = (function (root: any) {
 
   const pub = {
     PAGES, open, render: renderPage, hide,
+    /** forgets the stored rally that was opened here, when its last save is done: the database is changed in another way, so it is read again */
+    async drop() {
+      const s = own ? session : null;
+      drop();
+      await s?.saved();
+    },
     /** the tab that is lit while Results is shown */
     tab: () => (hall() && !own ? 'hall' : 'home'),
     /** where the championship of a rally comes from: it, its rounds before this one, and its settings (the championships page sets this) */

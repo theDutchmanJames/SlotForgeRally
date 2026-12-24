@@ -34,7 +34,7 @@ const EventDeskLib = (function (root: any) {
     if (!s) return null;
     session = s;
     own = true;
-    const c = await store.loadCheckpoint().catch(() => null);
+    const c = await store.loadCheckpoint(eventId).catch(() => null);
     locked = c && c.eventId === eventId && c.snapshot.event.state !== 'final' ? 'This rally was still open when the app stopped. Resume it or close it on Home first.' : ''; // prettier-ignore
     return s;
   }

@@ -115,10 +115,11 @@ test('the IPC handler merges when the backend can and says unsupported when it c
   const source = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
   const start = source.indexOf("ipcMain.handle('db:merge-drivers'");
   assert.ok(start > 0);
+  const guard = require('../rally-guard').createRallyGuard({ awakeOn: () => false, keepAwake: () => () => {} });
   const handlerOf = (records: object): MergeTestHandler | undefined => {
     let fn: MergeTestHandler | undefined;
     const chunk = source.slice(start, source.indexOf('\n  );', start) + 5);
-    new Function('ipcMain', 'records', chunk)({ handle: (_n: string, f: MergeTestHandler) => (fn = f) }, records);
+    new Function('ipcMain', 'records', 'rallyGuard', chunk)({ handle: (_n: string, f: MergeTestHandler) => (fn = f) }, records, guard);
     return fn;
   };
   assert.deepEqual(await handlerOf({ mergeDrivers: (a: string, b: string) => ({ merged: true, a, b }) })!(null, 'x', 'y'), { merged: true, a: 'x', b: 'y' });
@@ -126,6 +127,16 @@ test('the IPC handler merges when the backend can and says unsupported when it c
     unsupported: true,
     reason: 'Merging drivers needs the standard database. It is not available with SQLite storage yet.'
   });
+  // while a rally is open its hall has the drivers in memory, and would save the merged one again
+  let asked = 0;
+  const merge = handlerOf({ mergeDrivers: () => ++asked })!;
+  guard.set({ eventId: 'n1', name: 'Club night', cars: [] });
+  const no = merge(null, 'x', 'y') as { unsupported: boolean; reason: string };
+  assert.equal(no.unsupported, true);
+  assert.match(no.reason, /"Club night" is open\. Close the rally first .* before you merge drivers\./);
+  assert.equal(asked, 0);
+  guard.set(null);
+  assert.equal(merge(null, 'x', 'y'), 1);
   assert.match(fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8'), /mergeDrivers: \(from, into\) => call\('db:merge-drivers', from, into\)/);
 });
 
