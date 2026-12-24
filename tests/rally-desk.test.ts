@@ -1137,3 +1137,29 @@ test('flying start: one lap short at the max time is said; from point to point t
   c.cross('finish', 26);
   assert.deepEqual([c.state(), c.kinds()], ['Ready', ['startMissed']]);
 });
+
+test('a power the board switched off by itself: the desk shows it, and gives it back with the next step of a person', () => {
+  const b = bench(CLIMB, { run: { power: { mode: 'always', cutAt: 'maxOnly' }, practice: { mode: 'none' }, autoAcceptSec: 5 } }),
+    says = (kind: string) => b.desk.status({ kind, tUs: b.now, source: 'board:A' }),
+    shows = () => b.desk.view(b.now).power;
+  b.ok('call', { entryId: 'e7' });
+  b.ok('arm');
+  assert.equal(shows(), true);
+  assert.deepEqual(says('powerOff').out, []);
+  assert.equal(shows(), false);
+  const r = b.ok('start');
+  assert.deepEqual(r.out.map((c: Any) => [c.cmd, c.on]).filter((c: Any) => c[0] === 'power'), [['power', true]]); // prettier-ignore
+  assert.equal(shows(), true);
+  // off and on again by the board side: nothing to send
+  says('powerOff');
+  says('powerOn');
+  b.green();
+  assert.equal(b.power().length, 2);
+  // (the desk that accepts a time by itself switches nothing on)
+  b.ok('stop');
+  says('powerOff');
+  b.wait(10);
+  assert.deepEqual([b.state(), shows()], ['Idle', false]);
+  b.ok('call', { entryId: 'e8' });
+  assert.equal(shows(), true, 'the next car has power');
+});

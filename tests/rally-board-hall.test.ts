@@ -716,3 +716,47 @@ test('a restart of a flying start: the new run has its whole max time, and the c
   near(told.at(-1).tUs, t.attempt(1, 8).timing.startUs + 20.2 * SEC, 5);
   t.clean();
 });
+
+test('the power always on: a track that lost it has it again for the next car, whoever took it away', () => {
+  const run = { power: { mode: 'always', cutAt: 'maxOnly', cutOnJump: true, boardMaxCut: true } };
+  const goes = (t: ReturnType<typeof rig>, what: string) => {
+    t.press(2, 'start');
+    t.wait(0.1);
+    t.drive(2, P2P);
+    while (t.state(2) !== 'Running') t.wait(0.1);
+    assert.equal(t.slot(2).outputs.power, true, what);
+    t.wait(27);
+    assert.equal(t.state(2), 'Finished', what);
+    t.press(2, 'accept');
+    t.wait(0.1);
+  };
+  const t = rig({ run });
+  t.call(2, 7);
+  goes(t, 'the first car');
+  assert.equal(t.slot(2).outputs.power, true, 'always');
+  // "Power off" between two cars
+  const ctx = { nowUs: t.us(), wall: W.at('20:02'), by: 'Desk' };
+  t.J.apply(t.hall.powerOff(2, undefined, ctx));
+  t.wait(0.1);
+  assert.deepEqual([t.slot(2).outputs.power, t.hall.desk(2).data.power], [false, false]);
+  t.call(2, 8);
+  assert.equal(t.slot(2).outputs.power, true);
+  goes(t, 'after Power off');
+  // the page stands still while the car is ready: the board goes to its safe state
+  t.call(2, 9);
+  t.freeze(true);
+  t.wait(3);
+  assert.equal(t.slot(2).outputs.power, false);
+  t.freeze(false);
+  t.wait(0.5);
+  assert.equal(t.slot(2).outputs.power, false, 'not by itself');
+  assert.equal(t.hall.view(t.us()).desks.find((d: Any) => d.stage === 2).power, false, 'and the desk says so');
+  goes(t, 'after the safe state');
+  // the board restarts between two cars
+  t.sim(2).start();
+  t.wait(1);
+  assert.equal(t.slot(2).outputs.power, false);
+  t.call(2, 10);
+  goes(t, 'after a restart of the board');
+  t.clean();
+});

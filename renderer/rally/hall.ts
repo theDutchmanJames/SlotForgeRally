@@ -448,6 +448,14 @@ const RallyHallLib = (function (root: any) {
       return o;
     }
 
+    // "Power off" of one stage (the desk knows it, so the next car has its power again)
+    function powerOff(stage: number, lane: number | undefined, ctx: Ctx): Output {
+      const d = deskOf(stage, lane);
+      if (!d) return empty(noDesk(stage));
+      see(ctx.nowUs, ctx.wall);
+      return settle(join(empty(), d.powerOff(ctx)));
+    }
+
     // ---- corrections ----
     const splitId = (runId: string) => {
       const at = runId.lastIndexOf('@');
@@ -837,6 +845,7 @@ const RallyHallLib = (function (root: any) {
       tick,
       nextDue,
       hallStop,
+      powerOff,
       change,
       lateEntry,
       nextSlot,

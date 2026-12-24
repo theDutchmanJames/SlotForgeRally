@@ -585,9 +585,10 @@ const HallControlLib = (function (root: any) {
     if (name === 'accept') return cap(stage, d.state === 'Finished' ? 'next' : 'accept');
     if (name === 'powerOff') {
       const how = d.state === 'Running' ? 'stop' : ['Countdown', 'Ready'].includes(d.state) ? 'abort' : d.state === 'Practice' ? 'endPractice' : null; // prettier-ignore
-      if (!how)
-        return void session.take({ out: [{ cmd: 'power', on: false, stage }], notices: [], changed: { stages: [stage], runs: [] } });
-      name = how;
+      const o = how && session.command(stage, how);
+      if (o && o.error) return fail(stage, o.error);
+      // (a rulebook with the power always on, or on after the finish, leaves it on there)
+      return void session.take(session.hall.powerOff(stage, session.laneOf(stage), session.ctx()));
     }
     const o = session.command(stage, name as SF.RallyCommandName, name === 'dnf' ? { reason: 'Ended by the Director' } : {});
     if (o.error) fail(stage, o.error);

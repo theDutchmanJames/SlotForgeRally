@@ -320,6 +320,14 @@ const RallyBoardsLib = (function (root: any) {
         sayStatus({ stage, kind: 'countdownLost', ...(lane ? { lane } : {}), tUs: tUs(now()), source: sourceName(u) });
       });
     }
+    // the relay of a slot went on or off
+    function sayPower(u: Unit, stage: number, slot: number, on: boolean) {
+      const lane = laneOf(stage, slot),
+        // (two cars on one relay: off is off for both, and on says nothing about which of them it is for)
+        lanes = lane ? [lane] : !setups.get(stage)?.parallel ? [undefined] : on ? [] : ([1, 2] as const);
+      for (const l of lanes)
+        sayStatus({ stage, ...(l ? { lane: l } : {}), kind: on ? 'powerOn' : 'powerOff', tUs: tUs(now()), source: sourceName(u) });
+    }
     function onMessage(u: Unit, m: SF.RallyBoardMessage) {
       if ('seq' in m) return onEvent(u, m);
       const uid = uidOf(u);
@@ -344,6 +352,11 @@ const RallyBoardsLib = (function (root: any) {
           return;
         case 'restart':
           countdownLost(u);
+          // (its relays are off now: the desk has to know that)
+          u.slots.forEach((s, i) => {
+            const stage = s.power ? stageOf(uid, i + 1) : null;
+            if (stage !== null) sayPower(u, stage, i + 1, false);
+          });
           u.slots.forEach(s => Object.assign(s, freshSlot()));
           hint('restart', u, `${label(u)} restarted`);
           for (const slot of m.lost) {
@@ -359,9 +372,7 @@ const RallyBoardsLib = (function (root: any) {
           x.power = x.told = m.state.power;
           if (stage === null || was === null || x.power === null || was === x.power || (x.power && x.byPower) || m.state.cause === 'test')
             return;
-          const lane = laneOf(stage, m.state.slot);
-          if (setups.get(stage)?.parallel && !lane) return; // (which of the two cars?)
-          sayStatus({ stage, ...(lane ? { lane } : {}), kind: x.power ? 'powerOn' : 'powerOff', tUs: tUs(now()), source: sourceName(u) });
+          sayPower(u, stage, m.state.slot, x.power);
           return;
         }
         case 'safe':
