@@ -59,7 +59,7 @@ async function play(x: Any) {
 
   say('the final check');
   await click('[data-page="check"]', 600);
-  await has('Equal totals of ' + clock(tied[0].total), 'Every run has a time', '102 of 102 runs');
+  await has('Equal totals of ' + clock(tied[0].total), 'Every run has a time', `${night.runs} of ${night.runs} runs`);
   await shot('3-check');
   if (await run(`return document.querySelector('[data-do="publish"]').disabled;`)) {
     // (the hall ran a minute in a second, so its evening ended hours after the clock on the wall: the protest time is waited for at speed as well)
