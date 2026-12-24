@@ -154,7 +154,8 @@ const ResultsBookLib = (function (root: any) {
     // ---- side notes of a stage result ----
     function noteOf(row: SF.RallyStageRow): string {
       const r = row.result,
-        c = src.runs.find(x => x.runId === r.runId)?.corrections.filter(x => !x.undoneBy && x.kind !== 'undo') || [],
+        run = src.runs.find(x => x.runId === r.runId),
+        c = run ? K.active(run) : [], // (a change that was undone, and put back, counts)
         typed = c.filter(x => x.kind === 'typeTime').pop(),
         out: string[] = [];
       if (row.marks.M) out.push(['typed', typed && T.hm(typed.wall), typed?.reason].filter(Boolean).join(' · '));
@@ -234,20 +235,50 @@ const ResultsBookLib = (function (root: any) {
           })
       );
 
-    // every tie: the cars with equal totals, and the time that decided it
+    // Every tie: the cars with equal totals, in parts (the ones in a part share a place), and between two parts the rule that put one before the other.
+    // rule, stage and diffUs are those of the first two parts ('shared': all of them share the place).
+    type Cut = { rule: SF.RallyTieBreak; stage: number | null; diffUs: number | null };
+    interface Tie extends Cut {
+      totalUs: number;
+      rows: SF.RallyStandingRow[];
+      parts: SF.RallyStandingRow[][];
+      cuts: Cut[];
+    }
+    // what a car has for a tie rule: numbers that are compared one after the other (the engine compares the same ones)
+    function tieKey(r: SF.RallyStandingRow, rule: SF.RallyTieBreak, stages: readonly number[]): number[] {
+      if (rule === 'bestStagePos') {
+        const p = stages.map(s => stageRows(s).find(x => x.entryId === r.entryId)?.pos ?? Infinity),
+          best = Math.min(Infinity, ...p);
+        return [best, -p.filter(x => x === best).length];
+      }
+      const s = decidingStage(rule),
+        x = s !== null && stages.includes(s) ? resultOf(r.entryId, s) : null;
+      return [s === null || !stages.includes(s) ? 0 : x ? (St.counted(event, x, cfg).us ?? Infinity) : Infinity];
+    }
+    function cutOf(a: SF.RallyStandingRow, b: SF.RallyStandingRow): Cut {
+      const stages = sc.standings.blocks.find(x => x.id === a.block)?.stages || [];
+      for (const rule of cfg.results.tieBreaks) {
+        if (rule === 'shared') break;
+        const x = tieKey(a, rule, stages),
+          y = tieKey(b, rule, stages);
+        if (x.every((n, i) => n === y[i])) continue;
+        const stage = decidingStage(rule);
+        return { rule, stage, diffUs: stage !== null && Number.isFinite(x[0]) && Number.isFinite(y[0]) ? y[0] - x[0] : null };
+      }
+      return { rule: 'shared', stage: null, diffUs: null };
+    }
     const ties = () =>
       once('ties', () => {
         const rows = sc.standings.rows.filter(r => r.tie),
           seen = new Set<string>(),
-          out: { totalUs: number; rule: SF.RallyTieBreak; stage: number | null; rows: SF.RallyStandingRow[]; diffUs: number | null }[] = [];
+          out: Tie[] = [];
         for (const r of rows) {
           if (seen.has(r.entryId)) continue;
           const group = rows.filter(x => x === r || r.tie!.with.includes(x.entryId)),
-            stage = decidingStage(r.tie!.decidedBy),
-            at = (x: SF.RallyStandingRow) => (stage ? (stageRows(stage).find(y => y.entryId === x.entryId)?.us ?? null) : null),
-            [a, b] = [at(group[0]), at(group[1])];
+            parts = [...new Set(group.map(x => x.pos))].map(pos => group.filter(x => x.pos === pos)),
+            cuts = parts.slice(1).map((p, i) => cutOf(parts[i][0], p[0]));
           group.forEach(x => seen.add(x.entryId));
-          out.push({ totalUs: r.totalUs, rule: r.tie!.decidedBy, stage, rows: group, diffUs: a !== null && b !== null ? b - a : null });
+          out.push({ totalUs: r.totalUs, rows: parts.flat(), parts, cuts, ...(cuts[0] || { rule: 'shared', stage: null, diffUs: null }) });
         }
         return out;
       });
@@ -338,7 +369,7 @@ const ResultsBookLib = (function (root: any) {
     const fileName = (what: string) =>
       `${event.name} – ${what}${isFinal ? '' : ' (provisional)'}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').slice(0, 120); // eslint-disable-line no-control-regex -- prettier-ignore
 
-    return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, stageWins, champ, roundNo, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, imaginary, partial, notYet, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
+    return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, listed: list, stageWins, champ, roundNo, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, imaginary, partial, notYet, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
   }
   const juniors = (event: SF.RallyEvent) => event.entries.some((e: Entry) => e.tags.includes('junior'));
   // the other driver tags of a rally

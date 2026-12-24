@@ -677,8 +677,9 @@ test("the hall's run records give the same table as their official results", () 
 });
 export type {};
 
+type Any = any; // records as the test makes them
 test('an award for one surface or one stage is about those stages only', () => {
-  const { event, runs } = small([
+  const { event, runs }: { event: Any; runs: Any[] } = small([
     [10, 30, 11],
     [12, 20, 12],
     [15, 25, 9]
@@ -699,7 +700,7 @@ test('an award for one surface or one stage is about those stages only', () => {
   assert.equal(win('fewestNotes', {}).winners[0].entryId, 'x3');
   assert.equal(win('fewestNotes', { surface: 'gravel' }).winners[0].entryId, 'x2');
   // the stages that were won, and an exclusion on another surface
-  assert.deepEqual(win('mostStageWins', { surface: 'gravel' }).winners.map((w: { entryId: string; stages: number[] }) => [w.entryId, w.stages]), [['x1', [1]], ['x3', [3]]].sort((a, b) => (a[0] === 'x3' ? -1 : 1))); // prettier-ignore
-  const out = runs.map((r: Result) => (r.runId === 'x1@2' ? { ...r, status: 'EXC' } : r));
+  assert.deepEqual(win('mostStageWins', { surface: 'gravel' }).winners.map((w: { entryId: string; stages: number[] }) => [w.entryId, w.stages]), [['x3', [3]], ['x1', [1]]]); // prettier-ignore
+  const out = runs.map((r: Any) => (r.runId === 'x1@2' ? { ...r, status: 'EXC' } : r));
   assert.ok(!win('lowestTotal', { surface: 'gravel' }, out).winners.some((w: Row) => w.entryId === 'x1'));
 });

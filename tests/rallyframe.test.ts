@@ -251,3 +251,13 @@ test('an award of a club, while the groups have driven other stages, names a car
   sim.hall.change((e: Any) => ({ event: { ...e, entries: e.entries.map((x: Any) => (x.entryId === 'e20' ? { ...x, club: 'red lane' } : x)) } }), { nowUs: sim.now(), wall: sim.wall(), by: 'Director' }); // prettier-ignore
   assert.deepEqual(of(), ['e20']);
 });
+
+test('the next group of a stage starts with a car that still drives', () => {
+  const sim = Sim.create(Runs.replay({ rulebook: RULES }));
+  sim.stepTo(Runs.NOW);
+  const next = () => F.create({ hall: sim.hall, ...more }).frame(sim.now()).stages.map((s: Any) => s.nextGroup).find((g: Any) => g), // prettier-ignore
+    first = next().first,
+    ran = sim.hall.runs().find((r: Any) => r.entryId === first[0] && r.status === 'ok');
+  assert.equal(sim.hall.correct(ran.runId, { kind: 'setStatus', value: 'EXC', reason: 'test' }, { nowUs: sim.now(), wall: sim.wall(), by: 'Director' }).error, undefined); // prettier-ignore
+  assert.equal(next().first[0], first[1]);
+});

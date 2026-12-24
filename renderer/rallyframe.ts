@@ -553,6 +553,7 @@ const RallyFrameLib = (function (root: any) {
       }
       const records = recordsOf(s.id);
       let nextGroup: Stage['nextGroup'] = null;
+      const gone = Rot.excluded(hall.results());
       if (!d.group && event.rotation && event.state !== 'final' && !['none', 'free'].includes(cfg.groups.mode))
         for (let k = Math.max(1, event.slot); k <= event.rotation.slots && !nextGroup; k++) {
           const g = event.rotation.groups.find(x => Rot.cellOf(event.rotation!, k, x) === d.stage);
@@ -561,7 +562,7 @@ const RallyFrameLib = (function (root: any) {
               group: g,
               slot: k,
               startWall: event.startWall === null ? null : Rot.slotTimes(event, k, cfg).startWall,
-              first: Rot.orderOf(event, g, d.stage, k, cfg).slice(0, 2)
+              first: Rot.orderOf(event, g, d.stage, k, cfg).filter(id => !gone.has(id)).slice(0, 2)
             };
         }
       const marshalOf = (x: typeof d, later: Stage['nextGroup']) =>

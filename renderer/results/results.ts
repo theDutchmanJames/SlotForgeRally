@@ -215,6 +215,7 @@ const RallyResultsLib = (function (root: any) {
     stop();
     document.body.classList.remove('rq-on');
     box = null;
+    champ = null; // (its rounds or its rulebook can be changed on another page: it is read again when this one is opened)
     drop();
   }
 

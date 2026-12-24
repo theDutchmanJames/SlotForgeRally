@@ -105,7 +105,21 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
       cols = 4 + gapHeads(b).length + m.columns.length;
     return `<table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th>${m.columns.map(c => `<th>S${c.stage}</th>`).join('')}${b.partial ? '<th>So far</th>' : ''}<th>Total</th>${gapTh(b)}</tr></thead><tbody>${m.rows.map((r, i) => `${blk(b, m.standings, m.rows, i, cols)}<tr><td class="l">${esc(r.label || '–')}</td><td class="l">${car(b, r.entryId)}</td>${r.cells.map(c => `<td class="${c.stageWin ? 'w' : places && c.classStageWin ? 'cw' : ''}${c.status && c.status !== 'ok' ? ' mt' : ''}" ${places ? kc(b, r.classId) : ''}>${c.status === null ? '–' : esc(c.shown + marks(c))}${places && c.pos ? `<sup>${c.pos}</sup>` : ''}</td>`).join('')}${b.partial ? `<td class="d">${b.total(r.soFarUs)}</td>` : ''}<td class="b">${r.done ? b.total(r.totalUs) : '–'}</td>${gapCells(b, r)}</tr>`).join('')}</tbody></table>`; // prettier-ignore
   }
-  const tieLine = (b: Book) => b.ties().map(t => t.rule === 'shared' ? `Tie: ${t.rows.map(r => `${esc(b.name(r.entryId))} (${r.no})`).join(' and ')} share the place` : `Tie: ${esc(b.name(t.rows[0].entryId))} (${t.rows[0].no}) ahead of ${t.rows.slice(1).map(r => `${esc(b.name(r.entryId))} (${r.no})`).join(', ')} on the ${esc(B.TIE[t.rule])}${t.stage ? ` (${t.rows.map(r => b.time(b.stageRows(t.stage!).find(x => x.entryId === r.entryId)?.us)).join(' vs ')})` : ''}`).join(' · '); // prettier-ignore
+  // 'Tie: A (1) and B (2) share the place, ahead of C (3) on the first stage time (43.66 vs 43.80)'
+  const tieLine = (b: Book) =>
+    b
+      .ties()
+      .map(t => {
+        const who = (p: SF.RallyStandingRow[]) => p.map(r => `${esc(b.name(r.entryId))} (${r.no})`).join(' and '),
+          at = (r: SF.RallyStandingRow, stage: number) => b.time(b.stageRows(stage).find(x => x.entryId === r.entryId)?.us),
+          [first, ...rest] = t.parts;
+        const steps = rest.map((p, i) => {
+          const c = t.cuts[i];
+          return `${i ? 'then' : 'ahead of'} ${who(p)}${p.length > 1 ? ' together' : ''} on the ${esc(B.TIE[c.rule])}${c.stage ? ` (${at(t.parts[i][0], c.stage)} vs ${at(p[0], c.stage)})` : ''}`;
+        });
+        return `Tie: ${who(first)}${first.length > 1 ? ` share the place${steps.length ? ',' : ''}` : ''}${steps.length ? ' ' + steps.join(', ') : ''}`;
+      })
+      .join(' · ');
 
   // page one: the night on one page
   function first(b: Book): string {

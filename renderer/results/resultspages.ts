@@ -259,12 +259,24 @@ const ResultsPagesLib = (function (root: any) {
     return b
       .ties()
       .map((t, n) => {
-        const cards = t.rows.map((r, i) => {
-          const won = i === 0 && t.rule !== 'shared',
-            at = t.stage ? b.stageRows(t.stage).find(x => x.entryId === r.entryId) : null;
-          return `<div class="rq-tiec${won ? ' rq-won' : ''}"><div class="rq-who">${plate(r.no)}<b>${esc(b.name(r.entryId))}</b>${cls(b, r.classId)}</div><dl><dt>Total</dt><dd>${b.total(r.totalUs)}</dd>${at ? `<dt>Stage ${t.stage}</dt><dd${won ? ' class="rq-dec"' : ''}>${b.time(at.us)}</dd>` : ''}</dl><span class="rq-res">${r.pos === null ? '–' : (r.block || 'P') + r.pos} · class ${r.classPos === null ? '–' : 'P' + r.classPos}</span></div>`;
+        const partOf = (r: Row) => t.parts.findIndex(p => p.includes(r)),
+          stages = [...new Set(t.cuts.flatMap(c => c.stage ?? []))],
+          rules = [...new Set(t.cuts.map(c => c.rule))].map(x => B.TIE[x]),
+          shared = t.parts.filter(p => p.length > 1),
+          places = shared.map(p => `${b.listed(p.map(r => r.no))} share ${(p[0].block || 'P') + p[0].pos}`).join('; ');
+        const cards = t.rows.map(r => {
+          const won = !partOf(r) && t.cuts.length > 0,
+            at = stages.map(s => ({ s, us: b.stageRows(s).find(x => x.entryId === r.entryId)?.us }));
+          return `<div class="rq-tiec${won ? ' rq-won' : ''}"><div class="rq-who">${plate(r.no)}<b>${esc(b.name(r.entryId))}</b>${cls(b, r.classId)}</div><dl><dt>Total</dt><dd>${b.total(r.totalUs)}</dd>${at.map(x => (x.us === undefined ? '' : `<dt>Stage ${x.s}</dt><dd${won && x.s === t.stage ? ' class="rq-dec"' : ''}>${b.time(x.us)}</dd>`)).join('')}</dl><span class="rq-res">${r.pos === null ? '–' : (r.block || 'P') + r.pos} · class ${r.classPos === null ? '–' : 'P' + r.classPos}</span></div>`;
         });
-        return `<section class="rq-tiebox"${n ? '' : ' id="rq-ties"'}><header><b>${t.rule === 'shared' ? 'A tie, shared' : 'A tie, decided'}</b><span>Equal totals of ${b.total(t.totalUs)} · rulebook: <b>${esc(B.TIE[t.rule])}</b>${t.rule === 'shared' ? '' : ' decides'}</span></header><div class="rq-tieg">${cards.join(`<span class="rq-eq">=${t.diffUs !== null ? `<small>${esc(b.gap(t.diffUs).replace('+', ''))} on S${t.stage}</small>` : ''}</span>`)}</div></section>`;
+        // (between two cars: equal, and when a rule put the one before the other by how much)
+        const between = (r: Row, next: Row) => {
+          const c = partOf(r) === partOf(next) ? null : t.cuts[partOf(r)];
+          return `<span class="rq-eq">=${c && c.diffUs !== null ? `<small>${esc(b.gap(c.diffUs).replace('+', ''))} on S${c.stage}</small>` : ''}</span>`;
+        };
+        const title = !t.cuts.length ? 'A tie, shared' : shared.length ? 'A tie, partly shared' : 'A tie, decided',
+          how = t.cuts.length ? `<b>${esc(b.listed(rules))}</b> ${rules.length > 1 ? 'decide' : 'decides'}${places ? ` · cars ${esc(places)}` : ''}` : `<b>${esc(B.TIE.shared)}</b>`;
+        return `<section class="rq-tiebox"${n ? '' : ' id="rq-ties"'}><header><b>${title}</b><span>Equal totals of ${b.total(t.totalUs)} · rulebook: ${how}</span></header><div class="rq-tieg">${cards.map((c, i) => (i ? between(t.rows[i - 1], t.rows[i]) : '') + c).join('')}</div></section>`;
       })
       .join(''); // prettier-ignore
   }
