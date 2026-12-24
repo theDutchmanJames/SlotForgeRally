@@ -42,7 +42,7 @@ Visit each app's repository for its features, downloads and getting-started guid
 
 | Hall Control | Standings | Live screen |
 | :---: | :---: | :---: |
-| [![Hall Control with two cars on their stages, the rotation and the keys](docs/screenshots/hall.png)](docs/screenshots/hall.png) | [![The final standings of a rally](docs/screenshots/standings.png)](docs/screenshots/standings.png) | [![The split board of a stage on a second screen](docs/screenshots/live-screen.png)](docs/screenshots/live-screen.png) |
+| [![Hall Control with a car on each of the five stages, the rotation and the keys](docs/screenshots/hall.png)](docs/screenshots/hall.png) | [![The final standings of a rally](docs/screenshots/standings.png)](docs/screenshots/standings.png) | [![The split board of a stage on a second screen](docs/screenshots/live-screen.png)](docs/screenshots/live-screen.png) |
 
 | Layout Editor | Timing board | Help |
 | :---: | :---: | :---: |
