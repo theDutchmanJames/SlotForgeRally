@@ -386,6 +386,6 @@ if (!process.versions.electron) {
       }
     });
   });
-  require('../../main.js');
+  require('../../main/main.js');
 }
 export type {};

@@ -2,7 +2,7 @@
 const { test } = require('node:test'),
   assert = require('node:assert/strict');
 type Any = any; // records and frames, as far as this page reads them
-const { createNext } = require('../livenext'),
+const { createNext } = require('../main/livenext'),
   Home = require('../renderer/livehome.js');
 const NOW = new Date(2026, 11, 22, 18, 0).getTime(),
   at = (h: number, m = 0, day = 22) => new Date(2026, 11, day, h, m).getTime();

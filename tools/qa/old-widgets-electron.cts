@@ -71,4 +71,4 @@ async function check(win: Electron.BrowserWindow) {
   assert.deepEqual(shown, [['laptime', true]], 'nothing at all of a widget that is not in Rally');
   assert.deepEqual(errors, [], 'no errors on the console');
 }
-require('../../app/main.js');
+require('../../app/main/main.js');

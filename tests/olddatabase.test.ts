@@ -7,8 +7,8 @@ const { test } = require('node:test'),
   fs = require('node:fs'),
   path = require('node:path');
 const O = require('./fixtures/olddb/olddb.ts'),
-  schema = require('../schema'),
-  Activation = require('../storage-activation');
+  schema = require('../main/schema'),
+  Activation = require('../main/storage-activation');
 type Any = any; // records and rally data of the older build
 type Ctx = import('node:test').TestContext;
 const { LAP, plain } = O,
@@ -131,7 +131,7 @@ async function restored(t: Ctx, bytes: Buffer): Promise<string> {
   const profile = O.folder(t),
     file = path.join(O.folder(t), 'backup.json');
   fs.writeFileSync(file, bytes);
-  const c = require('../backup').check(JSON.parse(bytes.toString('utf8')));
+  const c = require('../main/backup').check(JSON.parse(bytes.toString('utf8')));
   assert.equal(c.ok, true, c.error);
   assert.deepEqual(c.rally, { events: 5, runs: 47 });
   await O.use(profile, async () => {});
@@ -182,7 +182,7 @@ test('an export file of the old build is imported: the rallies come in, and the 
 test('a JSON database of the old build opens, is saved and moves to SQLite with everything in it', async (t: Ctx) => {
   const profile = O.unpack(t, 'json'),
     file = path.join(profile, 'slotforge-rally.json'),
-    Database = require('../db');
+    Database = require('../main/db');
   for (let n = 0; n < 2; n++) {
     const db = new Database(file);
     db.saveNow();

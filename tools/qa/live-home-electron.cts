@@ -28,7 +28,7 @@ const shot = async (win: Electron.BrowserWindow, name: string) => {
   fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG());
 };
 // (this computer has one monitor for the app: the screen opens as a window on it; the server answers this computer only)
-const net = require(path.join(repo, 'app/server.js')),
+const net = require(path.join(repo, 'app/main/server.js')),
   create = net.createServer;
 net.createServer = (o: object) => {
   const s = create(o),
@@ -117,4 +117,4 @@ async function check(win: Electron.BrowserWindow) {
   for (const w of [tv, bar]) await until('the picked rally', async () => /SECOND RALLY OF THE DAY/i.test(await words(w)));
   assert.deepEqual(errors, [], 'no errors on the console');
 }
-require('../../app/main.js');
+require('../../app/main/main.js');

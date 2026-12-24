@@ -83,7 +83,7 @@ if (process.env.SF_SAME === 'compare') {
   process.env.LOCALAPPDATA = path.join(data, 'local');
   require('node:os').networkInterfaces = () => ({ wifi: [{ family: 'IPv4', internal: false, address: '192.168.1.20' }] });
   // (the server of the phones only listens on this computer)
-  const net = require('../../server'),
+  const net = require('../../main/server'),
     create = net.createServer;
   net.createServer = (o: object) => {
     const s = create(o),
@@ -222,6 +222,6 @@ if (process.env.SF_SAME === 'compare') {
       }
     });
   });
-  require('../../main');
+  require('../../main/main');
 }
 export type {};

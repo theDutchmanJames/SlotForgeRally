@@ -32,9 +32,9 @@ function unpack(t: Ctx, name: 'profile' | 'json'): string {
 }
 /** opens a profile as the app does when it starts, works with it and closes it */
 async function use<T>(profile: string, work: (app: Any) => Promise<T>): Promise<T> {
-  const chosen = await require('../../../storage-rollout').startup(profile),
-    app = await require('../../../sqlite-runtime').open(chosen.directory, { profileRoot: profile });
-  app.rally = require('../../../rally-ipc').service(app);
+  const chosen = await require('../../../main/storage-rollout').startup(profile),
+    app = await require('../../../main/sqlite-runtime').open(chosen.directory, { profileRoot: profile });
+  app.rally = require('../../../main/rally-ipc').service(app);
   try {
     return await work(app);
   } finally {
@@ -44,11 +44,11 @@ async function use<T>(profile: string, work: (app: Any) => Promise<T>): Promise<
 }
 /** the file of the database that is chosen in a profile */
 const fileOf = (profile: string): string =>
-  path.join(require('../../../storage-activation').selected(profile).directory, 'working', 'working.sqlite');
+  path.join(require('../../../main/storage-activation').selected(profile).directory, 'working', 'working.sqlite');
 /** every record in a database file, pictures and sounds included: { entity: [row] } (settings and own fields: '@meta'). A list that a JSON database has and
  *  the schema does not is kept whole under '@meta' (sqlite-store.ts import), and a backup writes it as the list it was: it counts as records here. */
 function records(file: string): Any {
-  const store = new (require('../../../sqlite-store').SqliteStore)(file),
+  const store = new (require('../../../main/sqlite-store').SqliteStore)(file),
     out: Any = {};
   try {
     for (const { entity, id } of store.statement('SELECT entity,id FROM records ORDER BY entity,ordinal').all())
@@ -62,7 +62,7 @@ function records(file: string): Any {
 }
 /** the rows of a table as they are in the file */
 function table(file: string, name: string, columns = '*'): Any[] {
-  const store = new (require('../../../sqlite-store').SqliteStore)(file);
+  const store = new (require('../../../main/sqlite-store').SqliteStore)(file);
   try {
     return plain(store.statement(`SELECT ${columns} FROM ${name} ORDER BY 1,2`).all());
   } finally {

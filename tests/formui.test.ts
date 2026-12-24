@@ -4,7 +4,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const F = require('../renderer/formui.js'),
-  schema = require('../schema.js'),
+  schema = require('../main/schema.js'),
   Icons = require('../renderer/icons.js');
 type Field = SF.SchemaFieldDef & { id: string; ui: string; options: string[][]; on?: string; offer?: string[] };
 const all: Field[] = Object.values<SF.SchemaKindDef>(schema).flatMap(k => (k.fields || []) as Field[]);

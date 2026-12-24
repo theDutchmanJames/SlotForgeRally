@@ -7,7 +7,7 @@ const test = require('node:test'),
   os = require('node:os'),
   path = require('node:path'),
   { EventEmitter } = require('node:events');
-const { createRallyGuard } = require('../rally-guard');
+const { createRallyGuard } = require('../main/rally-guard');
 type Any = any; // the answers of handlers, read by the test
 const NIGHT = (cars: Any[] = []) => ({ eventId: 'night', name: 'Winter Stages', cars });
 const CAR = (driving: boolean, stage = 1, no = '7') => ({ stage, no, driving });
@@ -111,7 +111,7 @@ test('import, restore, packs and plugins are refused in the main process while a
     isRacing = () => false,
     rallyOpen = guard.refusal;
   let ran = 0;
-  const bulk = require('../bulk-access')({ ipcMain, getMain: () => win, isRacing, rallyOpen });
+  const bulk = require('../main/bulk-access')({ ipcMain, getMain: () => win, isRacing, rallyOpen });
   const BULK = ['transfer:open', 'transfer:apply', 'backup:open', 'backup:restore', 'backup:native-save', 'backup:native-restore', 'library:restore', 'backups:pick']; // prettier-ignore
   for (const n of [...BULK, 'backups:list']) bulk.handle(n, async () => ++ran);
   const dialog = {
@@ -119,10 +119,19 @@ test('import, restore, packs and plugins are refused in the main process while a
     showSaveDialog: async () => ({ canceled: true })
   };
   const BrowserWindow = { fromWebContents: () => win };
-  const Database = require('../db'),
+  const Database = require('../main/db'),
     db = new Database(path.join(dir, 'db.json'));
-  require('../packipc').register({ ipcMain, dialog, BrowserWindow, db, getMain: () => win, isRacing, rallyOpen, appVersion: '1.99.2' });
-  const runtime = require('../pluginipc').register({ ipcMain, dialog, BrowserWindow, app: {}, getMain: () => win, isRacing, rallyOpen, appVersion: '1.99.2', root: path.join(dir, 'plugins'), launch: () => assert.fail('no plugin starts') }); // prettier-ignore
+  require('../main/packipc').register({
+    ipcMain,
+    dialog,
+    BrowserWindow,
+    db,
+    getMain: () => win,
+    isRacing,
+    rallyOpen,
+    appVersion: '1.99.2'
+  });
+  const runtime = require('../main/pluginipc').register({ ipcMain, dialog, BrowserWindow, app: {}, getMain: () => win, isRacing, rallyOpen, appVersion: '1.99.2', root: path.join(dir, 'plugins'), launch: () => assert.fail('no plugin starts') }); // prettier-ignore
   try {
     await assert.rejects(handlers['packs:open'](event), /Winter Stages.*before you change content packs/);
     guard.set(null);
@@ -156,7 +165,7 @@ test('the rally that is open is not deleted, another one is', async () => {
     sender = { mainFrame: {} },
     win = { webContents: sender, isDestroyed: () => false },
     event = { sender, senderFrame: sender.mainFrame };
-  require('../rally-ipc').register({ ipcMain: { handle: (n: string, f: Any) => (handlers[n] = f) }, getMain: () => win, getRuntime: () => null, guard, documents: () => '', showFile: () => {}, appVersion: '1' }); // prettier-ignore
+  require('../main/rally-ipc').register({ ipcMain: { handle: (n: string, f: Any) => (handlers[n] = f) }, getMain: () => win, getRuntime: () => null, guard, documents: () => '', showFile: () => {}, appVersion: '1' }); // prettier-ignore
   guard.set(NIGHT());
   const r = await handlers['rally:event-remove'](event, { eventId: 'night' });
   assert.equal(r.ok, false);
@@ -166,7 +175,7 @@ test('the rally that is open is not deleted, another one is', async () => {
 });
 
 test('an automatic backup waits while a car drives, says so, and is made when the last car is off its stage', async () => {
-  const AB = require('../auto-backup'),
+  const AB = require('../main/auto-backup'),
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-guard-ab-'));
   let made = 0,
     ab: Any = null;

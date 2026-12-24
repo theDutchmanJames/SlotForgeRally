@@ -48,7 +48,7 @@ not say that it is. A certificate for Windows, and an Apple Developer ID with no
 5. Write `docs/releases/vX.Y.Z.md` ([how](releases/README.md)).
 6. Publish: the place for the releases exists, the tag `vX.Y.Z` is on the tested commit, and the files have the names above. Never replace a file of a published release: make a
    new version.
-7. Only after the first release: set `RELEASES_PUBLISHED` in `main.ts` to true, so the next version checks for updates.
+7. Only after the first release: set `RELEASES_PUBLISHED` in `main/main.ts` to true, so the next version checks for updates.
 
 ## What changes with the version
 
@@ -71,7 +71,7 @@ Once, when the source goes to GitHub:
 
 - `homepage`, `repository` and `bugs` in `package.json`: does the address exist? The app shows it, the update check uses it, and it is the `Homepage` of the .deb.
 - The commits: the old ones carry an e-mail address of their author. Decide what to do with the history before the first push.
-- `RELEASES_PUBLISHED` in `main.ts`, after the first release (step 7).
+- `RELEASES_PUBLISHED` in `main/main.ts`, after the first release (step 7).
 
 ## The workflows
 

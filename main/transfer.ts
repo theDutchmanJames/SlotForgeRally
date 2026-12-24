@@ -29,13 +29,13 @@ const clone = (x: unknown) => JSON.parse(JSON.stringify(x));
 // (SlotForge Rally) what every new database has with the same identity: the built-in rulebook and the three classes; they are never added a second time
 const inEvery = (e: string, id: string) =>
   (e === 'rulebooks' && id === 'default') ||
-  (e === 'raceclasses' && require('./renderer/rallyrecords.js').defaultClasses().some((c: { id: string }) => c.id === id)); // prettier-ignore
+  (e === 'raceclasses' && require('../renderer/rallyrecords.js').defaultClasses().some((c: { id: string }) => c.id === id)); // prettier-ignore
 // the group of a form that an extra field is shown in: a group of that form in this version, otherwise '' (More)
 const groupOf = (e: string, g?: unknown) =>
   typeof g === 'string' && (schema[e].groups || []).some((x: { id: string }) => x.id === g) ? g : '';
 
 // The logo of a car make belongs to the make's name, not to an id (renderer/carmakers.ts): a make that is here is never added a second time
-const makeKey = (name: unknown): string => require('./renderer/carmakers.js').key(name);
+const makeKey = (name: unknown): string => require('../renderer/carmakers.js').key(name);
 // (any: rows of the database, read by their name)
 const sameMake = (list: any[], name: unknown) => list.find(m => makeKey(m.name) === makeKey(name));
 

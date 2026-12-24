@@ -230,7 +230,7 @@ test('the first crossing on the Director page of a phone: two buttons below the 
   const Pages = require('../renderer/livephones.js'),
     Phone = require('../renderer/hall/hallphone.js'),
     Frame = require('../renderer/rallyframe.js'),
-    Cut = require('../rally-cut.ts'),
+    Cut = require('../main/rally-cut.ts'),
     Set = require('../renderer/screenset.js');
   const answers: Any[] = [];
   const r = oneRun(1, [[14.2], [28.1], [42.3]], {}, {}, ({ s, hall }: Any) => {
@@ -723,8 +723,8 @@ test('two cars at once in Hall Control: the desk shows the lane that is chosen, 
 });
 test('two cars at once on the screens and on the Director page: one stage with both lanes, and a command for one of them (ss03)', () => {
   const F = require('../renderer/rallyframe.js'),
-    Cut = require('../rally-cut.js'),
-    Net = require('../rally-net.js'),
+    Cut = require('../main/rally-cut.js'),
+    Net = require('../main/rally-net.js'),
     Phone = require('../renderer/hall/hallphone.js');
   const stages = Demo.event(T0).stages.map((x: Any) => (x.stage === 2 ? { ...x, type: 'crossover', laps: 2, crossoverMode: 'parallel', startFinish: false, splits: 0 } : x)), // prettier-ignore
     { s, hall } = demo([], { event: { stages } }),

@@ -1,7 +1,7 @@
 // Synthetic data only. Large mode needs 16 GiB free and retains its evidence directory.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto'),zlib=require('node:zlib');
-const Client=require('../../sqlite-client'),Activation=require('../../storage-activation');
+const Client=require('../../main/sqlite-client'),Activation=require('../../main/storage-activation');
 const large=process.argv.includes('--large'),records=large?1000000:20000,assetPairs=large?128:2;
 const root=require('./pictures.cjs').folder('sqlite-conversion');fs.mkdirSync(root,{recursive:true});
 const free=fs.statfsSync(root);assert(free.bavail*free.bsize>(large?16:1)*1024**3,'Insufficient free space for isolated qualification');
@@ -12,7 +12,8 @@ function chunk(name: string,b: Buffer){const type=Buffer.from(name),data=Buffer.
 function png(seed: number){const w=1024,h=large?2048:128,pixels=Buffer.alloc((w*4+1)*h,seed);for(let y=0;y<h;y++)pixels[y*(w*4+1)]=0;const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(w);ihdr.writeUInt32BE(h,4);ihdr[8]=8;ihdr[9]=6;return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',ihdr),chunk('IDAT',zlib.deflateSync(pixels,{level:0})),chunk('IEND',Buffer.alloc(0))]);}
 function wav(seed: number){const b=Buffer.alloc(44+(large?8*1024*1024:512*1024),seed);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(22050,24);b.writeUInt32LE(44100,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(b.length-44,40);return b;}
 const hash=(b: Buffer)=>crypto.createHash('sha256').update(b).digest('hex');
-const measuredSources=Object.fromEntries(fs.readdirSync(path.resolve(__dirname,'../..')).filter((f: string)=>/^(sqlite-|storage-activation)/.test(f)&&f.endsWith('.js')).map((f: string)=>[f,hash(fs.readFileSync(path.resolve(__dirname,'../..',f)))]));
+const measuredSources=Object.fromEntries(fs.readdirSync(path.resolve(__dirname,'../../main')).filter((f: string)=>/^(sqlite-|storage-activation)/.test(f)&&/\.(js|ts)$/.test(f)).map((f: string)=>[f,hash(fs.readFileSync(path.resolve(__dirname,'../../main',f)))]));
+assert(Object.keys(measuredSources).length>10,"the storage code is read");
 const report: SF.SqliteVolumeReport={platform:process.platform,arch:process.arch,node:process.version,sqlite:process.versions.sqlite,large,records,assetPairs,dir,measuredSources,timings:[],reads:[],peakRss:0,maxMainTimerGapMs:0};
 const save=()=>fs.writeFileSync(path.join(dir,'result.json'),JSON.stringify(report,null,2));
 async function measured<T>(name: string,fn: () => T){const start=performance.now(),value=await fn();report.timings.push({name,ms:performance.now()-start});console.log(name+': '+Math.round(report.timings.at(-1)!.ms)+' ms');save();return value;}
@@ -23,7 +24,7 @@ async function main(){
  const assets: { entity: string; id: unknown; sha256: string; size: number }[]=[];
  try{
   await measured('open',()=>client.openWorking(path.join(selected.directory,'working')));
-  await measured('import a very large club',async()=>{const batch=large?50000:10000;for(let start=0;start<records;start+=batch){const drivers=Array.from({length:Math.min(batch,records-start)},(_,i)=>({id:'n'+i,name:'Driver '+(start+i)+' of the club'}));const saved=await client.command({id:'import-'+start,type:'importItems',bundle:{format:require('../../transfer').FORMAT,fileVersion:1,items:{drivers}}});assert.equal(saved.drivers,drivers.length);console.log('drivers committed '+(start+drivers.length));}});
+  await measured('import a very large club',async()=>{const batch=large?50000:10000;for(let start=0;start<records;start+=batch){const drivers=Array.from({length:Math.min(batch,records-start)},(_,i)=>({id:'n'+i,name:'Driver '+(start+i)+' of the club'}));const saved=await client.command({id:'import-'+start,type:'importItems',bundle:{format:require('../../main/transfer').FORMAT,fileVersion:1,items:{drivers}}});assert.equal(saved.drivers,drivers.length);console.log('drivers committed '+(start+drivers.length));}});
   await measured('store image and audio collection',async()=>{for(let i=0;i<assetPairs;i++){for(const kind of ['image','audio']){const bytes=kind==='image'?png(i):wav(i),entity=kind==='image'?'imagesets':'audiosets',mime=kind==='image'?'image/png':'audio/wav';const result=await client.command({id:kind+i,type:'addRecord',entity,item:{name:kind+' '+i,fixtureMedia:'data:'+mime+';base64,'+bytes.toString('base64')}});assets.push({entity,id:result.recordId,sha256:hash(bytes),size:bytes.length});}if(i%16===0)console.log('asset pairs committed '+(i+1));}});
   report.assetBytes=assets.reduce((n,a)=>n+a.size,0);
   for(let i=0;i<5;i++){let start=performance.now();const page=await client.catalogue('slotcars',{limit:50});assert.equal(page.items.length,1);assert(!JSON.stringify(page).includes('base64'));report.reads.push({name:'catalogue page',ms:performance.now()-start,bytes:Buffer.byteLength(JSON.stringify(page))});}

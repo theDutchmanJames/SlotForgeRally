@@ -1,8 +1,8 @@
 'use strict';
 // What a car drove: the laps of the lap races that are still in an older database, as parts that add up, with the rallies and practice on top (sqlite-rally.ts
 // carDriven). Nothing writes a lap any more; the ones that are there count for the mileage of their car for good.
-const LapFacts = require('./renderer/lapfacts'),
-  CarStats = require('./renderer/carstats');
+const LapFacts = require('../renderer/lapfacts'),
+  CarStats = require('../renderer/carstats');
 const empty = (): SF.CarContribution => ({
   mileage: { laps: 0, distance: null },
   since: { laps: 0, distance: null },

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const fs: typeof import('node:fs') = require('node:fs');
 const path: typeof import('node:path') = require('node:path');
-const { createMicPermission, TURN_MS } = require('../mic-permission.js');
+const { createMicPermission, TURN_MS } = require('../main/mic-permission.js');
 type Any = any; // any: stand-ins for Electron's windows and events
 const PAGE = 'file:///C:/app/renderer/index.html';
 const audio = { mediaTypes: ['audio'], isMainFrame: true, requestingUrl: PAGE },
@@ -111,7 +111,7 @@ test('macOS asks the person first; a no, or an error, gives no turn', async () =
 
 test('the main process uses this rule, and the Mac package has the text and the entitlement for it', () => {
   const read = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const main = read('main.ts');
+  const main = read('main/main.ts');
   assert.match(main, /ALLOWED\.has\(permission\) \|\| microphone\.check\(wc, permission, details\)/);
   assert.match(main, /callback\(ALLOWED\.has\(permission\) \|\| microphone\.request\(wc, permission, details\)\)/);
   assert.doesNotMatch(/const ALLOWED = [^;]*;/.exec(main)![0], /media|audio|video/);

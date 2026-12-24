@@ -134,7 +134,7 @@ let pendingImportList: ReturnType<TransferModule['matches']> | null = null; // (
 // the microphone, for recording a name in the main window only
 const microphone = require('./mic-permission').createMicPermission({
   mainWindow: () => mainWin,
-  page: require('node:url').pathToFileURL(path.join(__dirname, 'renderer', 'index.html')).href,
+  page: require('node:url').pathToFileURL(path.join(__dirname, '..', 'renderer', 'index.html')).href,
   askSystem: process.platform === 'darwin' ? () => require('electron').systemPreferences.askForMediaAccess('microphone') : undefined
 });
 ipcMain.handle('mic:open', (e: Electron.IpcMainInvokeEvent) => microphone.open(e));
@@ -161,7 +161,7 @@ function pdfAssets(html: string) {
   if (!pdfAssetCache) {
     const read = (...p: string[]) => {
       try {
-        return fs.readFileSync(path.join(__dirname, 'renderer', ...p));
+        return fs.readFileSync(path.join(__dirname, '..', 'renderer', ...p));
       } catch {
         return null;
       }
@@ -347,7 +347,7 @@ function closeGuard(win: Electron.BrowserWindow) {
 }
 async function createWindow() {
   const win = new BrowserWindow({
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
     width: 1200,
     height: 800,
     minWidth: 760,
@@ -460,7 +460,7 @@ async function createWindow() {
     slow: () => startupFeedback?.status('This takes longer than usual. SlotForge Rally keeps trying.')
   });
   try {
-    await Promise.all([screenReady.ready, win.loadFile(path.join(__dirname, 'renderer', 'index.html'))]);
+    await Promise.all([screenReady.ready, win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'))]);
   } finally {
     screenReady.cancel();
   }
@@ -527,8 +527,8 @@ async function applyNetNow() {
   if (!s.netOn || appWork.closing) return;
   const port = Math.max(1, Math.min(65535, Number(s.netPort) || 8787));
   const server = createServer({
-    root: path.join(__dirname, 'renderer'),
-    appRoot: __dirname,
+    root: path.join(__dirname, '..', 'renderer'),
+    appRoot: path.join(__dirname, '..'),
     schema,
     getSettings: () => lifecycle.settings(),
     list: (e: string) => records.list(e),
@@ -537,9 +537,9 @@ async function applyNetNow() {
       whole: () => rallyHub.whole(),
       screen: (id: string) => liveWindows.screen(id),
       next: () => liveNext(),
-      layout: async (id: string) => require('./renderer/rallyeditor').byId(await records.list('layouts'), id), // (as liveshow.ts finds it)
+      layout: async (id: string) => require('../renderer/rallyeditor').byId(await records.list('layouts'), id), // (as liveshow.ts finds it)
       paused: () => livePaused,
-      pages: () => require('./renderer/screenset').pages(lifecycle.settings().livePages),
+      pages: () => require('../renderer/screenset').pages(lifecycle.settings().livePages),
       onCommand: (c: SF.RallyPhoneCommand) => rallyAsker.ask(c),
       service: () => lifecycle.settings().phoneService === true,
       effects: () => lifecycle.settings().phoneService === true || lifecycle.settings().phoneEffects === true,
@@ -608,7 +608,7 @@ const liveNext: ReturnType<typeof createNext> = require('./livenext').createNext
 let livePaused = false; // (Pause all playlists)
 function createLiveScreens() {
   const L = require('./livewindows'),
-    icon = path.join(__dirname, 'build', 'icon.png');
+    icon = path.join(__dirname, '..', 'build', 'icon.png');
   let awakeId: number | null = null;
   liveWindows = L.createLiveWindows({
     screen,
@@ -636,7 +636,7 @@ function createLiveScreens() {
     // (a window that is closed while it loads gives an error here: livewindows.ts watches whether the page arrives)
     load: (w: Electron.BrowserWindow, hash: string) =>
       void w
-        .loadFile(path.join(__dirname, 'renderer', 'index.html'), { hash })
+        .loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), { hash })
         .catch((e: Error) => w.isDestroyed() || console.error('Live screen:', e)),
     makeLabel(o: Electron.Rectangle, html: string) {
       const w = new BrowserWindow({ ...o, show: false, frame: false, transparent: true, resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false } }); // prettier-ignore
@@ -825,7 +825,7 @@ function registerPluginHandlers() {
     getMain: () => mainWin,
     isRacing,
     rallyOpen: rallyGuard.refusal,
-    appVersion: require('./package.json').version
+    appVersion: require('../package.json').version
   });
   pluginHost = require('./pluginipc').register({
     ipcMain,
@@ -836,7 +836,7 @@ function registerPluginHandlers() {
     getMain: () => mainWin,
     isRacing,
     rallyOpen: rallyGuard.refusal,
-    appVersion: require('./package.json').version,
+    appVersion: require('../package.json').version,
     root: path.join(app.getPath('userData'), 'plugins')
   });
 }
@@ -988,7 +988,7 @@ function cardAssets(html: string) {
     )
       .map(([file, weight]) => {
         try {
-          const b = fs.readFileSync(path.join(__dirname, 'renderer', 'fonts', 'titilliumweb', file));
+          const b = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'fonts', 'titilliumweb', file));
           return `@font-face{font-family:'SF Titillium';src:url(data:font/ttf;base64,${b.toString('base64')}) format('truetype');font-weight:${weight};font-style:normal}`;
         } catch {
           return '';
@@ -1247,7 +1247,7 @@ function registerBackupHandlers() {
       ((rallyGuard.driving() || isRacing()) && 'a car is driving') || (bulkAccess.busy() ? 'an import or restore is running' : ''),
     make: async (target: unknown, info: { installation: string }) => {
       await lifecycle.idle();
-      return bulkStorage.backup(target, { version: require('./package.json').version, ...info });
+      return bulkStorage.backup(target, { version: require('../package.json').version, ...info });
     },
     afterMake: (target: string, o: { kind: string; note?: unknown; outside?: boolean }) =>
       noteBackup(target, { kind: o.kind, note: o.note }).catch(() => {}),
@@ -1480,7 +1480,7 @@ function registerSettingsAndNetHandlers() {
     if (Object.keys(patch || {}).some(k => !/^(net|live|phone|rally)/.test(k))) net.server?.broadcast('layouts', {});
     if (Object.keys(patch || {}).some(k => k.startsWith('net'))) await applyNet();
     if (patch && 'livePages' in patch) {
-      net.server?.broadcast('pages', require('./renderer/screenset').pages(s.livePages));
+      net.server?.broadcast('pages', require('../renderer/screenset').pages(s.livePages));
       net.server?.rallyRefresh();
     } else if (patch && ('phoneService' in patch || 'phoneEffects' in patch)) net.server?.rallyRefresh(); // (the service cards go, or come)
     return s;
@@ -1510,8 +1510,8 @@ function startUpdateCheck() {
     }
     updateCheck = new UpdateCheck({
       profile,
-      current: require('./package.json').version, // (not app.getVersion(): a copy started through another script reports Electron's own)
-      homepage: RELEASES_PUBLISHED ? require('./package.json').homepage : null, // (null: the update check is off and says so)
+      current: require('../package.json').version, // (not app.getVersion(): a copy started through another script reports Electron's own)
+      homepage: RELEASES_PUBLISHED ? require('../package.json').homepage : null, // (null: the update check is off and says so)
       appName: 'SlotForge Rally',
       artifactPrefix: 'SlotForgeRally',
       userAgent: 'SlotForge-Rally',
@@ -1596,7 +1596,7 @@ function startUpdateCheck() {
       const info = {
         when,
         app: {
-          version: require('./package.json').version,
+          version: require('../package.json').version,
           packaged: app.isPackaged,
           profile: app.getPath('userData'),
           locale: app.getLocale()

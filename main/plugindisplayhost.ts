@@ -1,5 +1,5 @@
-const D = require('./renderer/plugindisplay'),
-  Rally = require('./renderer/rallyplugins'),
+const D = require('../renderer/plugindisplay'),
+  Rally = require('../renderer/rallyplugins'),
   P = require('./pluginpackage');
 class DisplayHost {
   // (TypeScript: the fields the methods set, type-only; typed later)

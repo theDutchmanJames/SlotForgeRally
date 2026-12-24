@@ -4,7 +4,7 @@ Each release gets its notes here (`vX.Y.Z.md`), and the same text is the GitHub 
 
 ## What's new: shown in the app
 
-The check for updates is off until SlotForge Rally has a place for its releases (`RELEASES_PUBLISHED` in `main.ts`). Once it is on: when SlotForge Rally
+The check for updates is off until SlotForge Rally has a place for its releases (`RELEASES_PUBLISHED` in `main/main.ts`). Once it is on: when SlotForge Rally
 starts and finds a newer version, its update window shows the **What's new** section of
 that release's notes. SlotForge Rally reads only the lines under the heading `## What's new`, up to the next
 heading, and shows them as plain text (bold, links and code marks are removed).

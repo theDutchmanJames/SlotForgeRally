@@ -230,7 +230,7 @@ function reader(store: SqliteStoreClass) {
     customFields: store.get('@meta', 'customFields', true)?.value || {},
     // (the logos of a car make, found by the make's name as renderer/carmakers.ts does)
     *makersFor(name: string) {
-      const key = require('./renderer/carmakers.js').key;
+      const key = require('../renderer/carmakers.js').key;
       for (const row of store.statement("SELECT id FROM records WHERE entity='carmakers' ORDER BY ordinal").iterate())
         if (key(store.field('carmakers', row.id, ['name']).value) === key(name)) yield findRecord('carmakers', row.id);
     }

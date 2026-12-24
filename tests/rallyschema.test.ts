@@ -6,8 +6,8 @@ const { test } = require('node:test'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const schema = require('../schema.js'),
-  Database = require('../db'),
+const schema = require('../main/schema.js'),
+  Database = require('../main/db'),
   Rules = require('../renderer/rally/rulebook.js'),
   Ev = require('../renderer/rally/event.js'),
   Champ = require('../renderer/rally/championship.js'),
@@ -285,9 +285,9 @@ test('only a new database gets the default classes: one that is there keeps its 
   const fs = require('node:fs'),
     os = require('node:os'),
     path = require('node:path'),
-    Activation = require('../storage-activation'),
-    Runtime = require('../sqlite-runtime'),
-    D = require('../db');
+    Activation = require('../main/storage-activation'),
+    Runtime = require('../main/sqlite-runtime'),
+    D = require('../main/db');
   const dir = () => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-classes-'));
     t.after(() => fs.rmSync(d, { recursive: true, force: true }));

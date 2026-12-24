@@ -42,4 +42,4 @@ try{
  fs.writeFileSync(path.join(out,'visual-results.json'),JSON.stringify({screens:60,performance:perf,errors:await run('return chartErrors'),checks:['all four editor styles at 1200 and 600','save and reopen options','shared LiveCanvas at 1200 / 600 / 360 and light','text bounds','drawn from the rally: seven kinds','no redraw without news / a new stage time redraws / disposal','Live Track draws nothing on a screen']},null,2));
  console.log('EXPANDED CHART ELECTRON QA PASSED',JSON.stringify(perf));clearTimeout(timeout);require('./qa-completion.cts').complete();app.quit();
 }catch(e){console.error(e);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1);}
-});});require('../../main');
+});});require('../../main/main');

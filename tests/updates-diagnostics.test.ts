@@ -5,7 +5,7 @@ const { test } = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
   path = require('node:path');
-const D = require('../diagnostics');
+const D = require('../main/diagnostics');
 
 test('diagnostics leave out passwords, names, pictures and long texts, and hide the user folder', () => {
   const settings = {
@@ -43,8 +43,8 @@ test('diagnostics leave out passwords, names, pictures and long texts, and hide 
 
 test('the app wires the update check: one channel for its own page, the preload, the window on the page, Settings, the names of the release files', () => {
   const { code, has } = require('./source.cjs');
-  const main = code('main.js'),
-    pre = code('preload.js');
+  const main = code('main/main.js'),
+    pre = code('main/preload.js');
   assert(has(main, "ipcMain.handle('update:action'") && has(main, "ipcMain.handle('diagnostics:save'"), 'the channels');
   assert(has(main, "appName: 'SlotForge Rally'") && has(main, "artifactPrefix: 'SlotForgeRally'") && has(main, "userAgent: 'SlotForge-Rally'"), 'the names of this app');
   assert(has(main, 'e.sender !== mainWin.webContents'), 'only the own page may ask');
@@ -66,5 +66,5 @@ test('the app wires the update check: one channel for its own page, the preload,
   assert.equal(pkg.build.portable.artifactName, 'SlotForgeRally-${version}-Portable-${arch}.${ext}');
   assert.equal(pkg.build.linux.artifactName, 'SlotForgeRally-${version}-linux-${arch}.${ext}');
   assert.equal(pkg.build.mac.artifactName, 'SlotForgeRally-${version}-mac-${arch}.${ext}');
-  assert(pkg.build.files.includes('update-check.cjs'), 'the update check is in the build');
+  assert(pkg.build.files.includes('main/**'), 'the update check is in the build');
 });

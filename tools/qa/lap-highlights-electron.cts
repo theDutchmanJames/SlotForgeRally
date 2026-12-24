@@ -63,4 +63,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({passed:true,themes,checks:['Editor controls','Save/reopen','Layout defaults','Stage isolation','Widgets of the whole hall steady','A colour for each kind: finish, personal best, class best, leader, stage best, record, max time, split','A DNF is no record','No repaint/restart','Builder composition','Late viewer and fresh event','Off override','Disposal']},null,2));
   console.log('STAGE HIGHLIGHTS ELECTRON PASSED');require('./qa-completion.cts').complete();app.quit();
  }catch(e){console.error(e);await capture('failure');app.exit(1);}
-}));require('../../main');
+}));require('../../main/main');

@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const Database = require('./db'),
   Transfer = require('./transfer'),
-  Theme = require('./renderer/theme');
+  Theme = require('../renderer/theme');
 const Schema = require('./schema');
 const FORMAT = 'slotforge-content-pack',
   API = 1,
@@ -203,10 +203,10 @@ function validate(raw: any, appVersion?: string) {
             'Missing dependency: ' + ref.entity + ' / ' + id + '. Include it, or remove the link before exporting.'
           );
       }
-  const Widgets = require('./renderer/widgets'),
-    Compose = require('./renderer/widgetcompose');
-  require('./renderer/rallywidgets').register(Widgets);
-  require('./renderer/rallyadapt').register(Widgets);
+  const Widgets = require('../renderer/widgets'),
+    Compose = require('../renderer/widgetcompose');
+  require('../renderer/rallywidgets').register(Widgets);
+  require('../renderer/rallyadapt').register(Widgets);
   // (a pack that is in the library already is read without the version of the app: the library stays readable, only its use is refused)
   const known = (type: string, text: string) => {
     const kind = Widgets.def(type);

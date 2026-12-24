@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const schema = require('./schema');
-const CarStats = require('./renderer/carstats.js'); // the slotcar statistics (1.30.0): which laps count since the last service
+const CarStats = require('../renderer/carstats.js'); // the slotcar statistics (1.30.0): which laps count since the last service
 
 const VERSION = 1;
 
@@ -438,7 +438,7 @@ class Database {
     }
     // (SlotForge Rally) the built-in rulebook is in the list of rulebooks; what it says is always the engine's own (renderer/rallyrecords.ts)
     if (!d.rulebooks.some((r: SF.RecordBase) => r.id === 'default'))
-      d.rulebooks.unshift(require('./renderer/rallyrecords.js').DEFAULT_RECORD());
+      d.rulebooks.unshift(require('../renderer/rallyrecords.js').DEFAULT_RECORD());
     // new in 1.30.0: the laps since the last service. A car from before that has had no service yet, so every lap it has driven counts.
     for (const c of d.slotcars) if (!Number.isFinite(c.lapsSinceService)) c.lapsSinceService = CarStats.sinceOf(c);
   }

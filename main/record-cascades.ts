@@ -25,7 +25,7 @@ function dependencies(entity: string) {
 }
 function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string) {
   // (a rally that still has to be driven, a championship, a rulebook: what they use is not taken away from under them)
-  const used = require('./renderer/rallyrecords.js').inUse(d, entity, id);
+  const used = require('../renderer/rallyrecords.js').inUse(d, entity, id);
   if (used) throw Error(used);
   if (entity === 'events')
     (d.championships || []).forEach((c: { rounds?: { event?: string }[] }) =>

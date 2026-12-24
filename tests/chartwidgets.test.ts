@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path');
-const C=require('../renderer/chartwidgets'),W=require('../renderer/widgets'),DB=require('../db'),Transfer=require('../transfer');
+const C=require('../renderer/chartwidgets'),W=require('../renderer/widgets'),DB=require('../main/db'),Transfer=require('../main/transfer');
 let passed=0;const test=(name: string,fn: () => void)=>{fn();passed++;console.log('ok  '+name);};
 /** a car of the stand-in race state() builds: its lap times (ms) and the laps left out of the chart */
 interface ChartTestCar { lane: number; driverId: string; driverName: string; laps: number[]; bad: boolean[]; invalid: number[]; removed: number[]; pitLaps: number[]; redLaps?: number[] }

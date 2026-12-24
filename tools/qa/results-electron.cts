@@ -337,6 +337,6 @@ if (!process.versions.electron) {
       }
     });
   });
-  require(path.join(repo, 'main'));
+  require(path.join(repo, 'main/main'));
 }
 export type {};

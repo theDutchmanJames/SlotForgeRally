@@ -13,7 +13,8 @@ const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records
 type Part = (typeof PARTS)[number];
 
 // what the pages of livephones.ts read (tests/rallycut.test.ts draws every page from its cut and from the whole frame: the same page)
-const HALL_LAYOUT = () => ((require('./renderer/layouts/rally').get('rally-hall-overview')?.widgets || []) as SF.Widget[]).flatMap(partsOf); // prettier-ignore -- (Hall overview on a wide screen)
+const HALL_LAYOUT = () =>
+  ((require('../renderer/layouts/rally').get('rally-hall-overview')?.widgets || []) as SF.Widget[]).flatMap(partsOf); // prettier-ignore -- (Hall overview on a wide screen)
 const PAGE: Record<string, readonly Part[]> = {
   // (My car follows any car that is picked there, without a login: its times and its place. The card on the first page reads the same.)
   mycar: ['run', 'turn', 'rows', 'rotation', 'standings', 'cells', 'feed'],
@@ -89,7 +90,7 @@ const partsOf = (w: { type: string; opt?: Record<string, unknown> }): readonly P
   if (w.type === 'rafuel' && w.opt?.look === 'service') return SERVICE;
   if (w.type === 'racechart' || (w.opt?.composition && JSON.stringify(w.opt.composition).includes('racechart'))) return CHART; // (also inside a canvas widget)
   if (Object.hasOwn(WIDGET, w.type)) return WIDGET[w.type];
-  const A = require('./renderer/rallyadapt') as { VALUE: string; KINDS: Record<string, unknown> };
+  const A = require('../renderer/rallyadapt') as { VALUE: string; KINDS: Record<string, unknown> };
   timing ||= new Set([A.VALUE, ...Object.keys(A.KINDS)]);
   return timing.has(w.type) ? VALUES : [];
 };
@@ -159,7 +160,7 @@ const ofPlugin = (key: string): string => {
 };
 /** the plugin widgets of a screen, for the cutter */
 const pluginsOf = (layouts: readonly (SF.WidgetLayout | null | undefined)[]): string[] => {
-  const { TYPES, request } = require('./renderer/plugindisplay') as { TYPES: Set<string>; request: (w: unknown, stage: number | null) => { key: string } | null }; // prettier-ignore
+  const { TYPES, request } = require('../renderer/plugindisplay') as { TYPES: Set<string>; request: (w: unknown, stage: number | null) => { key: string } | null }; // prettier-ignore
   return [...new Set(layouts.flatMap(l => (l?.widgets || []).filter(w => TYPES.has(w.type)).flatMap(w => request(w, null)?.key || []).map(ofPlugin)))].sort(); // prettier-ignore
 };
 /** the entry with this number, as the My car page finds it */

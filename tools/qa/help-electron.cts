@@ -191,4 +191,4 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     }
   });
 });
-require(path.join(repo, 'main'));
+require(path.join(repo, 'main/main'));

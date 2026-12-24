@@ -6,16 +6,16 @@ const { test } = require('node:test'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const Activation = require('../storage-activation'),
-  { WorkingStore } = require('../sqlite-working'),
-  Bulk = require('../sqlite-bulk'),
-  Backup = require('../backup'),
-  Transfer = require('../transfer'),
-  Rally = require('../sqlite-rally'),
-  Files = require('../rally-transfer'),
-  Read = require('../rally-read'),
-  Ipc = require('../rally-ipc'),
-  Client = require('../sqlite-client'),
+const Activation = require('../main/storage-activation'),
+  { WorkingStore } = require('../main/sqlite-working'),
+  Bulk = require('../main/sqlite-bulk'),
+  Backup = require('../main/backup'),
+  Transfer = require('../main/transfer'),
+  Rally = require('../main/sqlite-rally'),
+  Files = require('../main/rally-transfer'),
+  Read = require('../main/rally-read'),
+  Ipc = require('../main/rally-ipc'),
+  Client = require('../main/sqlite-client'),
   K = require('../renderer/rally/corrections.js'),
   St = require('../renderer/rally/standings.js'),
   Rules = require('../renderer/rally/rulebook.js'),
@@ -685,7 +685,7 @@ test('a worker that is killed in the middle of a save: nothing half is left, and
     { Worker } = require('node:worker_threads');
   const worker = new Worker(`const { parentPort, workerData: d } = require('node:worker_threads'), { WorkingStore } = require(d.working);
     const s = new WorkingStore(d.work, { checkpoint: x => { if (x === 'rally-records-written') { parentPort.postMessage(x); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0); } } });
-    s.command(d.command);`, { eval: true, workerData: { work: b.work, working: require.resolve('../sqlite-working'), command: { id: Rally.commandId('rallyRunSave', 'k'), type: 'rallyRunSave', save } } }); // prettier-ignore
+    s.command(d.command);`, { eval: true, workerData: { work: b.work, working: require.resolve('../main/sqlite-working'), command: { id: Rally.commandId('rallyRunSave', 'k'), type: 'rallyRunSave', save } } }); // prettier-ignore
   await new Promise((resolve, reject) => {
     worker.once('message', resolve);
     worker.once('error', reject);
@@ -753,8 +753,8 @@ test('a JSON backup and its restore: the same results, corrections, audit trail 
   assert.throws(() => Bulk.restoreLegacy(file, path.join(b.dir, 'damaged')), /damaged/);
   assert.ok(!fs.existsSync(path.join(b.dir, 'damaged')));
   // the old JSON database says it cannot hold them
-  const { JsonBulkStorage } = require('../bulk-storage'),
-    Database = require('../db'),
+  const { JsonBulkStorage } = require('../main/bulk-storage'),
+    Database = require('../main/db'),
     json = new JsonBulkStorage(new Database(path.join(b.dir, 'slotforge-rally.json')));
   bundle.rally.events[2].runs[0].run.runId = Load.fixture('now').rally.events[2].runs[0].run.runId;
   await assert.rejects(json.restore(bundle), /need the SQLite database/);

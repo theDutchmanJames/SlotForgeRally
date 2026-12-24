@@ -16,7 +16,7 @@
   "bugs": {
     "url": "https://github.com/theDutchmanJames/SlotForgeRally/issues"
   },
-  "main": "main.js",
+  "main": "main/main.js",
   "engines": {
     "node": ">=22.18"
   },
@@ -109,8 +109,7 @@
     "publish": null,
     "files": [
       "package.json",
-      "*.js",
-      "update-check.cjs",
+      "main/**",
       "LICENSE",
       "build/icon.png",
       "vendor/**",

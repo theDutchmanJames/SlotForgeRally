@@ -1,9 +1,9 @@
 'use strict';
 // What a live screen with the page "home" says before a rally: the rally that is open, else tonight's (RallyRecords.tonight: also the
 // one that was picked on Home, and one that was closed half way), else the next one that is planned, with its name, date, start and its rules in words. The windows ask for it over screens:next, a browser that is a screen over /api/next. Only these few fields leave the database.
-const Rules: { resolve(rulebook: unknown, own: unknown): { cfg: unknown } } = require('./renderer/rally/rulebook'),
-  Words: { plain(cfg: unknown): [string, string][] } = require('./renderer/setup/rulebookwords');
-const Records: { tonight(rows: readonly SF.RallyEventRow[], today: string, openId?: string | null, pickedId?: string | null): SF.RallyEventRow | null } = require('./renderer/rallyrecords'); // prettier-ignore
+const Rules: { resolve(rulebook: unknown, own: unknown): { cfg: unknown } } = require('../renderer/rally/rulebook'),
+  Words: { plain(cfg: unknown): [string, string][] } = require('../renderer/setup/rulebookwords');
+const Records: { tonight(rows: readonly SF.RallyEventRow[], today: string, openId?: string | null, pickedId?: string | null): SF.RallyEventRow | null } = require('../renderer/rallyrecords'); // prettier-ignore
 type Read = (kind: string, ...args: unknown[]) => Promise<unknown>;
 const KEEP_MS = 3000, // (many screens ask at once: one look in the database serves them all)
   SAME_DAY = 10;

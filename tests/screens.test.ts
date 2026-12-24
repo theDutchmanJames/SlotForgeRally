@@ -13,7 +13,7 @@ process.on('unhandledRejection', (e: unknown) => {
 const vm: typeof import('vm') = require('vm'),
   fs: typeof import('fs') = require('fs');
 const R = require('path').join(__dirname, '..') + '/';
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 /** a handler the page adds to the fake window or document */
 type FakeListener = (ev?: unknown) => void;
 /** the fake document the page scripts run against (below); the tests swap some of its members */
@@ -190,7 +190,7 @@ const api: FakeApi = {
   // (the storage answers this one: what a car drove, from the laps in the stand-in lists)
   carStatistics: async (id: string) => {
     const [slotcars, laps, tracks, sessions] = await Promise.all(['slotcars', 'laps', 'tracks', 'sessions'].map(e => api.list(e)));
-    return require('../car-statistics').jsonCar(
+    return require('../main/car-statistics').jsonCar(
       { data: { slotcars: [{ id, ...slotcars.find((c: SF.Slotcar) => c.id === id) }], laps, tracks, sessions } },
       id
     );

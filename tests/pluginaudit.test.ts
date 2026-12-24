@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const P=require('../pluginpackage'),{Store}=require('../pluginstore'),Packs=require('../contentpacks'),D=require('../renderer/plugindisplay');
+const P=require('../main/pluginpackage'),{Store}=require('../main/pluginstore'),Packs=require('../main/contentpacks'),D=require('../renderer/plugindisplay');
 const root=path.resolve(__dirname,'../.tmp-test/plugin-audit-'+process.pid);fs.mkdirSync(root,{recursive:true});
 
 test('verified package and registry must describe the same plugin',()=>{

@@ -3,7 +3,7 @@
 // browser says it on the speaker Windows uses.
 const test = require('node:test'),
   assert = require('node:assert/strict');
-const V = require('../voicefile.js');
+const V = require('../main/voicefile.js');
 type Any = any; // the stand-in for PowerShell and for the browser
 
 function shell(answer: (q: Any, id: string) => string | null) {

@@ -34,4 +34,4 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     }
   });
 });
-require('../../main.js');
+require('../../main/main.js');

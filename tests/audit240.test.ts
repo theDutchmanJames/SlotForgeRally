@@ -6,7 +6,7 @@ const test = require('node:test'),
   path = require('path');
 
 test('two automatic backups in the same second keep each other', async () => {
-  const A = require('../auto-backup.js');
+  const A = require('../main/auto-backup.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-ab-'));
   const b = A.createAutoBackup({
     settings: () => ({ autoBackup: { on: true, folder: dir, keep: 5 } }),

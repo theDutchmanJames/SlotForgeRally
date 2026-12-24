@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict'),
   fs = require('node:fs'),
   path = require('node:path'),
-  DB = require('../db');
+  DB = require('../main/db');
 fs.mkdirSync(path.resolve(__dirname, '../.tmp-test'), { recursive: true });
 const dir = fs.mkdtempSync(path.resolve(__dirname, '../.tmp-test/class-delete-')),
   file = path.join(dir, 'db.json'),

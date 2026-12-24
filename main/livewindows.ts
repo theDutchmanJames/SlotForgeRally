@@ -3,7 +3,7 @@
 // page gives the list (apply); this file opens, moves and closes the windows, keeps the monitors and their numbers, puts a number on every monitor
 // (identify), and lets a screen wait for a monitor that is gone and opens it again when it is back. Electron comes in from main.ts, so the tests give
 // their own windows and monitors.
-const S = require('./renderer/screenset');
+const S = require('../renderer/screenset');
 
 type Win = import('electron').BrowserWindow;
 type Display = Pick<import('electron').Display, 'id' | 'label' | 'bounds' | 'scaleFactor' | 'internal'>;
@@ -401,7 +401,7 @@ function cleanShown(v: unknown): SF.LiveShown | null {
 
 // The rally as the main window sends it: kept whole for a screen that opens later, and passed on to the windows and the network.
 function createRallyHub(o: { pass(m: SF.RallyMessage): void; askAgain(): void; clockMs?(): number }) {
-  const R = require('./renderer/rallyshare'),
+  const R = require('../renderer/rallyshare'),
     keep = R.receiver(),
     ms = o.clockMs || (() => performance.now());
   return {

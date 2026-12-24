@@ -4,9 +4,9 @@
 // Everything here only reads, except the command, which needs a Director login (server.ts checks the token before it calls command()).
 type Req = import('node:http').IncomingMessage;
 const { randomBytes, createHash } = require('node:crypto');
-const Screens = require('./renderer/screenset');
+const Screens = require('../renderer/screenset');
 const Cut = require('./rally-cut'), // (what of the rally a device gets)
-  PhoneCard = require('./renderer/phonecard'); // (which service card may come from a phone)
+  PhoneCard = require('../renderer/phonecard'); // (which service card may come from a phone)
 
 // ---- the commands of a Director page ----
 const COMMANDS = ['call', 'skip', 'practice', 'endPractice', 'arm', 'start', 'abort', 'restartJump', 'stop', 'breakdown', 'dnf', 'continueRun', 'accept', 'rerun', 'next', 'note', 'typeTime', 'callAgain', 'penalty', 'editTime', 'typeOther', 'rulePenalty', 'points', 'acceptCard', 'refuseCard', 'startWas']; // prettier-ignore
@@ -122,7 +122,7 @@ const event = (name: string, data: unknown) => `event: ${name}\ndata: ${JSON.str
 
 // loggedIn: whether a Director login is good now (it does not make it last longer)
 function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => boolean = () => false) {
-  const F: { diff(a: SF.RallyFrame, b: SF.RallyFrame): SF.RallyFramePatch | null } = require('./renderer/rallyframe');
+  const F: { diff(a: SF.RallyFrame, b: SF.RallyFrame): SF.RallyFramePatch | null } = require('../renderer/rallyframe');
   const viewers = new Map<string, Follower>(),
     channels = new Map<string, Channel>();
   // ---- the pictures of drivers, cars, teams and makes, of the badges of the classes and of the stages ----

@@ -51,9 +51,9 @@ test('the check finds a name, and leaves words that only look like one', () => {
 });
 test('no text of the app and none of its pages names one', () => {
   const main = fs
-    .readdirSync(root)
+    .readdirSync(path.join(root, 'main'))
     .filter((f: string) => /\.(?:ts|js|html)$/.test(f) && !/\.d\.ts$/.test(f))
-    .map((f: string) => path.join(root, f));
+    .map((f: string) => path.join(root, 'main', f));
   assert.ok(main.length > 20, 'the files of the main process are read');
   assert.deepEqual(found([...main, ...files(path.join(root, 'renderer'), /(?<!\.d)\.(?:ts|js|html|css|json)$/)]), []);
 });
@@ -65,11 +65,11 @@ test('no content pack, sample, test data and check names one', () => {
 // (a word of a text: the name of a class or an id has a - or a : beside it)
 const PERSON = /(?:^|[\s"'`>(])(?:[Hh]e|[Hh]im|[Hh]is|[Hh]imself|[Ss]he|[Hh]ers?|[Hh]erself)(?=[\s.,;!?)<]|$)/,
   // the lap race: these texts go with WP10
-  GOES = /^(?:schema|renderer.championshipui|renderer.champpoints|renderer.systemwords)\.ts$/;
+  GOES = /^(?:main.schema|renderer.championshipui|renderer.champpoints|renderer.systemwords)\.ts$/;
 test('no text of the app says he or she of a driver, a marshal or the Director', () => {
   for (const x of ['the laps of his team', 'He gets no points', 'if he starts', 'to her.']) assert.match(x, PERSON);
   for (const x of ['id="lib-his"', "her: 'heritage'", 'chq-he', 'the', 'they', 'where', 'this']) assert.doesNotMatch(x, PERSON);
-  const main = fs.readdirSync(root).filter((f: string) => /\.(?:ts|js|html)$/.test(f) && !/\.d\.ts$/.test(f)).map((f: string) => path.join(root, f)), // prettier-ignore
+  const main = fs.readdirSync(path.join(root, 'main')).filter((f: string) => /\.(?:ts|js|html)$/.test(f) && !/\.d\.ts$/.test(f)).map((f: string) => path.join(root, 'main', f)), // prettier-ignore
     out = [];
   for (const f of [...main, ...files(path.join(root, 'renderer'), /(?<!\.d)\.(?:ts|js|html)$/)]) {
     const name = path.relative(root, f);

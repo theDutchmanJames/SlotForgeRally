@@ -35,7 +35,7 @@ const plugIn = () => {
   (screen as unknown as NodeJS.EventEmitter).emit('display-added', {}, {});
 };
 os.networkInterfaces = () => ({ wifi: [{ family: 'IPv4', internal: false, address: '192.168.1.20' }] });
-const net = require(path.join(repo, 'app', 'server.js')),
+const net = require(path.join(repo, 'app', 'main/server.js')),
   create = net.createServer;
 net.createServer = (o: object) => {
   const s = create(o),
@@ -330,4 +330,4 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     }
   });
 });
-require(path.join(repo, 'main'));
+require(path.join(repo, 'main/main'));

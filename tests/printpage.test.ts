@@ -6,7 +6,7 @@ const test: typeof import('node:test') = require('node:test'),
   fs: typeof import('node:fs') = require('node:fs'),
   os: typeof import('node:os') = require('node:os'),
   path: typeof import('node:path') = require('node:path');
-const P = require('../print-page');
+const P = require('../main/print-page');
 type Any = any; // any: a window that is only as much of one as this module asks for
 
 /** load: what the page of window n does when it is asked for */
@@ -101,7 +101,7 @@ test('a file that cannot be written is said in words, and the page reads it with
   assert.throws(fails('ENOSPC'), /the disk is full/);
   assert.throws(fails('OTHER'), /raw/);
   P.save(() => {}, 'x');
-  const src = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8'),
+  const src = fs.readFileSync(path.join(__dirname, '..', 'main/preload.js'), 'utf8'),
     from = src.indexOf('const WRITES'),
     code = src.slice(from, src.indexOf('\n};', src.indexOf('const call = ')) + 3);
   const call = new Function('ipcRenderer', code + '\nreturn call;')({

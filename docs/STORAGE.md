@@ -20,12 +20,12 @@ An older kind of storage, one JSON file (`slotforge-rally.json`), is still read 
 
 ## The database
 
-SQLite, through Node's own `node:sqlite`, in one worker thread (`sqlite-client.ts`, `sqlite-worker.js`), with a write-ahead log and `synchronous=FULL`: what was
+SQLite, through Node's own `node:sqlite`, in one worker thread (`main/sqlite-client.ts`, `main/sqlite-worker.js`), with a write-ahead log and `synchronous=FULL`: what was
 answered as saved is on the disk.
 
 - **Records**: drivers, cars, stages (called `tracks` inside), classes, rulebooks, events, championships, layouts, sounds and settings are in `records` and
   `fields`. Pictures and sounds are stored once each, in `media_blobs`.
-- **Rally results** have tables of their own (`sqlite-rally.ts`):
+- **Rally results** have tables of their own (`main/sqlite-rally.ts`):
 
 | Table | What |
 | --- | --- |
@@ -37,7 +37,7 @@ answered as saved is on the disk.
 | `rally_service` | Service stops |
 | `rally_checkpoints` | A whole hall as it is now, for after a crash |
 
-Every write is one command in one transaction with an id of its own (`sqlite-working.ts`). A second try with the same id gets the first answer and saves nothing
+Every write is one command in one transaction with an id of its own (`main/sqlite-working.ts`). A second try with the same id gets the first answer and saves nothing
 twice.
 
 ### A database of the first builds
@@ -46,7 +46,7 @@ The first builds of 0.1 came from SlotForge Timing and could time races on laps 
 races, their laps and setups stay in the file, in every backup and after a restore. No page shows them and nothing changes them, also not when a driver, a
 car or a stage of them is deleted.
 
-- **They still count for the mileage of their car.** `sqlite-car-statistics.ts` keeps the sum of every car and race. Rallies and practice come on top.
+- **They still count for the mileage of their car.** `main/sqlite-car-statistics.ts` keeps the sum of every car and race. Rallies and practice come on top.
 - An import file with such races is taken in without them; the import says how many it leaves out.
 - The earlier build can still open the file afterwards. It makes its own sums from the laps again. A stage that was deleted in the meantime has no length
   any more: its laps then count as laps, without their metres.

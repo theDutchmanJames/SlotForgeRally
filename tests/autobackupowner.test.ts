@@ -6,13 +6,13 @@ const test = require('node:test'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const AB = require('../auto-backup.js'),
-  BK = require('../backup.js'),
-  IX = require('../backup-index.js'),
-  Database = require('../db.js'),
-  { JsonBulkStorage } = require('../bulk-storage.js'),
-  { WorkingStore } = require('../sqlite-working.js'),
-  Activation = require('../storage-activation.js');
+const AB = require('../main/auto-backup.js'),
+  BK = require('../main/backup.js'),
+  IX = require('../main/backup-index.js'),
+  Database = require('../main/db.js'),
+  { JsonBulkStorage } = require('../main/bulk-storage.js'),
+  { WorkingStore } = require('../main/sqlite-working.js'),
+  Activation = require('../main/storage-activation.js');
 type Any = any; // any: what a backup run gives back, looked at by hand here
 type Ctx = { after(f: () => void): void };
 
@@ -75,7 +75,7 @@ test('two profiles with one folder: each keeps its own newest, also when one of 
 
 test('a backup that had to wait for a car clears only its own files', async (t: Ctx) => {
   const p = place(t),
-    { createRallyGuard } = require('../rally-guard.js');
+    { createRallyGuard } = require('../main/rally-guard.js');
   for (const n of OLD) fs.writeFileSync(path.join(p.folder, n), '{}');
   await p.profile('other').run(2);
   let ab: Any = null;

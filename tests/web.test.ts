@@ -1,6 +1,6 @@
 // The browser side of network access (renderer/webapi.js) against a real server on this computer.
 const vm = require('vm'), fs = require('fs'), http = require('http'), path = require('path');
-const { createServer } = require('../server.js');
+const { createServer } = require('../main/server.js');
 /** A command of a Director page of the rally, as the server hands it on. */
 interface WebTestCommand { stage: number; commands: string[] }
 let fails = 0;

@@ -61,7 +61,7 @@ dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [files[chose
 // ---- a second monitor, and a server that only this computer reaches ----
 const display = (id: number, x: number, internal = false) => ({ id, label: internal ? 'Laptop' : 'TV', internal, scaleFactor: 1, bounds: { x, y: 0, width: 1920, height: 1080 }, workArea: { x, y: 0, width: 1920, height: 1080 } }); // prettier-ignore
 const monitors = [display(1, 0, true), display(2, 1920)];
-const net = require(path.join(repo, 'app', 'server.js')),
+const net = require(path.join(repo, 'app', 'main/server.js')),
   create = net.createServer;
 net.createServer = (o: object) => {
   const s = create(o),
@@ -203,7 +203,7 @@ async function go(win: Electron.BrowserWindow) {
   await run(Scene.openScene(Scene.at2043()));
   await until('the rally is open', () => run('return !!LiveHost.frame();'));
   // (the main process refuses it too, from the branch that has rally-guard.ts on)
-  if (fs.existsSync(path.join(repo, 'rally-guard.ts'))) {
+  if (fs.existsSync(path.join(repo, 'main/rally-guard.ts'))) {
     await assert.rejects(run(`await api.pluginDisplayTool({plugin:'example.rally-companion',item:'duration',settings:{}});`), /Close the rally first/); // prettier-ignore
     await assert.rejects(run(`await api.pluginsStop('example.rally-companion');`), /Close the rally first/);
   }
@@ -364,4 +364,4 @@ async function go(win: Electron.BrowserWindow) {
   await run(`await LiveHost.change(x=>{x.screens.length=0;});await HallControl.close();`);
   assert.deepEqual(errors.filter(e => !/ERR_CONNECTION|Failed to load resource/.test(e)), []); // prettier-ignore
 }
-require(path.join(repo, 'app', 'main.js'));
+require(path.join(repo, 'app', 'main/main.js'));

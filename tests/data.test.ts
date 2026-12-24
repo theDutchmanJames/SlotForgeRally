@@ -6,8 +6,8 @@ const { test } = require('node:test'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const AB = require('../auto-backup.js'),
-  BK = require('../backup.js');
+const AB = require('../main/auto-backup.js'),
+  BK = require('../main/backup.js');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sf-autobackup-'));
 

@@ -2,7 +2,7 @@
 const { app } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const root = process.argv[2] || path.resolve(__dirname, '../..');
-const Client = require(path.join(root, 'sqlite-client.js'));
+const Client = require(path.join(root, 'main/sqlite-client.js'));
 const out = require('./pictures.cjs').folder('sqlite-copy');
 fs.mkdirSync(out, { recursive: true });
 const dir = fs.mkdtempSync(path.join(out, 'runtime-'));
@@ -20,7 +20,7 @@ app.whenReady().then(async () => {
     await client.close();
     const work = path.join(dir, 'working');
     await writer.forkCopy(destination, work); await writer.openWorking(work);
-    const Repository=require(path.join(root,'sqlite-repository.js')),repository=new Repository(writer);
+    const Repository=require(path.join(root,'main/sqlite-repository.js')),repository=new Repository(writer);
     await repository.update('drivers','d',{name:'Updated runtime'},{commandId:'edit-driver',expectedRevision:0});
     // the sample rally with its runs, and one run saved again
     await writer.command({ id: 'runtime-import', type: 'importItems', bundle: require('./fixtures/load-rally.cts').bundle('now') });
@@ -32,8 +32,8 @@ app.whenReady().then(async () => {
     assert.deepEqual(await reopened.command(command), result);
     assert.equal((await reopened.changes()).length, 3);
     assert.equal((await reopened.get('drivers','d')).value.name,'Updated runtime');
-    const compat=new(require(path.join(root,'compatibility-read')).SqliteCompatibilityReads)(reopened);
-    const appRecords=new(require(path.join(root,'sqlite-app-repository')))(reopened);
+    const compat=new(require(path.join(root,'main/compatibility-read')).SqliteCompatibilityReads)(reopened);
+    const appRecords=new(require(path.join(root,'main/sqlite-app-repository')))(reopened);
     const appTrack=await appRecords.add('tracks',{name:'Packaged editor track',lanes:2});
     assert.equal((await appRecords.update('tracks',appTrack.id,{name:'Edited packaged track'})).name,'Edited packaged track');
     await appRecords.remove('tracks',appTrack.id);assert.equal(await appRecords.get('tracks',appTrack.id),null);
@@ -49,7 +49,7 @@ app.whenReady().then(async () => {
     const workingRepo=new Repository(reopened);
     const book=await workingRepo.add('rulebooks',{name:'Packaged rulebook'},{commandId:'packaged-rulebook'});
     assert.equal((await reopened.get('rulebooks',book.recordId)).value.name,'Packaged rulebook');
-    const Life=require(path.join(root,'storage-lifecycle')),lifecycle=await new Life.StorageLifecycle(new Life.SqliteLifecycleBackend(reopened)).initialize();
+    const Life=require(path.join(root,'main/storage-lifecycle')),lifecycle=await new Life.StorageLifecycle(new Life.SqliteLifecycleBackend(reopened)).initialize();
     await lifecycle.updateSettings({theme:'light',packagedLifecycle:true});
     const hall=require('./fixtures/load-rally.cts').fixture('now').rally.checkpoints[0].snapshot;
     await reopened.request('rallyCheckpoint',null,hall);assert.equal((await rally('checkpoint','winter-3')).eventId,'winter-3');
@@ -59,8 +59,8 @@ app.whenReady().then(async () => {
     const restoredClient=new Client();try{await restoredClient.openWorking(restore);assert.equal((await restoredClient.get('drivers','d')).value.name,'Updated runtime');assert.ok((await restoredClient.request('rallyRead','standingsInput',['winter-3'])).runs.length>=74);const restoredLife=await new Life.StorageLifecycle(new Life.SqliteLifecycleBackend(restoredClient)).initialize();assert.equal(restoredLife.settings().packagedLifecycle,true);assert.equal((await restoredClient.request('rallyRead','checkpoint',['winter-3'])).eventId,'winter-3');await restoredLife.shutdown();}finally{await restoredClient.close();}
     await lifecycle.shutdown();
     const activeProfile=path.join(dir,'activation-profile');fs.mkdirSync(activeProfile);fs.copyFileSync(source,path.join(activeProfile,'slotforge-rally.json'));
-    const Activation=require(path.join(root,'storage-activation'));Activation.request(activeProfile);const selection=await Activation.startup(activeProfile);
-    const activated=await require(path.join(root,'sqlite-runtime')).open(selection.directory,{profileRoot:activeProfile});
+    const Activation=require(path.join(root,'main/storage-activation'));Activation.request(activeProfile);const selection=await Activation.startup(activeProfile);
+    const activated=await require(path.join(root,'main/sqlite-runtime')).open(selection.directory,{profileRoot:activeProfile});
     try{
       assert.equal((await activated.records.get('drivers','d')).name,'Runtime');await activated.records.update('drivers','d',{name:'Activated in ASAR'});
       const intent={id:'packaged-editor-retry',scope:await activated.records.editorScope(),operation:'add',args:['drivers',{name:'Packaged retry'}]};
@@ -68,7 +68,7 @@ app.whenReady().then(async () => {
       assert.equal(first.value.id,again.value.id);assert.equal((await activated.records.list('drivers')).filter((d: { name: string })=>d.name==='Packaged retry').length,1);
     }finally{await activated.lifecycle.shutdown();}
     // Verify repair modules and schema preflight from the packaged dependency graph.
-    const {WorkingStore}=require(path.join(root,'sqlite-working'));
+    const {WorkingStore}=require(path.join(root,'main/sqlite-working'));
     let repaired=new WorkingStore(path.join(selection.directory,'working'));
     repaired.db.exec('DROP INDEX rally_run_stage; DROP INDEX rally_record_run');repaired.close();
     repaired=new WorkingStore(path.join(selection.directory,'working'));

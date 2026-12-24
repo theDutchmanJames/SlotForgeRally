@@ -8,12 +8,12 @@ const test = require('node:test'),
   path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
-const ROOTS = [path.join(__dirname, '..')];
+const ROOTS = [path.join(__dirname, '../main')];
 const files = () =>
   ROOTS.flatMap(dir =>
     fs
       .readdirSync(dir)
-      .filter((f: string) => /\.c?[jt]s$/.test(f) && !/\.d\.c?ts$/.test(f)) // (the root files became .ts/.cts: TypeScript)
+      .filter((f: string) => /\.c?[jt]s$/.test(f) && !/\.d\.c?ts$/.test(f)) // (the main process: .ts, .cts and .js)
       .map((f: string) => path.join(dir, f))
   );
 
@@ -24,6 +24,7 @@ test("no value inside json_object comes straight from a sub-query's json_group_a
     if (/',\s*\(SELECT json_group_(array|object)\(/.test(text)) bad.push(path.basename(file));
   }
   assert.deepEqual(bad, []);
+  assert.ok(files().length > 20, 'the files of the main process were read');
 });
 
 test('with json(...) the participants are a list on this SQLite as well', () => {

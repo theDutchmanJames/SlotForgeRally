@@ -35,7 +35,7 @@ test('the opening screen shows a new status line and title, the newest replacing
     }
     destroy() {}
   }
-  const f = require('../startup-feedback').create({ BrowserWindow: Window, quit: () => {} });
+  const f = require('../main/startup-feedback').create({ BrowserWindow: Window, quit: () => {} });
   f.status('Copying your cars into the car library: 10 of 800');
   await new Promise(r => setImmediate(r));
   f.status('Copying your race history into the car library: 5 of 2,500 races');

@@ -7,7 +7,7 @@ It began as a copy of SlotForge Timing 2.12.2. Comments that name `SlotForgeRest
 
 ## The parts
 
-**The main process**
+**The main process** (`main/`)
 
 | Where | What |
 | --- | --- |

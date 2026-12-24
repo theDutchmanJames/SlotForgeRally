@@ -144,7 +144,7 @@ const files = (dir: string): string[] =>
     );
 const norm = (s: string) => s.replace(/&amp;/g, '&').replace(/&gt;/g, '>').replace(/’|\\'/g, "'").toLowerCase();
 test('a name in bold is a name on the screen', () => {
-  const screens = norm(files(R + 'renderer').concat(R + 'schema.ts', R + 'schema.js', R + 'rally-schema.ts', R + 'rally-schema.js').filter(f => fs.existsSync(f)).map(f => fs.readFileSync(f, 'utf8')).join('\n')); // prettier-ignore
+  const screens = norm(files(R + 'renderer').concat(R + 'main/schema.ts', R + 'main/schema.js', R + 'main/rally-schema.ts', R + 'main/rally-schema.js').filter(f => fs.existsSync(f)).map(f => fs.readFileSync(f, 'utf8')).join('\n')); // prettier-ignore
   // the words that open a paragraph and are no name of a button or a page
   const LEAD: Record<string, string[]> = {
     defaultrules: ['A stage somebody missed', 'Wrong car or set-up'],

@@ -7,10 +7,10 @@ const test = require('node:test'),
 const fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const AB = require('../auto-backup.js'),
-  IX = require('../backup-index.js'),
-  Transfer = require('../transfer.js'),
-  DB = require('../db.js');
+const AB = require('../main/auto-backup.js'),
+  IX = require('../main/backup-index.js'),
+  Transfer = require('../main/transfer.js'),
+  DB = require('../main/db.js');
 const { code, has } = require('./source.cjs');
 /** A record of a backup file set against mine (matches() in transfer.ts): the fields this test reads. */
 interface BackupVaultTestMatch {
@@ -175,7 +175,7 @@ test('the page: how safe the backups are, what a restore loses, the file name', 
 });
 
 test('the main process, the bridge and the page are wired', () => {
-  const main = code('main.js');
+  const main = code('main/main.js');
   ['backups:list', 'backups:summary', 'backups:make', 'backups:show', 'backups:pick'].forEach(c =>
     assert(has(main, `bulkAccess.handle('${c}'`), c)
   );
@@ -187,8 +187,8 @@ test('the main process, the bridge and the page are wired', () => {
         main.indexOf('const counts = has ? await bulkStorage.importItems(p.bundle) : {};'),
     'audit 2026-11: replaced first, then the copies'
   );
-  assert(has(code('bulk-access.js'), "'backups:pick'"), 'picking a backup to restore is guarded like the other restores');
-  const pre = code('preload.js');
+  assert(has(code('main/bulk-access.js'), "'backups:pick'"), 'picking a backup to restore is guarded like the other restores');
+  const pre = code('main/preload.js');
   assert(has(pre, "backupPick: id => call('backups:pick', id),") && has(pre, "importApply: choices => call('transfer:apply', choices),"));
   const ui = code('renderer/transferui.js');
   assert(has(ui, "await safety('Before a restore')") && has(ui, "await safety('Before an import')"), 'a backup first');
@@ -224,7 +224,7 @@ test('import: what the app does not know is left out, named with how many, and n
   assert.deepEqual(T.trContents({ summary: {}, rally: { runs: 1 }, rallies: 1 }, word), ['1 rally (1 stage run)'], 'only its results are in the file');
   assert.deepEqual(T.trContents({ summary: {}, rally: { runs: 3 }, rallies: 0 }, word), ['3 stage runs'], 'practice is no rally');
   assert.deepEqual(T.trContents({ summary: {} }, word), []);
-  const RT = require('../rally-transfer'),
+  const RT = require('../main/rally-transfer'),
     one = (id: string, context?: string) => ({ context, event: { id } });
   assert.equal(RT.rallies([{ id: 'a' }, { id: 'b' }], { events: [one('b', 'event'), one('c'), one('p', 'practice')] }), 3);
   assert.equal(RT.rallies(undefined, null), 0);

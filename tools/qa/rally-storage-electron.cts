@@ -51,7 +51,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
   });
 });
 Load.load(path.join(data, 'slotforge-rally'), 'now').then(
-  () => require(path.join(repo, 'main')),
+  () => require(path.join(repo, 'main/main')),
   (error: Error) => {
     console.error(error);
     app.exit(1);

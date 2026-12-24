@@ -1,7 +1,7 @@
 // Network access, hardened: password guessing is slow, only this computer's own names are answered, POSTs must be JSON from the same page,
 // Director commands are checked field by field (and lose fields they do not know), live updates refuse instead of evicting, tokens expire.
 const http = require('http'), net = require('net'), path = require('path'), os = require('os');
-const { createServer, localHost } = require('../server.js'), { cleanRallyCommand } = require('../rally-net.js'), Stub = require('./rally-stub.cjs');
+const { createServer, localHost } = require('../main/server.js'), { cleanRallyCommand } = require('../main/rally-net.js'), Stub = require('./rally-stub.cjs');
 let fails = 0;
 /** what the server answered to a POST (call below): the status, the JSON of the answer (an empty object when it was not JSON), and Retry-After */
 interface HttpReply {

@@ -12,18 +12,18 @@ const R = require('../renderer/rallyplugins.js'),
   D = require('../renderer/plugindisplay.js'),
   A = require('../renderer/rallyadapt.js'),
   W = require('../renderer/rallywidgets.js'),
-  Cut = require('../rally-cut.js'),
-  P = require('../pluginpackage'),
-  { Store } = require('../pluginstore'),
-  { Runtime } = require('../pluginruntime'),
-  { DisplayHost } = require('../plugindisplayhost'),
+  Cut = require('../main/rally-cut.js'),
+  P = require('../main/pluginpackage'),
+  { Store } = require('../main/pluginstore'),
+  { Runtime } = require('../main/pluginruntime'),
+  { DisplayHost } = require('../main/plugindisplayhost'),
   { make } = require('../tools/fixtures/rally-display-plugin.cjs');
 type Any = any; // frames, snapshots and what a plugin sends
 
 const sample = () => W.sampleState(),
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-plugin-show-'))),
   launch = (init: { dataDir: string }) => {
-    const c = fork(path.resolve(__dirname, '../pluginworker.js'), [], { cwd: init.dataDir, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    const c = fork(path.resolve(__dirname, '../main/pluginworker.js'), [], { cwd: init.dataDir, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     c.postMessage = (m: unknown) => c.send(m);
     return c;
   },

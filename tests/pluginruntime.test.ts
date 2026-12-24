@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{fork}=require('node:child_process');
-const P=require('../pluginpackage'),{Store}=require('../pluginstore'),{Runtime}=require('../pluginruntime');
+const P=require('../main/pluginpackage'),{Store}=require('../main/pluginstore'),{Runtime}=require('../main/pluginruntime');
 const temp=path.resolve(__dirname,'../.tmp-test');fs.mkdirSync(temp,{recursive:true});
 const root=fs.mkdtempSync(path.join(temp,'plugins-runtime-'));const store=new Store(root,'1.99.2');
 const make=(id: string,code: string)=>({format:P.FORMAT,apiVersion:1,manifest:{id,name:id,version:'1.0.0',author:'Tests',license:'MIT',minAppVersion:'1.99.2',runtime:'node',commands:[{id:'run',label:'Run'}]},entry:'index.cjs',files:{'index.cjs':Buffer.from(code).toString('base64')}});
-const launch=(init: { dataDir: string })=>{const c=fork(path.resolve(__dirname,'../pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});c.postMessage=(m: unknown)=>c.send(m);return c;};
+const launch=(init: { dataDir: string })=>{const c=fork(path.resolve(__dirname,'../main/pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});c.postMessage=(m: unknown)=>c.send(m);return c;};
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 // (a fault is seen at a look of the supervisor, every half second, and a busy computer looks later: wait for it, up to a limit that no healthy app needs)
 const until=async(ok: ()=>boolean,what: string)=>{for(const end=Date.now()+20000;!ok();await wait(25))assert(Date.now()<end,'Not within 20 seconds: '+what);};

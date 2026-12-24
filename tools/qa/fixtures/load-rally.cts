@@ -31,7 +31,7 @@ function bundle(state: State = 'now') {
     { raceclasses: _classes, ...rest } = f.catalogue,
     keep = Object.fromEntries(Object.entries<{ id: string }[]>(f.catalogue).map(([entity, rows]) => [entity, Object.fromEntries(rows.map(r => [r.id, r.id]))])); // prettier-ignore
   return {
-    format: require(path.join(app, 'transfer.js')).FORMAT,
+    format: require(path.join(app, 'main/transfer.js')).FORMAT,
     fileVersion: 1,
     items: rest,
     customFields: {},
@@ -44,10 +44,10 @@ async function load(folder: string, state: State = 'now', file: unknown = null) 
   const profile = path.resolve(folder);
   assertTemporary(profile);
   fs.mkdirSync(profile, { recursive: true });
-  const Activation = require(path.join(app, 'storage-activation.js'));
+  const Activation = require(path.join(app, 'main/storage-activation.js'));
   Activation.requestNew(profile);
   const { directory } = await Activation.startup(profile),
-    runtime = await require(path.join(app, 'sqlite-runtime.js')).open(directory, { profileRoot: profile });
+    runtime = await require(path.join(app, 'main/sqlite-runtime.js')).open(directory, { profileRoot: profile });
   try {
     const counts = await runtime.bulk.importItems(file || bundle(state)),
       f = fixture(state);

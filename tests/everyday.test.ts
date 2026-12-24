@@ -249,7 +249,7 @@ test('no page names a part of the lap-race app, or a place in App Settings that 
       // prettier-ignore
       assert.ok(!c.includes(w), `${f}: ${w}`);
   }
-  assert.doesNotMatch(require('../rally-read.js').NEEDS_SQLITE, /Convert it/, 'there is no button that converts');
+  assert.doesNotMatch(require('../main/rally-read.js').NEEDS_SQLITE, /Convert it/, 'there is no button that converts');
 });
 export type {};
 

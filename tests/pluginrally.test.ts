@@ -6,17 +6,17 @@ const { test, after } = require('node:test'),
   os = require('node:os'),
   path = require('node:path'),
   { fork } = require('node:child_process');
-const P = require('../pluginpackage'),
-  { Store } = require('../pluginstore'),
-  { Runtime } = require('../pluginruntime'),
-  { RuleHost } = require('../pluginrulehost'),
-  { DisplayHost } = require('../plugindisplayhost'),
+const P = require('../main/pluginpackage'),
+  { Store } = require('../main/pluginstore'),
+  { Runtime } = require('../main/pluginruntime'),
+  { RuleHost } = require('../main/pluginrulehost'),
+  { DisplayHost } = require('../main/plugindisplayhost'),
   { make } = require('../tools/fixtures/rally-rules-plugin.cjs'),
   old = require('../tools/fixtures/old-plugin.cjs');
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-plugin-rally-'))),
   launch = (init: { dataDir: string }) => {
-    const c = fork(path.resolve(__dirname, '../pluginworker.js'), [], { cwd: init.dataDir, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    const c = fork(path.resolve(__dirname, '../main/pluginworker.js'), [], { cwd: init.dataDir, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     c.postMessage = (m: unknown) => c.send(m);
     return c;
   },

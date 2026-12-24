@@ -42,7 +42,7 @@ What is not done, or was never tried. What is done is not listed here: the histo
 
 ## For who builds the app
 
-- **`RELEASES_PUBLISHED`** in `main.ts` stays off until there is a first release.
+- **`RELEASES_PUBLISHED`** in `main/main.ts` stays off until there is a first release.
 - **`tools/qa/run-media-reads.cts`** needs a tag of SlotForge Timing that this repository does not have.
 - **Names of documents in comments** (`SlotForgeRestyle.md`, `docs/typescript-plan.md` and some more) mean papers of SlotForge Timing that are not here.
 - **Seen once, cause not found** (`live-screens`, on a very busy computer): a task of 52 ms of work in the main window with almost no script of ours in it, and clocks on a live screen

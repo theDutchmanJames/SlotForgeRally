@@ -6,7 +6,7 @@ const Rules: {
   GROUPS: { id: string; label: string }[];
   DEFAULT: unknown;
   get(o: unknown, path: string): unknown;
-} = require('./renderer/rally/rulebook.js');
+} = require('../renderer/rally/rulebook.js');
 const YES = [
   ['', 'No'],
   ['yes', 'Yes']

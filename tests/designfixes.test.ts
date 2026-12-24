@@ -11,7 +11,7 @@ require('../renderer/rallyadapt.js').register(W);
 const { code, has } = require('./source.cjs');
 
 test('a value never saved shows what the race uses; no "(optional)" beside "Missing"', () => {
-  const schema = require('../schema.js'),
+  const schema = require('../main/schema.js'),
     s = schema.tracks || (schema.SCHEMA || {}).tracks || (typeof schema === 'function' ? null : null);
   const tracks = s || Object.values<SF.SchemaKindDef>(schema).find(x => x && Array.isArray(x.fields) && x.fields.some((f: SF.SchemaFieldDef) => f.key === 'laneModifier'));
   const len = tracks.fields.find((f: SF.SchemaFieldDef) => f.key === 'length');

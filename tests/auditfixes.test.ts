@@ -8,10 +8,10 @@ const test = require('node:test'),
 const { code, has } = require('./source.cjs');
 
 test('SQLite: after the worker crashed, the next request starts a new worker and opens the same database again', async (t: import('node:test').TestContext) => {
-  const Database = require('../db'),
-    Client = require('../sqlite-client'),
-    { migrateCopy } = require('../sqlite-migration'),
-    { forkCopy } = require('../sqlite-working');
+  const Database = require('../main/db'),
+    Client = require('../main/sqlite-client'),
+    { migrateCopy } = require('../main/sqlite-migration'),
+    { forkCopy } = require('../main/sqlite-working');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-revive-')),
     db = new Database(path.join(dir, 'source.json'));
   db.data.tracks = [{ id: 't', name: 'Circuit', lanes: 2 }];
@@ -39,8 +39,8 @@ test('SQLite: after the worker crashed, the next request starts a new worker and
 });
 
 test('two copies of the app share the backup folder: each keeps its own newest automatic backups and leaves the other one alone', async () => {
-  const AB = require('../auto-backup.js'),
-    BK = require('../backup.js');
+  const AB = require('../main/auto-backup.js'),
+    BK = require('../main/backup.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-twocopies-')),
     folder = path.join(dir, 'backups');
   let t = Date.parse('2026-11-01T19:00:00Z');
@@ -80,7 +80,7 @@ test('hardware: the heartbeat, and a device that is plugged in during a race', (
 });
 
 test('Phones: logins that last, private settings, a stream that is made again', async (t: import('node:test').TestContext) => {
-  const S = require('../server.js'),
+  const S = require('../main/server.js'),
     Stub = require('./rally-stub.cjs');
   assert(has(code('renderer/webapi.js'), 'retryT = setTimeout(stream, retryMs);'), 'a closed stream is made again');
   // logins: 12 h after the last use, and kept over a restart of the server
@@ -127,7 +127,7 @@ test('Phones: logins that last, private settings, a stream that is made again', 
 
 test('Speed: one query per session, paint in two phases', () => {
   // one query for the fields of a session, as the field-by-field read gives them
-  const C = require('../sqlite-catalogue.js');
+  const C = require('../main/sqlite-catalogue.js');
   const rows = [
     ['["id"]', '"s1"'],
     ['["date"]', '"2026-11-26"'],
@@ -155,7 +155,7 @@ test('Speed: one query per session, paint in two phases', () => {
 
 test('Safety nets (2.5.2) and the follow-up audit: writes counted, SQLite errors kept, the export target checked', () => {
   // every editor save is a write (JSON storage too); SQLite keeps its error when it cannot reopen
-  assert(has(code('preload.js'), 'writeEpoch++; // (follow-up audit 2026-11: every add, update and remove is a write'));
-  assert(has(code('sqlite-client.js'), 'this.failure = x;'));
-  assert(has(code('main.js'), "if (typeof bulkStorage.assertExportTarget === 'function') bulkStorage.assertExportTarget(filePath);"), 'checked before the old backup is moved');
+  assert(has(code('main/preload.js'), 'writeEpoch++; // (follow-up audit 2026-11: every add, update and remove is a write'));
+  assert(has(code('main/sqlite-client.js'), 'this.failure = x;'));
+  assert(has(code('main/main.js'), "if (typeof bulkStorage.assertExportTarget === 'function') bulkStorage.assertExportTarget(filePath);"), 'checked before the old backup is moved');
 });

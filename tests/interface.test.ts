@@ -8,7 +8,7 @@ const { test } = require('node:test'),
   http = require('node:http');
 const Theme = require('../renderer/theme.js'),
   SI = require('../renderer/settingsindex.js'),
-  { createServer } = require('../server.js');
+  { createServer } = require('../main/server.js');
 const R = path.join(__dirname, '..', 'renderer');
 const css = fs.readFileSync(path.join(R, 'styles.css'), 'utf8');
 
@@ -83,7 +83,7 @@ test('every word of the settings search is still on its page (a renamed setting 
       .join('\n');
   const src = read(R) + read(path.join(R, 'database'));
   // (Content Packs names the kinds of records as the schema does)
-  const kinds = new Set(Object.values(require('../schema.js') as Record<string, { plural?: string }>).map(x => x.plural));
+  const kinds = new Set(Object.values(require('../main/schema.js') as Record<string, { plural?: string }>).map(x => x.plural));
   const missing = SI.ENTRIES.filter((e: SF.SettingsIndexEntry) => !(e.s === 'packs' && kinds.has(e.t)) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
     (e: SF.SettingsIndexEntry) => e.t
   );

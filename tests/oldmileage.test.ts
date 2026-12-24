@@ -7,11 +7,11 @@ const test = require('node:test'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const Database = require('../db'),
-  Car = require('../sqlite-car-statistics'),
-  Stats = require('../car-statistics'),
-  { migrateCopy } = require('../sqlite-migration'),
-  { forkCopy, WorkingStore } = require('../sqlite-working');
+const Database = require('../main/db'),
+  Car = require('../main/sqlite-car-statistics'),
+  Stats = require('../main/car-statistics'),
+  { migrateCopy } = require('../main/sqlite-migration'),
+  { forkCopy, WorkingStore } = require('../main/sqlite-working');
 type Any = any; // the store and the records of an older version
 
 function fixture(t: import('node:test').TestContext) {
@@ -140,7 +140,7 @@ test('a backup of the database keeps the mileage, also of a stage that was delet
     before = store.carStatistics('c');
   store.command({ id: 'gone', type: 'removeRecord', entity: 'tracks', recordId: 't1', expectedRevision: store.revision('tracks', 't1') });
   store.backupSnapshot(path.join(dir, 'backup'));
-  require('../sqlite-bulk').restore(path.join(dir, 'backup'), path.join(dir, 'restored'));
+  require('../main/sqlite-bulk').restore(path.join(dir, 'backup'), path.join(dir, 'restored'));
   const restored: Any = new WorkingStore(path.join(dir, 'restored'));
   try {
     same(restored.carStatistics('c'), before);
@@ -186,7 +186,7 @@ test('an old profile keeps its races and laps, and every car its mileage: at the
 
 for (const kind of ['native', 'json'])
   test(`a backup made before the lap race was taken out (${kind}) is restored: the same mileage, races and laps`, async (t: import('node:test').TestContext) => {
-    const Activation = require('../storage-activation'),
+    const Activation = require('../main/storage-activation'),
       profile = O.unpack(t, 'profile'),
       dir = O.folder(t),
       old = lapRows(O.fileOf(profile));

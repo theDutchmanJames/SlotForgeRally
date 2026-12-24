@@ -16,10 +16,7 @@ work/
 !/docs/ARCHITECTURE.md
 !/docs/BUILDING-FROM-SOURCE.md
 !/docs/STORAGE.md
-!/docs/RALLY-BUILD.md
-!/docs/AUDIT-1.0.md
 !/docs/RALLY-TODO.md
-!/docs/WP10-REMOVAL.md
 !/docs/DESKTOP-RELEASES.md
 !/docs/content-packs.md
 !/docs/PLUGIN-DISPLAYS.md
@@ -27,4 +24,5 @@ work/
 !/docs/PLUGIN-RULES.md
 !/docs/WIDGET-COMPOSER.md
 !/docs/WIDGET-FONTS.md
+/docs/audit-1.0/
 /docs/ui-reference/

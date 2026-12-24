@@ -12,8 +12,8 @@ interface DisplayNodeTest {
   children?: DisplayNodeTest[];
 }
 const assert=require('node:assert/strict'),path=require('node:path'),{fork}=require('node:child_process');
-const D=require('../renderer/plugindisplay'),P=require('../pluginpackage'),W=require('../renderer/widgets'),T=require('../renderer/timing'),R=require('../renderer/rallyplugins'),RW=require('../renderer/rallywidgets');RW.register(W);require('../renderer/rallyadapt').register(W);
-const {Store}=require('../pluginstore'),{Runtime}=require('../pluginruntime'),{DisplayHost}=require('../plugindisplayhost'),{make}=require('../tools/fixtures/rally-display-plugin.cjs');
+const D=require('../renderer/plugindisplay'),P=require('../main/pluginpackage'),W=require('../renderer/widgets'),T=require('../renderer/timing'),R=require('../renderer/rallyplugins'),RW=require('../renderer/rallywidgets');RW.register(W);require('../renderer/rallyadapt').register(W);
+const {Store}=require('../main/pluginstore'),{Runtime}=require('../main/pluginruntime'),{DisplayHost}=require('../main/plugindisplayhost'),{make}=require('../tools/fixtures/rally-display-plugin.cjs');
 const pack=P.validate(make());assert.deepEqual(P.validate(pack),pack);
 const legacy=make();delete legacy.manifest.display;assert(!Object.hasOwn(P.validate(legacy).manifest,'display'),'Legacy manifest digest has no new default field');
 for(const change of [(d: DisplayManifestTest)=>d.widgets.push(d.widgets[0]),(d: DisplayManifestTest)=>d.widgets[0].scope='host',(d: DisplayManifestTest)=>d.api=1,(d: DisplayManifestTest)=>d.pages[0].settings.push({...d.pages[0].settings[0],id:'__proto__'}),(d: DisplayManifestTest)=>d.tools[0].settings[0].default=Infinity]){const p=make();change(p.manifest.display);assert.throws(()=>P.validate(p));}
@@ -26,13 +26,13 @@ const widget={...W.newWidget('pluginlane',0,0,0),opt:{pluginView:'example.rally-
 const req=D.request(widget,1);assert.equal(req.settings.sec_per_m,4);assert.match(D.content(widget,S,1).html,/Loading/);assert.match(T.content(widget,S).html,/Loading/);
 assert.deepEqual(D.request(JSON.parse(JSON.stringify(widget)),1),req,'Saved layouts retain stable selection and options');
 const root=path.resolve(__dirname,'../.tmp-test/plugin-display-'+process.pid),store=new Store(root,'0.1.0');
-const DB=require('../db'),Transfer=require('../transfer'),Packs=require('../contentpacks');
+const DB=require('../main/db'),Transfer=require('../main/transfer'),Packs=require('../main/contentpacks');
 const source=new DB(path.join(root,'source.json')),target=new DB(path.join(root,'target.json'));
 const layout=source.add('layouts',{name:'Plugin layout',ratioW:10,ratioH:6,widgets:[widget]});
 const bundle=Transfer.collect(source.data,{layouts:[layout.id]});Transfer.apply(target,bundle);
 assert.deepEqual(target.data.layouts.at(-1).widgets[0].opt,widget.opt,'Export/import preserves plugin selection and settings without installation');
 const contentPack=Packs.create(source.data,{layouts:[layout.id]},{id:'test.plugin-layout',name:'Plugin layout',author:'Tests',license:'MIT',version:'1.0.0',minAppVersion:'0.1.0'},[],'0.1.0');assert.deepEqual(contentPack.items.layouts[0].widgets[0].opt,widget.opt);assert(!contentPack.files,'Content sharing contains no executable plugin');
-const launch=(init: { dataDir: string })=>{const c=fork(path.resolve(__dirname,'../pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});c.postMessage=(m: unknown)=>c.send(m);return c;};
+const launch=(init: { dataDir: string })=>{const c=fork(path.resolve(__dirname,'../main/pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});c.postMessage=(m: unknown)=>c.send(m);return c;};
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const runtime=new Runtime(store,launch),host=new DisplayHost(runtime);try{
  store.install(pack);assert.equal(host.catalog()[0].state,'stopped');await runtime.start(pack.manifest.id);

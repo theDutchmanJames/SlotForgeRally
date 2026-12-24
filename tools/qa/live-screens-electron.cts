@@ -53,7 +53,7 @@ const LAPTOP = display(1, 'Laptop', 0, 1920, 1080, true),
   DELL = display(3, 'Dell 24″', 5760, 1920, 1080);
 let monitors = [LAPTOP, TV, DELL];
 os.networkInterfaces = () => ({ wifi: [{ family: 'IPv4', internal: false, address: '192.168.1.20' }] });
-const net = require(path.join(built, 'server.js')),
+const net = require(path.join(built, 'main/server.js')),
   create = net.createServer;
 net.createServer = (o: object) => {
   const s = create(o),
@@ -904,4 +904,4 @@ async function go(win: Electron.BrowserWindow) {
   await shot(live.get(lid[0])!, '6-idle');
   console.log('LIVE SCREENS PASS: ' + out);
 }
-require(path.join(built, 'main.js'));
+require(path.join(built, 'main/main.js'));

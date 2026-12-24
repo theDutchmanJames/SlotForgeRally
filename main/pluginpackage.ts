@@ -159,10 +159,10 @@ function manifest(raw: any, stored = false) {
     settings: cleanSettings,
     ...(raw.display === undefined
       ? {}
-      : { display: raw.display?.api === 1 ? clone(raw.display) : require('./renderer/plugindisplay').descriptor(raw.display) }),
+      : { display: raw.display?.api === 1 ? clone(raw.display) : require('../renderer/plugindisplay').descriptor(raw.display) }),
     ...(raw.rules === undefined
       ? {}
-      : { rules: raw.rules?.api === 1 ? clone(raw.rules) : require('./renderer/rally/ruling').descriptor(raw.rules) })
+      : { rules: raw.rules?.api === 1 ? clone(raw.rules) : require('../renderer/rally/ruling').descriptor(raw.rules) })
   };
 }
 function setting(field: any, value: string | number | boolean) {

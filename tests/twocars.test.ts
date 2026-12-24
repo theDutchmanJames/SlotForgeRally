@@ -17,7 +17,7 @@ const F = require('../renderer/rallyframe.js'),
   Phones = require('../renderer/livephones.js'),
   P = require('../renderer/liveplayer.js'),
   S = require('../renderer/screenset.js'),
-  Cut = require('../rally-cut.js');
+  Cut = require('../main/rally-cut.js');
 type Any = any; // widgets, frames changed by hand, and what is drawn
 RW.register(W);
 A.register(W);

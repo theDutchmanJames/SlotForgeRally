@@ -22,10 +22,10 @@ import type { SqliteStore } from './sqlite-store.ts';
 const crypto = require('node:crypto');
 const Read = require('./rally-read');
 const { fail } = Read;
-const Records = (): any => require('./renderer/rallyrecords.js'); // any: a module of the page, without its types here
+const Records = (): any => require('../renderer/rallyrecords.js'); // any: a module of the page, without its types here
 const parts = new Map<string, any>(); // any: the modules of the engine, without their types here (kept: they are asked for with every run)
 const engine = (name: string) => {
-  if (!parts.has(name)) parts.set(name, require('./renderer/rally/' + name + '.js'));
+  if (!parts.has(name)) parts.set(name, require('../renderer/rally/' + name + '.js'));
   return parts.get(name);
 };
 const FORMAT = 1;
@@ -529,7 +529,7 @@ function drivenIn(s: Store, id: string, run: SF.RallyRunRecord, cfg: SF.RallySta
 let counted: (carId: string) => boolean = () => true;
 function countLaps(s: WorkingStore, carId: string, laps: number, wall: number | null) {
   if (!laps || !carId || !counted(carId) || !s.statement("SELECT 1 FROM records WHERE entity='slotcars' AND id=?").get(carId)) return;
-  const CarStats = require('./renderer/carstats.js'),
+  const CarStats = require('../renderer/carstats.js'),
     car = Object.fromEntries(['lapsDriven', 'lapsSinceService', 'serviceDate'].map(k => [k, s.field('slotcars', carId, [k]).value])),
     more = (v: unknown) => Math.max(0, (Number(v) || 0) + laps);
   if (CarStats.afterService(car, { carId, ...(wall ? { date: new Date(wall).toISOString() } : {}) }, undefined))

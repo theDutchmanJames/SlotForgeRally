@@ -4,7 +4,7 @@ const out=require('./pictures.cjs').folder('ds-timing');fs.mkdirSync(out,{recurs
 const isolated=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',isolated);process.env.LOCALAPPDATA=path.join(isolated,'local');app.disableHardwareAcceleration();
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));
 const profile=path.join(isolated,'slotforge-rally');fs.mkdirSync(profile);
-const db=new(require('../../db'))(path.join(profile,'slotforge-rally.json'));db.saveNow();let done=false;const timer=setTimeout(()=>app.exit(2),240000),wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
+const db=new(require('../../main/db'))(path.join(profile,'slotforge-rally.json'));db.saveNow();let done=false;const timer=setTimeout(()=>app.exit(2),240000),wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 const trace=(s: string)=>fs.appendFileSync(path.join(out,'steps.log'),s+'\n');
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
@@ -60,4 +60,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,models:['ds200','ds300','ds200b','ds300rc','ds030'],checks:['9 themes','600px layout','real renderer serial input','measured duration','duplicate suppression','the pause button of the box leaves a run alone','a lost cable is told and leaves the run open','no protocol writes','other models capture-only','no renderer errors','every model on stage 4 beside the virtual hall']},null,2));
   clearTimeout(timer);require('./qa-completion.cts').complete();app.exit(0);
  }catch(e: unknown){fs.writeFileSync(path.join(out,'failure.txt'),(e as Error).stack);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());clearTimeout(timer);app.exit(1);}
-});});require('../../main');
+});});require('../../main/main');

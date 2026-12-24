@@ -3,7 +3,7 @@
 process.env.TZ = 'UTC';
 const { test } = require('node:test'),
   assert = require('node:assert/strict');
-const C = require('../rally-cut.js'),
+const C = require('../main/rally-cut.js'),
   Sample = require('../renderer/rallysample.js'),
   Frames = require('../renderer/rallyframe.js'),
   Pages = require('../renderer/livephones.js'),

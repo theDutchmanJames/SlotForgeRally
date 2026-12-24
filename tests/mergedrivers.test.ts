@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const Database = require('../db');
-const Repository = require('../data-repository');
+const Database = require('../main/db');
+const Repository = require('../main/data-repository');
 
 /** The SQLite working store (sqlite-working.js WorkingStore), as far as rows() reads it. */
 interface MergeTestStore {
@@ -112,10 +112,10 @@ test('a merge whose write fails is taken back', async (t: import('node:test').Te
 });
 
 test('the IPC handler merges when the backend can and says unsupported when it cannot', async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '../main/main.js'), 'utf8');
   const start = source.indexOf("ipcMain.handle('db:merge-drivers'");
   assert.ok(start > 0);
-  const guard = require('../rally-guard').createRallyGuard({ awakeOn: () => false, keepAwake: () => () => {} });
+  const guard = require('../main/rally-guard').createRallyGuard({ awakeOn: () => false, keepAwake: () => () => {} });
   const handlerOf = (records: object): MergeTestHandler | undefined => {
     let fn: MergeTestHandler | undefined;
     const chunk = source.slice(start, source.indexOf('\n  );', start) + 5);
@@ -137,13 +137,13 @@ test('the IPC handler merges when the backend can and says unsupported when it c
   assert.equal(asked, 0);
   guard.set(null);
   assert.equal(merge(null, 'x', 'y'), 1);
-  assert.match(fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8'), /mergeDrivers: \(from, into\) => call\('db:merge-drivers', from, into\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../main/preload.js'), 'utf8'), /mergeDrivers: \(from, into\) => call\('db:merge-drivers', from, into\)/);
 });
 
 // ---- SQLite: the same rules as a storage command (sqlite-records.mergeDrivers), through SqliteAppRepository ----
 function sqliteFixture(t: import('node:test').TestContext) {
-  const { migrateCopy } = require('../sqlite-migration');
-  const { WorkingStore, forkCopy } = require('../sqlite-working');
+  const { migrateCopy } = require('../main/sqlite-migration');
+  const { WorkingStore, forkCopy } = require('../main/sqlite-working');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-merge-sqlite-')),
     file = path.join(dir, 'source.json'),
     copy = path.join(dir, 'copy'),
@@ -170,7 +170,7 @@ const rows = <T = unknown>(s: MergeTestStore, table: string) =>
 
 test('SQLite: the kept driver takes over all of the duplicate and the duplicate is removed', async (t: import('node:test').TestContext) => {
   const s = sqliteFixture(t),
-    SqliteAppRepository = require('../sqlite-app-repository');
+    SqliteAppRepository = require('../main/sqlite-app-repository');
   const client = { snapshot: (e: string, id: string) => s.snapshot(e, id), command: (input: unknown) => s.command(input) };
   const repo = new SqliteAppRepository(client);
   const before = JSON.stringify([rows(s, 'sessions'), rows(s, 'laps')]);
@@ -189,7 +189,7 @@ test('SQLite: the kept driver takes over all of the duplicate and the duplicate 
 
 test('SQLite: invalid or stale merges throw and change nothing', async (t: import('node:test').TestContext) => {
   const s = sqliteFixture(t),
-    SqliteAppRepository = require('../sqlite-app-repository');
+    SqliteAppRepository = require('../main/sqlite-app-repository');
   const repo = new SqliteAppRepository({ snapshot: (e: string, id: string) => s.snapshot(e, id), command: (input: unknown) => s.command(input) });
   const state = () => JSON.stringify(['drivers', 'laps', 'sessions', 'teams', 'championships'].map(t => rows(s, t)));
   const before = state();

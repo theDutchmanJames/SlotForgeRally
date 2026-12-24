@@ -6,7 +6,7 @@ const fs: typeof import('node:fs') = require('node:fs');
 const path: typeof import('node:path') = require('node:path');
 
 test('the switch is given before the first window and before the app is ready, in every way it starts', () => {
-  const lines = fs.readFileSync(path.join(__dirname, '..', 'main.ts'), 'utf8').split(/\r?\n/),
+  const lines = fs.readFileSync(path.join(__dirname, '..', 'main/main.ts'), 'utf8').split(/\r?\n/),
     at = lines.indexOf("app.commandLine.appendSwitch('disable-renderer-backgrounding');"),
     first = (word: string) => lines.findIndex(line => !line.trim().startsWith('//') && line.includes(word));
   assert.ok(at > 0, 'the line stands in main.ts, not indented: no condition around it');
@@ -15,6 +15,6 @@ test('the switch is given before the first window and before the app is ready, i
 });
 
 test('the process that stores the crossings goes one step before the others, and never more than one', () => {
-  const calls = fs.readFileSync(path.join(__dirname, '..', 'main.ts'), 'utf8').match(/os\.setPriority\([^)]*\)/g);
+  const calls = fs.readFileSync(path.join(__dirname, '..', 'main/main.ts'), 'utf8').match(/os\.setPriority\([^)]*\)/g);
   assert.deepEqual(calls, ['os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL)']);
 });

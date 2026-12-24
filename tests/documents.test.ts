@@ -13,14 +13,13 @@ const walk = (dir: string): string[] =>
     return e.isSymbolicLink() || SKIP.test(e.name) ? [] : e.isDirectory() ? walk(f) : [f];
   });
 const all = walk('');
-const docs = all.filter(f => /\.md$|(^|\/)README\.txt$/.test(f));
-// (a plan for taking code out names files that are gone as soon as it is followed)
-const PLAN = 'docs/WP10-REMOVAL.md';
+// (working notes that are on the maintainer's computer only, .gitignore: a clone has none of them)
+const NOTES = ['docs/WP10-REMOVAL.md', 'docs/RALLY-BUILD.md', 'docs/AUDIT-1.0.md'];
+const docs = all.filter(f => !NOTES.includes(f) && /\.md$|(^|\/)README\.txt$/.test(f));
 const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string>; repository: { url: string } };
 // what a document may name although it is not in the repository, and why
 const MADE = /^(app|dist)\/$/; // (by the build)
 const ELSEWHERE: Record<string, RegExp> = {
-  'docs/RALLY-BUILD.md': /^(PLAN|UI-SPEC|ENGINE-SPEC|PROTOCOL-DRAFT|CONCEPT-rally-systems)\.md$|^docs\/previews\//, // (the folder of the plan, beside the repository)
   'docs/ARCHITECTURE.md': /^SlotForgeRestyle\.md$/, // (said there to be missing)
   'docs/RALLY-TODO.md': /^SlotForgeRestyle\.md$|^docs\/typescript-plan\.md$/, // (the same)
   'docs/STORAGE.md':
@@ -60,7 +59,7 @@ test('every link to a file, a folder or a heading leads there', () => {
 test('every file that a document names is in the repository', () => {
   const bad: string[] = [],
     names = new Set(all.map(f => path.posix.basename(f)));
-  for (const f of docs.filter(x => x !== PLAN)) {
+  for (const f of docs) {
     const text = plain(read(f));
     for (const m of text.matchAll(
       /`([\w@./*…-]+\.(?:c?ts|c?js|mjs|css|html|json|md|txt|h|ino|sh|bat|command|cpp|plist|yml|tar))`|`((?:[\w-]+\/)+)`/g
@@ -93,10 +92,10 @@ test('the version: the changelog is headed by the coming one, the README does no
   if (/## \S+ \(not released yet\)/.test(read('CHANGELOG.md'))) assert(read('README.md').includes('There are no downloads yet.'));
 });
 test('nothing of a lap race is told as if Rally does it', () => {
-  // (the plan and the open points name what goes out; the changelog and "How it is built" say where the app comes from)
+  // (the open points name what goes out; the changelog and "How it is built" say where the app comes from)
   const words = /lap race|race screen|race setup|pit stop|pit & strategy|endurance|paddock|slotforge (mega|uno|nano)\b/i;
   const bad = docs
-    .filter(f => ![PLAN, 'docs/RALLY-TODO.md', 'docs/RALLY-BUILD.md'].includes(f))
+    .filter(f => f !== 'docs/RALLY-TODO.md')
     .flatMap(f =>
       plain(read(f))
         .split('\n')

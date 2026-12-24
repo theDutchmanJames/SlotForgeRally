@@ -101,8 +101,8 @@ if (!process.versions.electron) {
           file = path.join(outside, 'backup.json');
           await ask('api.backupSave()');
           const saved = file,
-            Packs = require('../../contentpacks'),
-            Plugin = require('../../pluginpackage');
+            Packs = require('../../main/contentpacks'),
+            Plugin = require('../../main/pluginpackage');
           const pack = path.join(outside, 'one.slotforge-pack'),
             plugin = path.join(outside, 'one.slotforge-plugin'),
             manifest = { id: 'check.one', name: 'One', version: '1.0.0', author: 'Check', license: 'CC0', minAppVersion: '0.0.1' };
@@ -347,5 +347,5 @@ if (!process.versions.electron) {
     });
   });
   // ("close" ends by itself: the shutdown of the app is what is checked)
-  require('../../main');
+  require('../../main/main');
 }
