@@ -2147,7 +2147,14 @@ function edAddAndSave({
     }
     const token = hist.commit(); // what is saved is this state, whatever is changed while the save runs
     if (row) {
-      const data = clone({ ...d, name: d.name, note: (d.note || '').trim(), kind: 'row', rowTheme: d.rowTheme || '', widgets: [...d.widgets, ...(ed.unknown || [])] }); // (2.4.0 review: the unknown widgets back)
+      const data = clone({
+        ...d,
+        name: d.name,
+        note: (d.note || '').trim(),
+        kind: 'row',
+        rowTheme: d.rowTheme || '',
+        widgets: [...d.widgets, ...(ed.unknown || [])]
+      }); // (2.4.0 review: the unknown widgets back)
       if (ed.id) await api.update('rowdesigns', ed.id, data);
       else {
         const r = await api.add('rowdesigns', data);

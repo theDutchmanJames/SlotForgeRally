@@ -54,9 +54,20 @@
     id: '',
     here: { view: 'desk', of: '', shown: undefined as unknown }
   };
-  const tellHere = () => {
-    if (rally.id)
-      postJson('/api/here', { id: rally.id, ...rally.here, ...(rally.here.view === 'director' && token ? { token } : {}) }).catch(() => {});
+  // (one at a time, and then only what counts by then: of two that are under way at once the first can arrive last, and the timing computer would
+  // go on with a page or a car that this device has left. Another connection does not wait for the one before it)
+  let telling = '',
+    more = false;
+  const tellHere = async () => {
+    const id = rally.id;
+    more = true;
+    if (!id || telling === id) return;
+    telling = id;
+    while (more && rally.id === id) {
+      more = false;
+      await postJson('/api/here', { id, ...rally.here, ...(rally.here.view === 'director' && token ? { token } : {}) }).catch(() => {});
+    }
+    if (telling === id) telling = '';
   };
   let es: EventSource | null = null,
     retryT: ReturnType<typeof setTimeout> | null = null,

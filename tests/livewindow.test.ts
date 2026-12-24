@@ -157,3 +157,41 @@ test('My car opened before the rally is there, or loaded again: the timing compu
     mock.timers.reset();
   }
 });
+
+test('what a device says about its page goes one at a time, so the last word is the one that counts; after a lost connection it is said again', async () => {
+  const posts: { body: Any; done: () => void }[] = [],
+    heard: Record<string, (e: Any) => void> = {};
+  g.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  g.EventSource = class {
+    addEventListener(name: string, f: (e: Any) => void) {
+      heard[name] = f;
+    }
+  };
+  g.fetch = (_u: string, o: Any) => new Promise(r => posts.push({ body: JSON.parse(o.body), done: () => r({ ok: true, json: async () => ({ ok: true }) }) })); // prettier-ignore
+  g.window = {};
+  try {
+    require('../renderer/webapi.js');
+    const web = g.window.api,
+      said = () => posts.map(p => [p.body.id, p.body.view, p.body.of]);
+    web.onRallyLive(() => {});
+    web.rallyHere('mycar', '');
+    heard.hello({ data: '{"id":"a"}' });
+    web.rallyHere('mycar', '7');
+    web.rallyHere('mycar', '9');
+    await rest();
+    assert.deepEqual(said(), [['a', 'mycar', '']], 'the next one waits for the answer: two at once can arrive the wrong way round');
+    posts[0].done();
+    await rest();
+    assert.deepEqual(said().slice(1), [['a', 'mycar', '9']], 'then what counts now');
+    // (the answer of the connection before never comes: the new one does not wait for it)
+    heard.hello({ data: '{"id":"b"}' });
+    await rest();
+    assert.deepEqual(said().slice(2), [['b', 'mycar', '9']]);
+    posts[1].done();
+    posts[2].done();
+    await rest();
+    assert.equal(posts.length, 3);
+  } finally {
+    delete g.window;
+  }
+});

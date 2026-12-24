@@ -5700,9 +5700,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       'no group of the track form is ever hidden',
-      ['basics', 'length', 'extras'].every(
-        g => !reg['[data-fg="' + g + '"]'] || reg['[data-fg="' + g + '"]'].hidden === false
-      )
+      ['basics', 'length', 'extras'].every(g => !reg['[data-fg="' + g + '"]'] || reg['[data-fg="' + g + '"]'].hidden === false)
     );
     pick('none'); // (the stand-in for the window keeps the value of a field, so put it back)
     E('dlg').querySelector = () => mk();
@@ -5741,11 +5739,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const saved = calls.slice(nb).find(c => c[0] === 'add' && c[1] === 'tracks');
     say(
       'fields in closed groups are saved with the rest',
-      saved &&
-        saved[2].name === 'Grouped track' &&
-        saved[2].lanes === 4 &&
-        Number(saved[2].length) === 12.5 &&
-        saved[2].notes === 'Fast'
+      saved && saved[2].name === 'Grouped track' && saved[2].lanes === 4 && Number(saved[2].length) === 12.5 && saved[2].notes === 'Fast'
     );
     run('delete formOpen.tracks');
   }
@@ -6652,8 +6646,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       'the tables sit in a folder without a box of their own (in a narrow window they scroll sideways, their cells do not wrap)',
-      rule(/\.dbfolder \.fields\{border:0/) &&
-        rule(/\.dbfolder>\.wrap td,\.dbfolder>\.wrap th\{white-space:nowrap\}/)
+      rule(/\.dbfolder \.fields\{border:0/) && rule(/\.dbfolder>\.wrap td,\.dbfolder>\.wrap th\{white-space:nowrap\}/)
     );
   }
   run("state.setupSub='setups'");

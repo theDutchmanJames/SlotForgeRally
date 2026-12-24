@@ -241,10 +241,16 @@ async function go(win: Electron.BrowserWindow) {
   }
   await js(p7, `document.querySelector('.lp-bar [data-go]')?.click();document.querySelector('.lp-tile[data-go=mycar]').click();`);
   // (a refresh: the timing computer knows again which car it follows, so that its service card and its runs come)
+  const before = await run(`await LiveHost.readNetwork();return LiveHost.network().viewers.map(v=>v.id);`);
   await reload(p7);
-  await until('the car of a phone that was refreshed', () =>
-    run(`await LiveHost.readNetwork();return LiveHost.network().viewers.some(v=>v.view==='mycar'&&v.of==='7');`)
+  await until('the car of a phone that was refreshed, and no phone twice', () =>
+    run(
+      `await LiveHost.readNetwork();const v=LiveHost.network().viewers;return LiveHost.counts().phones===7&&v.some(x=>x.view==='mycar'&&x.of==='7'&&!${JSON.stringify(before)}.includes(x.id));`
+    )
   );
+
+  // (the button in the bar is drawn twice a second)
+  await until('the button counts them again', () => run(`return document.querySelector('#mb-live').textContent.includes('3 + 7');`));
 
   // ---- the page ----
   at('the page');
@@ -331,10 +337,10 @@ async function go(win: Electron.BrowserWindow) {
   );
   await until('a layout changed later on the browser screen', async () => (await textOf(tvPage)).includes('Other words'));
   await run(`await LiveHost.change(x=>{x.screens[2].on=false});`);
-  await until('the browser screen says it is off', async () => (await textOf(tvPage)).includes('This screen is not on'));
+  await until('the browser screen says it is off', async () => (await textOf(tvPage)).includes('Switch it on in Live Screens'));
   tvPage.webContents.session.enableNetworkEmulation({ offline: true });
   await wait(6000);
-  assert.ok((await textOf(tvPage)).includes('This screen is not on'), 'it waits while the timing computer does not answer');
+  assert.ok((await textOf(tvPage)).includes('Switch it on in Live Screens'), 'it waits while the timing computer does not answer');
   await run(`await LiveHost.change(x=>{x.screens[2].on=true});`);
   tvPage.webContents.session.disableNetworkEmulation();
   await until('it is back by itself', async () => (await textOf(tvPage)).includes('Other words'), 60000);
