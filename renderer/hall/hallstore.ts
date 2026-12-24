@@ -55,7 +55,11 @@ const HallStoreLib = (function (root: any) {
         if (!r?.saved) throw new Error(r?.error || 'The results could not be put in a file.');
         return r.path || '';
       },
-      records: async event => recordsOf(event, await api[CALLS.records]!({}))
+      // the times to beat are the ones from before this rally: its own records are left out, and what they broke is read instead
+      records: async (event, rulebook) => {
+        const rows: SF.RallyRecordRow[] = await api[CALLS.records]!({ history: true });
+        return recordsOf(event, rows.filter(r => r.eventId !== event.id).map(r => ({ ...r, current: true })), rulebook); // prettier-ignore
+      }
     };
   }
   // a hall that was not running: every desk is free
@@ -64,15 +68,24 @@ const HallStoreLib = (function (root: any) {
   const upToDate = (event: SF.RallyEvent, rulebook: unknown, runs: SF.RallyRunRecord[]) =>
     runs.map(r => K.refresh(structuredClone(r), S.cfgFor(event.stages.find(x => x.stage === r.stage) || { stage: r.stage }, rulebook, event.overrides))); // prettier-ignore
   // the rows of the Record Book as the desks read them: only the ones of tonight's stages, run in the same way (type, laps, start, length)
-  function recordsOf(event: SF.RallyEvent, rows: readonly any[]): SF.HallRecords {
+  // (rulebook: the one of the rally; it can change the start type or the laps of a stage, and with them which times can be compared)
+  function recordsOf(event: SF.RallyEvent, rows: readonly any[], rulebook?: unknown): SF.HallRecords {
     // any: SF.RallyRecordRow of the storage
     const out: SF.HallRecords = {};
     for (const s of event.stages) {
-      const c = S.cfgFor(s, null, event.overrides),
+      const c = S.cfgFor(s, rulebook, event.overrides),
         variant = Rec.variantOf(c),
         lapM = c.stage.lengthM * (c.stage.type === 'crossover' && c.stage.crossoverMode === 'double' ? 2 : 1),
         fits = (r: { lapM?: number | null }) => !r.lapM || !lapM || Math.abs(r.lapM - lapM) < 0.0015,
-        list = rows.filter(r => r.stageId === s.id && r.variant === variant && r.current !== false && fits(r));
+        list = rows
+          .filter(r => r.stageId === s.id && r.variant === variant && r.current !== false && fits(r))
+          .filter(
+            (r, _, all) =>
+              !all.some(
+                x =>
+                  x !== r && (x.classId || '') === (r.classId || '') && (x.us < r.us || (x.us === r.us && all.indexOf(x) < all.indexOf(r)))
+              )
+          );
       if (list.length) out[s.stage] = list.map(r => ({ us: r.us, classId: r.classId || null, name: r.driverName, car: r.carName, no: event.entries.find(e => e.driverId === r.driverId && e.carId === r.carId)?.no, date: new Date(r.wall).toLocaleDateString('sv-SE') })); // prettier-ignore
     }
     return out;

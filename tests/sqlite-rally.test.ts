@@ -1062,8 +1062,13 @@ test('a driver merged or removed: event results stay, practice goes with its dri
   const b = await open(t);
   b.store.command({ id: 'import', type: 'importItems', bundle: Load.bundle('final') });
   const winter = b.read('event', 'winter-3'),
-    keepTogether = [['eva-de-boer', 'pieter-jansen'], ['eva-de-boer', 'mila-bos']]; // prettier-ignore
-  b.send('rallyEventSave', { event: { ...winter.event, keepTogether }, rulebook: winter.rulebook, expectedRevision: winter.revision });
+    keepTogether = [['eva-de-boer', 'pieter-jansen'], ['eva-de-boer', 'mila-bos']], // prettier-ignore
+    waived = ['plugin-points:eva-de-boer::clean', 'plugin-points:pieter-jansen::clean', 'p1'];
+  b.send('rallyEventSave', {
+    event: { ...winter.event, keepTogether, waived },
+    rulebook: winter.rulebook,
+    expectedRevision: winter.revision
+  });
   assert.throws(() => b.send('rallyEventSave', { event: { ...winter.event, keepTogether: [[5]] }, rulebook: winter.rulebook }), /stays with another/); // prettier-ignore
   b.send('rallyEventSave', { context: 'practice', event: night('home-1') });
   b.send('rallyRunSave', { eventId: 'home-1', run: runOf('e1', 2, 25, DAY) });
@@ -1074,6 +1079,11 @@ test('a driver merged or removed: event results stay, practice goes with its dri
   assert.deepEqual([run.driverId, run.driverName], ['mila-bos', 'Mila Bos']);
   assert.ok(!JSON.stringify(b.read('event', 'winter-3').event).includes('eva-de-boer'));
   assert.deepEqual(b.read('event', 'winter-3').event.keepTogether, [['mila-bos', 'pieter-jansen']], 'who stays together follows too');
+  assert.deepEqual(
+    b.read('event', 'winter-3').event.waived,
+    ['plugin-points:mila-bos::clean', 'plugin-points:pieter-jansen::clean', 'p1'],
+    'and so do the points of a plugin that were taken off'
+  );
   assert.equal(b.read('records', { stageId: 'snow-pass', classId: 'classic' })[0].driverName, 'Mila Bos');
   const before = b.read('standingsInput', 'winter-3');
   b.store.command({ id: 'gone', type: 'removeRecord', entity: 'drivers', recordId: 'jeroen-bakker', expectedRevision: revision('jeroen-bakker') }); // prettier-ignore

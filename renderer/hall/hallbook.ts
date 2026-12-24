@@ -1,7 +1,7 @@
 // What stands beside the rally that is open (SlotForge Rally): the stage records, the personal bests from before tonight, and the championship it is a
 // round of. Every rally frame of the main window that shows or says results takes them from here (the live screens, the commentary, the podium screens):
 //   HallBook.source(hall)            { records, pbs, championship } for RallyFrame.create, kept up to date by itself
-//   HallBook.bestsOf(event, rows)    the best time per driver and stage, of the runs that were driven the way the stage is run tonight (pure)
+//   HallBook.bestsOf(event, rows, rulebook)    the best time per driver and stage, of the runs that were driven the way the stage is run tonight (pure)
 //   HallBook.onChange(f)             something of it was read: whoever draws from a frame draws again
 // A frame asks often: the answer is the same object until something in it changed.
 const HallBookLib = (function (root: any) {
@@ -9,19 +9,20 @@ const HallBookLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const Store: typeof HallStoreLib = node ? require!('./hallstore.js') : root.HallStore;
   type Champ = ReturnType<NonNullable<SF.RallyFrameSource['championship']>>;
-  type Hall = Pick<SF.RallyFrameHall, 'event'>;
+  type Hall = Pick<SF.RallyFrameHall, 'event'> & { rulebook?(): unknown };
   const LOOK_MS = 5000;
   const epochNow = () => (typeof api !== 'undefined' && api.writeEpoch ? api.writeEpoch() : 0);
   // (the results of the app are in its database; a rally in memory has nothing beside it)
   const stored = () => typeof HallControl !== 'undefined' && HallControl.store?.()?.kind === 'app';
 
-  function bestsOf(event: SF.RallyEvent, rows: readonly SF.RallyBestRow[]): Record<string, number> {
+  function bestsOf(event: SF.RallyEvent, rows: readonly SF.RallyBestRow[], rulebook?: unknown): Record<string, number> {
     const out: Record<string, number> = {};
     for (const driverId of new Set(rows.map(r => r.driverId)))
       for (const [stage, list] of Object.entries(
         Store.recordsOf(
           event,
-          rows.filter(r => r.driverId === driverId)
+          rows.filter(r => r.driverId === driverId),
+          rulebook
         )
       ))
         // prettier-ignore
@@ -66,7 +67,7 @@ const HallBookLib = (function (root: any) {
     }
     function pbs(): Record<string, number> {
       const event = hall.event(),
-        key = [rows, event.entries, event.stages, event.overrides];
+        key = [rows, event.entries, event.stages, event.overrides, hall.rulebook?.()];
       if (againMs && performance.now() > againMs) madeOf = [];
       if (key.every((k, i) => k === madeOf[i])) return bests;
       madeOf = key;
@@ -80,7 +81,7 @@ const HallBookLib = (function (root: any) {
           againMs = performance.now() + 10 * LOOK_MS;
         });
       }
-      const next = bestsOf(event, rows);
+      const next = bestsOf(event, rows, hall.rulebook?.());
       if (JSON.stringify(next) !== JSON.stringify(bests)) bests = next;
       return bests;
     }

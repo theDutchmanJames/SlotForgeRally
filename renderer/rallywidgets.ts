@@ -17,6 +17,8 @@ const RallyWidgetsLib = (function (root: any) {
   const Game: typeof GameWidgetsLib = node ? require!('./gamewidgets.js') : root.GameWidgets;
   const Themes = () => root.WidgetThemes || (node ? require!('./widgetthemes.js') : null);
   const Sample = () => (node ? require!('./rallysample.js') : root.RallySample);
+  // the key that times a stage: its own, or the usual one when nothing is known of its timing ('': it has none)
+  const keyOf = (s: { stage: number; key?: string }) => s.key ?? (s.stage <= 5 ? `F${s.stage}` : '');
   const esc = (v: unknown) =>
     String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
   const hex = (v: unknown, dflt = '#8a93a0') => (typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v) ? v : dflt);
@@ -906,7 +908,7 @@ const RallyWidgetsLib = (function (root: any) {
         ['Edit time', some ? 'editTime' : undefined],
         ['Power off', 'powerOff']
       ];
-      return { html: `${head(d, `Run buttons · stage ${s.stage} · key F${s.stage}`)}<div class="ctl grow" style="--n:5">${list.map(x => button(d, x, s.stage, s.lane)).join('')}</div>`, cls: 'fill', stage: s }; // prettier-ignore
+      return { html: `${head(d, `Run buttons · stage ${s.stage} ${keyOf(s) ? ` · key ${esc(keyOf(s))}` : ''}`)}<div class="ctl grow" style="--n:5">${list.map(x => button(d, x, s.stage, s.lane)).join('')}</div>`, cls: 'fill', stage: s }; // prettier-ignore
     },
 
     rastandings(d) {
@@ -1390,7 +1392,7 @@ const RallyWidgetsLib = (function (root: any) {
           .map(s => {
             const v = s.device;
             if (!v)
-              return `<div class="hwr">${chip(s)}<span class="src">Keyboard<small>key F${s.stage}</small></span>${dot('na', '–').repeat(4)}</div>`;
+              return `<div class="hwr">${chip(s)}<span class="src">Keyboard<small>${keyOf(s) ? `key ${esc(keyOf(s))}` : 'no key'}</small></span>${dot('na', '–').repeat(4)}</div>`;
             const good = v.sensors.filter(x => x.ok).length,
               on = s.power ?? v.power === 'on',
               l = litOf(s);

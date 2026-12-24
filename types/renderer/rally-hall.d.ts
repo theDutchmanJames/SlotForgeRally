@@ -71,8 +71,16 @@ declare namespace SF {
     loadCheckpoint(eventId?: string): Promise<HallCheckpoint | null>;
     clearCheckpoint(eventId: string): Promise<void>;
     /** results that could not be saved go to a file that can be imported; gives its path ('' : it is not in a file). key: the same one writes the same file again */
-    rescue(what: { key?: string; context?: RallyContext; event: RallyEvent; rulebook: unknown; runs: RallyRunRecord[]; audit: RallyAuditEntry[] }): Promise<string>;
-    records(event: RallyEvent): Promise<HallRecords>;
+    rescue(what: {
+      key?: string;
+      context?: RallyContext;
+      event: RallyEvent;
+      rulebook: unknown;
+      runs: RallyRunRecord[];
+      audit: RallyAuditEntry[];
+    }): Promise<string>;
+    /** the times to beat, from before this rally; rulebook: the one the rally is driven by */
+    records(event: RallyEvent, rulebook?: unknown): Promise<HallRecords>;
   }
 
   // ---- the timing (halltiming.ts) ----

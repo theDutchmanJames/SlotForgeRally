@@ -466,9 +466,9 @@ const DbSheet = (() => {
       has
         ? `<p>${n} is in saved results. The rallies that are final keep the name and the times, but nothing can be looked up under ${n} any more:</p><div class="ts-gone"><div><small>Rallies</small><b>${r.events}</b></div><div><small>Stage runs</small><b>${r.runs.toLocaleString('en-US')}</b></div><div><small>Records held</small><b>${r.records}</b></div></div>`
         : `<p>${n} has no saved results yet.</p>`
-    }<p class="ts-usually">Usually one of these is what you want:</p><div class="ts-alt"><button type="button" class="ts-rec1" data-del-pick="retire"><b>Retire ${n} instead</b><span>Off the lists for a new rally; every result, lap and record stays.</span></button><button type="button" data-del-pick="merge"><b>Merge into another driver…</b><span>${n} is a duplicate: the races go to the other driver.</span></button></div>${
+    }<p class="ts-usually">Usually one of these is what you want:</p><div class="ts-alt"><button type="button" class="ts-rec1" data-del-pick="retire"><b>Retire ${n} instead</b><span>Off the lists for a new rally; every result, lap and record stays.</span></button><button type="button" data-del-pick="merge"><b>Merge into another driver…</b><span>${n} is a duplicate: the results go to the other driver.</span></button></div>${
       has ? `<label class="ts-type">To delete anyway, type the name<input data-del-name placeholder="${n}" autocomplete="off"></label>` : ''
-    }</div><div class="row appdlg-buttons"><button type="button" class="btn" data-del-pick="">Keep ${n}</button><button type="button" class="btn danger" data-del-pick="delete"${has ? ' disabled' : ''}>Delete ${n}${has ? ' and the results' : ''}</button></div>`;
+    }</div><div class="row appdlg-buttons"><button type="button" class="btn" data-del-pick="">Keep ${n}</button><button type="button" class="btn danger" data-del-pick="delete"${has ? ' disabled' : ''}>Delete ${n}</button></div>`;
   }
   const nameMatches = (typed: string | null | undefined, name: string | null | undefined) =>
     String(typed || '')

@@ -104,6 +104,7 @@ const LiveHostLib = (function (root: any) {
         frames = RallyFrame.create({
           hall: s.hall,
           devices: devicesNow,
+          keyOf: n => s.timing?.of(n)?.key ?? (n <= 5 ? `F${n}` : ''),
           phone: phoneNow,
           effects: effectsNow,
           asks: asksNow,

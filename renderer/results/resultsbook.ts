@@ -42,7 +42,9 @@ const ResultsBookLib = (function (root: any) {
     const time = clock || Run.clock({ wall: Date.now(), us: 1e6 }),
       hall = Hall.restore({ ...snapshot, wallAt0: time.wall() - time.nowUs() / 1000 }, time.nowUs()),
       quiet: SF.HallStore = { ...store, saveCheckpoint: async () => {}, clearCheckpoint: async () => {} },
-      records = await store.records(hall.event()).catch(e => (console.error('Results could not read the records:', e), {}));
+      records = await store
+        .records(hall.event(), hall.rulebook())
+        .catch(e => (console.error('Results could not read the records:', e), {}));
     return Run.create({ hall, clock: time, store: quiet, records });
   }
 

@@ -178,6 +178,8 @@ declare namespace SF {
     /** two cars at once: the lane this is about, and (on the stage itself) both lanes */
     lane?: RallyLane;
     lanes?: RallyFrameStage[];
+    /** the key on the keyboard that times it ('': none); missing: F1 to F5, as usual */
+    key?: string;
     id: string;
     name: string;
     colour: string;
@@ -439,6 +441,8 @@ declare namespace SF {
     pbs?: () => Record<string, number>;
     championship?: () => { champ: RallyChampionship; rounds: readonly RallyRound[]; cfg?: RallyCfg; names?: Record<string, string> } | null;
     devices?: () => Record<number, RallyFrameDevice>;
+    /** the key on the keyboard that times a stage; '': it has none */
+    keyOf?: (stage: number) => string;
     pictures?: () => Record<string, string>;
     /** what the Database knows of a driver and a car, by entry */
     people?: () => Record<string, RallyFramePerson>;

@@ -597,7 +597,7 @@ const HallRunLib = (function (root: any) {
       for (const s of stages()) hint(s);
       if (!timer) timer = setInterval(opts.meter ? measured : tick, TICK_MS);
       store
-        .records(hall.event())
+        .records(hall.event(), hall.rulebook())
         .then(r => {
           if (!Object.keys(r).length) return;
           records = r;

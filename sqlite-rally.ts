@@ -1301,6 +1301,12 @@ function mergeDrivers(s: WorkingStore, from: string, into: string, name: unknown
       event.keepTogether = event.keepTogether.map(p => [...new Set(p.map(d => (d === from ? into : d)))]).filter(p => p.length > 1);
       any = true;
     }
+    // (points of a rule plugin that the Director took off are kept by driver: ruling.ts, pointsId)
+    const mine = `plugin-points:${from}:`;
+    if (event.waived?.some(w => w.startsWith(mine))) {
+      event.waived = [...new Set(event.waived.map(w => (w.startsWith(mine) ? `plugin-points:${into}:${w.slice(mine.length)}` : w)))];
+      any = true;
+    }
     return any;
   };
   for (const { id } of s.statement('SELECT id FROM rally_events WHERE instr(event,?)>0').all(JSON.stringify(from))) {

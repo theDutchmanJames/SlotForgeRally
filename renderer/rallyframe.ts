@@ -651,6 +651,7 @@ const RallyFrameLib = (function (root: any) {
         record: records.overall,
         classRecords: records.classes,
         device: src.devices?.()[d.stage] ?? null,
+        ...(src.keyOf ? { key: src.keyOf(d.stage) } : {}),
         power: d.power,
         commands: d.commands
       };

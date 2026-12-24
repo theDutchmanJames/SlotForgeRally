@@ -663,6 +663,37 @@ test('records to beat: only the ones driven on the length of the stage tonight',
   assert.equal(of(row('x', 'crossover/2/standing', 51e6, 22.4))[2][0].us, 51e6, 'a crossover: both lanes');
 });
 
+test('records to beat: with the start type of the rulebook, one per class, and never the ones of tonight', async () => {
+  const Store = require('../renderer/hall/hallstore.js'),
+    event = { id: 'tonight', stages: [{ stage: 1, id: 'q', type: 'lapLoop', laps: 3 }], overrides: {}, entries: [] },
+    rulebook = { run: { startType: 'flying' } },
+    row = (us: number, eventId: string, current: boolean, more: object = {}) => ({ stageId: 'q', variant: 'lapLoop/3/flying', us, lapM: null, classId: '', eventId, driverName: eventId, carName: 'B', wall: 0, current, ...more }),
+    asked: Any[] = [],
+    rows = [row(40e6, 'tonight', true), row(42e6, 'last month', false), row(45e6, 'last year', false), row(43e6, 'last month', true, { classId: 'classic' }), row(30e6, 'last year', true, { variant: 'lapLoop/3/standing' })]; // prettier-ignore
+  const { store } = await Store.choose(
+    new Proxy(
+      {},
+      {
+        get: (_, name) =>
+          name === 'rallyRecords'
+            ? async (o: Any) => (asked.push(o), rows)
+            : name === 'rallyStatus'
+              ? async () => ({ available: true })
+              : async () => null
+      }
+    ),
+    null
+  );
+  assert.equal(store.kind, 'app');
+  assert.deepEqual((await store.records(event, rulebook))[1].map((r: Any) => [r.classId, r.us, r.name]), [[null, 42e6, 'last month'], ['classic', 43e6, 'last month']]); // prettier-ignore
+  assert.deepEqual(asked, [{ history: true }]);
+  assert.deepEqual(
+    (await store.records(event))[1].map((r: Any) => r.us),
+    [30e6],
+    'without the rulebook it would be another way of driving'
+  );
+});
+
 test('two cars at once in Hall Control: the desk shows the lane that is chosen, both lanes run to their results (ss03)', () => {
   const stages = Demo.event(T0).stages.map((x: Any) => (x.stage === 1 ? { ...x, type: 'crossover', laps: 2, crossoverMode: 'parallel', startFinish: false, splits: 0 } : x)), // prettier-ignore
     { s, hall, go } = demo([], { event: { stages } }),
