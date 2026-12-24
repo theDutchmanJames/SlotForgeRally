@@ -140,7 +140,10 @@ test('a tie of three cars: two share the place, the third is behind them on the 
   const text = plain(P.check(b));
   assert.match(text, /A tie, partly shared Equal totals of 1:40\.00 · rulebook: first stage time decides · cars 3 and 7 share P1/);
   assert.match(text, /P1 · class P\d+ = 7 .* P1 · class P\d+ = 1\.00 on S1 1 /);
-  assert.match(plain(Rep.report(b, false)), /Tie: \S+ \S+ \(3\) and \S+ \S+ \(7\) share the place, ahead of \S+ \S+ \(1\) on the first stage time \(20\.00 vs 21\.00\)/);
+  assert.match(
+    plain(Rep.report(b, false)),
+    /Tie: \S+ \S+ \(3\) and \S+ \S+ \(7\) share the place, ahead of \S+ \S+ \(1\) on the first stage time \(20\.00 vs 21\.00\)/
+  );
 });
 
 test('final after the last run: a stored rally still offers the button, and a result the rulebook made final can be unlocked', () => {
@@ -170,7 +173,15 @@ test('the reason of a typed time stays beside the time when its undo was taken b
   const run = s.hall.runs().find((r: Any) => r.runId === 'e14@2'),
     typed = run.corrections.find((c: Any) => c.kind === 'typeTime');
   typed.undoneBy = 'u1';
-  run.corrections.push({ ...typed, id: 'u1', kind: 'undo', value: typed.id, undoes: typed.id, undoneBy: 'u2' }, { ...typed, id: 'u2', kind: 'undo', value: 'u1', undoes: 'u1', undoneBy: undefined });
-  const b = Book.make({ sc: s.scene(), audit: s.hall.audit(), runs: s.hall.runs().map((r: Any) => (r.runId === 'e14@2' ? run : r)), wall: s.clock.wall() });
+  run.corrections.push(
+    { ...typed, id: 'u1', kind: 'undo', value: typed.id, undoes: typed.id, undoneBy: 'u2' },
+    { ...typed, id: 'u2', kind: 'undo', value: 'u1', undoes: 'u1', undoneBy: undefined }
+  );
+  const b = Book.make({
+    sc: s.scene(),
+    audit: s.hall.audit(),
+    runs: s.hall.runs().map((r: Any) => (r.runId === 'e14@2' ? run : r)),
+    wall: s.clock.wall()
+  });
   assert.equal(b.noteOf(b.stageRows(2).find((r: Any) => r.entryId === 'e14')), before);
 });

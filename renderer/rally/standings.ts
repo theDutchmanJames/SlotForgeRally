@@ -595,7 +595,8 @@ const RallyStandingsLib = (function (root: any) {
           };
         }
         if (a.rule === 'fewestNotes') {
-          const notes = (id: string) => rs.filter(r => r.entryId === id && stages.includes(r.stage)).reduce((n, r) => n + (r.notes?.length || 0), 0);
+          const notes = (id: string) =>
+            rs.filter(r => r.entryId === id && stages.includes(r.stage)).reduce((n, r) => n + (r.notes?.length || 0), 0);
           const first = rows.filter(r => r.block === '').sort((x, y) => notes(x.entryId) - notes(y.entryId) || x.pos! - y.pos!)[0];
           const winners = first
             ? rows

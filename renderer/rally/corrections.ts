@@ -438,8 +438,9 @@ const RallyCorrectionsLib = (function (root: any) {
       return 'A later change builds on this one: undo that first.';
     // (voided after it was put back: without the void it counts again as it did then, also before a newer attempt)
     const back = c.kind === 'void' ? restoreOf({ ...run, corrections: run.corrections.filter(x => x !== c && x.kind !== 'undo') }) : null;
-    if (back?.value === c.attempt && !run.attempts.some(a => a.kind === 'timed' && a.n > back!.attempts! && !NOT_COUNTING.includes(a.end))) return null;
-    if ( c.kind === 'void' && run.attempts.some(a => a.kind === 'timed' && a.n > c.attempt! && !NOT_COUNTING.includes(a.end)))
+    if (back?.value === c.attempt && !run.attempts.some(a => a.kind === 'timed' && a.n > back!.attempts! && !NOT_COUNTING.includes(a.end)))
+      return null;
+    if (c.kind === 'void' && run.attempts.some(a => a.kind === 'timed' && a.n > c.attempt! && !NOT_COUNTING.includes(a.end)))
       return 'The re-run already counts: void it first, or make the old attempt count again.';
     return null;
   }

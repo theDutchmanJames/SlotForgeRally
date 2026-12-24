@@ -715,7 +715,13 @@ test('an excluded car is not called any more, and the rally ends without it; the
   assert.deepEqual(RE.openRuns(b.hall.event(), b.hall.results()).map((x: Any) => x.entryId), ['e1', 'e4']); // prettier-ignore
   if (b.hall.event().slot < 2) b.hall.nextSlot(b.ctx('Director'));
   const v = b.hall.view(b.now).desks[1];
-  assert.deepEqual([v.next, v.order], [['e1', 'e4'], ['e1', 'e4']]);
+  assert.deepEqual(
+    [v.next, v.order],
+    [
+      ['e1', 'e4'],
+      ['e1', 'e4']
+    ]
+  );
   assert.equal(b.cmd(2, 'call', { entryId: 'e7', override: true }, 'Director').error, 'Car 7 is excluded from the rally.');
   b.ok(2, 'next');
   assert.equal(b.hall.desk(2).data.entryId, 'e1');

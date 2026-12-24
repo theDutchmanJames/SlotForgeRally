@@ -389,6 +389,7 @@
     "tests/rulebookui.test.ts",
     "tests/runreview.test.ts",
     "tests/scoringexplained.test.ts",
+    "tests/seasonrules.test.ts",
     "tests/servicecard.test.ts",
     "tests/setupguide.test.ts",
     "tests/sfstage.test.ts",

@@ -338,7 +338,9 @@ const LibraryBookLib = (function (root: any) {
           return d ? [Ch.round({ ...d.event, championship: { id: champ.id, round: r.n } }, d.results, Ch.roundCfg(d.cfg, cfg), champ)] : [];
         });
       // (points per class: a table for every class of its rulebook, and for the ones the rallies had)
-      const classIds = [...new Set([...cfg.entries.classes.map(c => c.id), ...rounds.flatMap(r => r.scores.flatMap(s => s.classId || []))])];
+      const classIds = [
+        ...new Set([...cfg.entries.classes.map(c => c.id), ...rounds.flatMap(r => r.scores.flatMap(s => s.classId || []))])
+      ];
       return { champ, cfg, rounds, tables: Ch.tables(champ, rounds, cfg, classIds) };
     }
 

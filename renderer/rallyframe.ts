@@ -269,7 +269,14 @@ const RallyFrameLib = (function (root: any) {
       const rules = c.cfg || cfg,
         before = c.rounds.filter(r => r.n !== n);
       // (as it would stand if this result were final)
-      const now = [...before, { ...Ch.round({ ...event, championship: { ...event.championship, round: n } }, rs, Ch.roundCfg(cfg, rules), c.champ), n, provisional: false }];
+      const now = [
+        ...before,
+        {
+          ...Ch.round({ ...event, championship: { ...event.championship, round: n } }, rs, Ch.roundCfg(cfg, rules), c.champ),
+          n,
+          provisional: false
+        }
+      ];
       const nameOf = (id: string) => c.names?.[id] || event.entries.find(e => e.driverId === id)?.driverName || id;
       const list = (opts: { classId?: string }): SF.RallyFrameChampRow[] => {
         const old = before.length ? Ch.standings(c.champ, before, rules, opts).rows : [];
@@ -562,7 +569,9 @@ const RallyFrameLib = (function (root: any) {
               group: g,
               slot: k,
               startWall: event.startWall === null ? null : Rot.slotTimes(event, k, cfg).startWall,
-              first: Rot.orderOf(event, g, d.stage, k, cfg).filter(id => !gone.has(id)).slice(0, 2)
+              first: Rot.orderOf(event, g, d.stage, k, cfg)
+                .filter(id => !gone.has(id))
+                .slice(0, 2)
             };
         }
       const marshalOf = (x: typeof d, later: Stage['nextGroup']) =>

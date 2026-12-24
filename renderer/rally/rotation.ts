@@ -9,7 +9,8 @@ const RallyRotationLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const Rng: typeof RallyRng = typeof module !== 'undefined' ? require!('./rng.js') : root.RallyRng;
   type Cfg = Pick<SF.RallyCfg, 'groups'>;
-  type Results = readonly (Pick<SF.RallyResult, 'entryId' | 'stage' | 'status' | 'wall' | 'ahead'> & Partial<Pick<SF.RallyResult, 'made' | 'measuredUs'>>)[];
+  type Results = readonly (Pick<SF.RallyResult, 'entryId' | 'stage' | 'status' | 'wall' | 'ahead'> &
+    Partial<Pick<SF.RallyResult, 'made' | 'measuredUs'>>)[];
   const MIN = 60000;
 
   // ---- groups ----
@@ -349,7 +350,10 @@ const RallyRotationLib = (function (root: any) {
       const any = row.map(st => st !== null && cars.some(e => own.has(ranKey(e.entryId, st)) && !e.late?.ahead?.includes(st)));
       out[g.id] = row.filter((st, i): st is number => {
         if (st === null) return false;
-        return cars.every(e => gone.has(e.entryId) || done.has(ranKey(e.entryId, st)) || e.late?.later?.includes(st)) || any.slice(i + 1).some(Boolean);
+        return (
+          cars.every(e => gone.has(e.entryId) || done.has(ranKey(e.entryId, st)) || e.late?.later?.includes(st)) ||
+          any.slice(i + 1).some(Boolean)
+        );
       });
     }
     return out;
