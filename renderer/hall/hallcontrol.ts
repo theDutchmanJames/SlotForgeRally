@@ -659,7 +659,7 @@ const HallControlLib = (function (root: any) {
     finalSeen = final;
     if (!news || !page || typeof RallyOver === 'undefined') return;
     const frames = RallyFrame.create({ hall: s.hall, ...HallPeople.source(s.hall.event) }),
-      saved = new Date(s.clock.wall()).toISOString().slice(11, 16);
+      saved = T.hm(s.clock.wall());
     RallyOver.show({
       frame: () => frames.frame(s.clock.nowUs()),
       settings: typeof state !== 'undefined' ? state.settings?.rallyOver : null,

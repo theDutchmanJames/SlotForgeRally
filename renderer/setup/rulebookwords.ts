@@ -111,7 +111,7 @@ const RulebookWordsLib = (function (root: any) {
     'run.marshalButton': 'The call button at the stage, when the board has one.',
     'run.flyingStartMaxCm': 'How far before the line the car may start; racers read it.',
     'run.autoAcceptSec': '0: the desk accepts every run itself.',
-    'run.callRepeatSec': '0: a car is called once.',
+    'run.callRepeatSec': '0: a car is called once, and the penalty for late to the line is never offered.',
     'timing.dp': 'Always stored exactly, so this can change after the event.',
     'timing.display': 'Rounded: 42.315 is 42.32. Cut off: 42.315 is 42.31.',
     'timing.totals': 'As shown: the sums on the screen always add up.',
@@ -139,13 +139,14 @@ const RulebookWordsLib = (function (root: any) {
       'Season numbers: drivers keep the number they have in the championship; anybody else gets the next one after those.',
     'entries.fee': 'A tick at check-in for who has paid. No amounts, and nobody is stopped for it.',
     'entries.seasonClass': 'A car that drives in another class than before in the same championship.',
-    'penalties.lateToLineSec': 'After the car was called twice.',
+    'penalties.lateToLineSec':
+      'Offered after a car was called and the call was repeated twice, so it needs "Repeat the call after". 0: no penalty.',
     'penalties.wrongConfig': 'Found after scrutineering, such as a magnet that is back in.',
     'penalties.wrongConfigFor': 'A car that never passed a check: since the start of the rally. An undo takes back all of it.',
     'penalties.own': 'Reasons of your club, such as cutting a corner. Below zero is a bonus.',
     'penalties.plugin': 'Seconds, a bonus, max time or DNF, worked out by the rules of a plugin. The run shows each with its reason.',
     'champ.plugin': 'On top of the points of the place, each with its reason.',
-    'powerStage.points': 'For the fastest drivers on that stage, first to last.',
+    'powerStage.points': 'For the fastest drivers on that stage, first to last, with a space or a dash between them, such as 3-2-1.',
     'champ.points': 'First place first, with a space or a dash between them.',
     'champ.junior':
       'The juniors in a list of their own, with the points they have. With points per class, the points of all their classes together.',
@@ -283,7 +284,7 @@ const RulebookWordsLib = (function (root: any) {
       case 'entries':
         return `${e.classes.length ? plural(e.classes.length, 'class', 'classes') : 'No classes'} · ${e.perClassPerDriver ? plural(e.perClassPerDriver, 'car') + ' per class' : 'any number of cars'}`;
       case 'penalties':
-        return `Late to the line +${T('penalties.lateToLineSec', c.penalties.lateToLineSec)}${c.penalties.own.length ? ` · ${plural(c.penalties.own.length, 'own reason')}` : ''}${c.penalties.plugin ? ` · ${c.penalties.plugin.name}` : ''}`;
+        return `${c.penalties.lateToLineSec && c.run.callRepeatSec ? `Late to the line +${T('penalties.lateToLineSec', c.penalties.lateToLineSec)}` : 'No penalty for late to the line'}${c.penalties.own.length ? ` · ${plural(c.penalties.own.length, 'own reason')}` : ''}${c.penalties.plugin ? ` · ${c.penalties.plugin.name}` : ''}`;
       case 'awards':
         return T('awards', c.awards).replace(/^none$/, 'None');
       case 'powerStage':

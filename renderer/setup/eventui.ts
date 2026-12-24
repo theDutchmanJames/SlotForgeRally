@@ -62,7 +62,8 @@ const EventUILib = (function (root: any) {
         hardware,
         other: hall && hall.id !== e.id ? hall.name : '',
         resume: !!D.locked(),
-        season: season()?.classes
+        season: season()?.classes,
+        cars: lists.slotcars
       }),
       plan: C.plan(e, sc.cfg),
       wall: s.clock.wall(),
@@ -144,7 +145,7 @@ const EventUILib = (function (root: any) {
       p = await F.entry({ event: e, cfg: c, lists, season: s, ...(again ? { again } : {}), pairs: state.settings?.driverCars, ...(late ? { late: { missed: (g: string) => RallyEvent.missedStages(event(), g, c, D.session()!.clock.wall(), results) } } : {}) }); // prettier-ignore
     if (!p) return;
     const x = F.entryOf(
-      { ...p, no: p.no ?? RallyEvent.nextNumber(event().entries, p, c, { roster: s?.roster }) },
+      { ...p, no: p.no ?? RallyEvent.nextNumber(event().entries, p, c, { roster: s?.roster, classes: event().classes }) },
       lists,
       c,
       e.date,
@@ -191,25 +192,14 @@ const EventUILib = (function (root: any) {
     if (r) await addMany(r.rows, r.problems, cfg());
   }
   async function addMany(rows: { driverId: string; carId: string; classId: string; no?: number }[], problems: string[], c: SF.RallyCfg) {
-    let n = 0;
-    const s = season();
-    await D.change((e, who) => {
-      let ev = e;
-      n = 0;
-      for (const p of rows) {
-        const no = p.no && !ev.entries.some(x => x.no === p.no) ? p.no : RallyEvent.nextNumber(ev.entries, p, c, { roster: s?.roster }),
-          x = F.entryOf({ ...p, no }, lists, c, ev.date, F.newId(ev.entries)),
-          a = RallyEvent.addEntry(ev, { ...x, groupId: ev.groups.find(g => g.driverIds.includes(x.driverId))?.id ?? null }, c, who, { anyway: true, season: s?.classes }); // prettier-ignore
-        if ('error' in a) problems.push(`${T.nameOf(x)}, ${x.carName}: ${a.error}`);
-        else {
-          ev = a.event;
-          n++;
-          problems.push(...a.warnings.filter(w => w.includes('this season')).map(w => `Car ${x.no}: ${w}`));
-        }
-      }
-      return { event: ev };
+    let n = 0,
+      more: string[] = [];
+    await D.change(e => {
+      const r = F.addRows(e, rows, { cfg: c, lists, season: season() });
+      [n, more] = [r.added.length, r.problems];
+      return { event: r.event };
     });
-    await Dialog.alert([`${plural(n, 'entry', 'entries')} added.`, ...problems.slice(0, 12), problems.length > 12 ? `And ${problems.length - 12} more.` : ''].filter(Boolean).join('\n')); // prettier-ignore
+    await Dialog.alert(F.addedText(n, [...problems, ...more]));
   }
   async function pickRally(title: string, not = ''): Promise<Row | null> {
     const list = lists.events.filter(r => r.id !== not).sort((a, b) => String(b.date).localeCompare(String(a.date)));

@@ -123,7 +123,8 @@ const RallyEventLib = (function (root: any) {
   function checkLimits(
     entries: readonly Entry[],
     entry: Pick<Entry, 'driverId' | 'classId' | 'carId'> & { entryId?: string },
-    cfg: SF.RallyCfg
+    cfg: SF.RallyCfg,
+    classes: readonly SF.RallyClass[] = []
   ): { ok: boolean; level: 'warn' | 'block' | null; why: string[] } {
     const c = cfg.entries,
       why: string[] = [];
@@ -131,7 +132,7 @@ const RallyEventLib = (function (root: any) {
       mine = now.filter(e => e.driverId === entry.driverId);
     const over = (limit: number, n: number) => limit > 0 && n + 1 > limit;
     const nCars = (n: number) => (n === 1 ? '1 car' : `${n} cars`);
-    const cls = cfg.entries.classes.find(x => x.id === entry.classId)?.name || 'this class';
+    const cls = [...classes, ...cfg.entries.classes].find(x => x.id === entry.classId)?.name || 'this class';
     if (over(c.perClassPerDriver, mine.filter(e => e.classId === entry.classId).length))
       why.push(`A driver may enter ${nCars(c.perClassPerDriver)} in ${cls}.`);
     if (over(c.perDriver, mine.length)) why.push(`A driver may enter ${nCars(c.perDriver)}.`);
@@ -170,13 +171,21 @@ const RallyEventLib = (function (root: any) {
   }
 
   // ---- car numbers ----
+  // The place of a class for its block of numbers. The classes of the rulebook keep their place in every rally, also when one of them does not drive; the
+  // other classes of the rally come after them, and are 1, 2, 3 when none of the rulebook's drives here.
+  function blockOf(classId: string, book: readonly SF.RallyClass[], classes: readonly SF.RallyClass[]): number {
+    const known = (id: string) => book.some(c => c.id === id),
+      own = classes.filter(c => !known(c.id)),
+      list = !classes.length || classes.some(c => known(c.id)) ? [...book, ...own] : own;
+    return list.findIndex(c => c.id === classId) + 1 || list.length + 1;
+  }
   // The next free number. classBlocks: the class's place × 100 + n; season: the driver's number of the roster, else the next one after all of those. A
   // driver who is in the roster twice gets the number of this car, else of this class, else his first one that is free.
   function nextNumber(
-    entries: readonly Entry[],
+    entries: readonly Pick<Entry, 'no'>[],
     entry: { classId: string; driverId: string; carId?: string },
     cfg: SF.RallyCfg,
-    ctx: { roster?: readonly SF.RallyRosterEntry[] } = {}
+    ctx: { roster?: readonly SF.RallyRosterEntry[]; classes?: readonly SF.RallyClass[] } = {}
   ): number {
     const used = new Set(entries.map(e => e.no)),
       free = (from: number) => {
@@ -185,7 +194,7 @@ const RallyEventLib = (function (root: any) {
         return n;
       };
     if (cfg.entries.carNumbers === 'classBlocks') {
-      const block = (cfg.entries.classes.findIndex(c => c.id === entry.classId) + 1 || cfg.entries.classes.length + 1) * 100;
+      const block = blockOf(entry.classId, cfg.entries.classes, ctx.classes || []) * 100;
       const last = Math.max(block, ...entries.map(e => e.no).filter(n => n > block && n < block + 100));
       return last + 1 < block + 100 ? last + 1 : free(block + 1); // (a gap stays, until the block is full)
     }
@@ -231,11 +240,11 @@ const RallyEventLib = (function (root: any) {
   ): (Done & { entry: Entry; warnings: string[] }) | (Fail & { warnings?: string[] }) {
     if (event.state === 'final') return { error: LOCKED };
     if (entryOf(event, entry.entryId)) return { error: 'This entry is already in the event.' };
-    const no = entry.no ?? nextNumber(event.entries, entry, cfg, opts),
+    const no = entry.no ?? nextNumber(event.entries, entry, cfg, { ...opts, classes: event.classes }),
       num = checkNumber(event.entries, no);
     if ('error' in num) return num;
     const warnings: string[] = [];
-    const limits = checkLimits(event.entries, entry, cfg);
+    const limits = checkLimits(event.entries, entry, cfg, event.classes);
     if (limits.level === 'block') return { error: limits.why.join(' ') };
     warnings.push(...limits.why);
     const cls = event.classes.find(c => c.id === entry.classId);

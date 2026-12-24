@@ -109,6 +109,13 @@ const RulebookUILib = (function (root: any) {
     while (list.some(x => x.id === start + n)) n++;
     return start + n;
   };
+  // A list of numbers as it is typed: 25-20-16, 25 20 16, or 25,20,16. A comma in a number (2,5) is a decimal sign only when the numbers are kept apart by
+  // something else.
+  function numbersOf(typed: unknown): number[] {
+    const text = String(typed),
+      list = !/[^\d.,]/.test(text.trim()) || /\d,\d+,\d/.test(text);
+    return (text.match(list ? /\d+(?:\.\d+)?/g : /\d+(?:[.,]\d+)?/g) || []).map(x => Number(x.replace(',', '.')));
+  }
   // the value of a rule after `name` (path, or path|part) was set
   function setRule(values: Values, name: string, typed: any, refs: Refs): Values {
     // any: what the control holds -- prettier-ignore
@@ -123,7 +130,7 @@ const RulebookUILib = (function (root: any) {
       const x = namesFor(path, now).find(y => y.id === typed);
       v = x ? { id: x.id, name: x.name } : null;
     } else if (f.type === 'numbers' && !f.length && !at)
-      v = (String(typed).match(/\d+(?:[.,]\d+)?/g) || []).map(x => Number(x.replace(',', '.'))).slice(0, 60); // prettier-ignore
+      v = numbersOf(typed).slice(0, 60);
     else if ((path === 'awards' || path === 'control.checklist') && at) {
       const [i, key] = at.split('.'),
         list = structuredClone(now),
@@ -184,6 +191,11 @@ const RulebookUILib = (function (root: any) {
   }
   const changedOf = (v: Pick<View, 'values' | 'base'>) => new Set(Rules.SCHEMA.filter(f => !same(v.values[f.path], v.base[f.path])).map(f => f.path)); // prettier-ignore
   const only = (v: View, list: SF.RallyRuleField[]) => (v.stage ? list.filter(f => f.stage) : list);
+  // what another rule does to this one ('' : nothing)
+  const warnOf = (path: string, values: Values) =>
+    path === 'penalties.lateToLineSec' && values[path] && !values['run.callRepeatSec']
+      ? 'Never offered now: "Repeat the call after" (under Start and run) is 0, so a car is called once.'
+      : '';
   // own: another control or hint for this rule, or a line under it (HTML)
   function rowOf(v: View, f: SF.RallyRuleField, own: { control?: string; hint?: string; under?: string } = {}): string {
     if (Plug.has(f.path)) own = { control: Plug.control(f.path, v.values[f.path], v.readOnly), under: Plug.under(f.path, v.values[f.path], v.readOnly), ...own }; // prettier-ignore
@@ -202,7 +214,7 @@ const RulebookUILib = (function (root: any) {
         ].includes(f.path) || f.type === 'enums';
     return K.row(f.label, own.hint ?? W.HINTS[f.path] ?? '', own.control ?? control(f, v.values[f.path], v.refs, v.readOnly), {
       cls: `${under ? 'ss-sub' : ''}${diff ? ' ru-diff' : ''}${wide ? ' ru-wide' : ''}`,
-      under: (own.under || '') + (diff ? `<span class="ru-was">${esc(v.baseName)}: ${esc(Rules.valueText(f.path, v.base[f.path]))}${v.readOnly ? '' : ` <button type="button" class="rq-link" data-do="reset" data-id="${esc(f.path)}">Reset</button>`}</span>` : '') // prettier-ignore
+      under: (own.under || '') + ((w: string) => (w ? `<span class="ss-desc ru-amb">${esc(w)}</span>` : ''))(warnOf(f.path, v.values)) + (diff ? `<span class="ru-was">${esc(v.baseName)}: ${esc(Rules.valueText(f.path, v.base[f.path]))}${v.readOnly ? '' : ` <button type="button" class="rq-link" data-do="reset" data-id="${esc(f.path)}">Reset</button>`}</span>` : '') // prettier-ignore
     });
   }
   function rulesHtml(v: View): string {
