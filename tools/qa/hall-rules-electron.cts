@@ -31,7 +31,7 @@ if (!process.versions.electron) {
   process.env.LOCALAPPDATA = path.join(data, 'local');
   app.disableHardwareAcceleration();
   const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-  const timer = setTimeout(() => (console.error('Hall rules: too slow'), app.exit(2)), 280000);
+  const timer = setTimeout(() => (console.error('Hall rules: too slow'), app.exit(2)), 520000);
   let done = false;
   app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => {
     const errors: string[] = [];
@@ -263,6 +263,8 @@ if (!process.versions.electron) {
         await until(() => js(phone, `return document.querySelector('.lp-first [data-was="start"]')?.getAttribute('aria-pressed')==='true';`), 'the phone shows it'); // prettier-ignore
         assert.ok(await run(`return HallControl.session().hall.audit().some(a=>a.action==='startWas'&&a.by==='Director (phone)');`), 'the audit trail'); // prettier-ignore
         await shot('14-phone-first-said', phone);
+        // ---- a small phone: no button moves through whole runs ----
+        await require('./fixtures/phone-still.cts').still({ js, run, until, click, shot, phone });
         phone.destroy();
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log('HALL RULES PASS: ' + out);

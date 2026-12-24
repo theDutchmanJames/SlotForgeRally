@@ -7,7 +7,8 @@
 // A car that left before the green and is on the start line again sooner after it than any car can drive a lap (rc.freeUs) was put back: that crossing is its
 // start ('startAgain'), not a lap. What a person says about it goes first (begin.early). The jump start itself stays what it was. Later than that it counts
 // as a lap, but a car that was put back can also leave late: the run then has the flag 'lapAfterEarly' until a person says which of the two it was. From
-// point to point no lap can be meant: nothing is asked there.
+// point to point no lap can be meant, and with the clock from the green it makes no difference: nothing is asked there. With the clock from the departure
+// it does (the time runs from the green, or from that crossing): the flag 'againAfterEarly', and begin.early 'lap' then says that it was not its start.
 // Lap stages, standing behind the line: the first crossing after the green is the departure, but when it comes so late that the car can have driven a lap
 // by then (lateAfter), it may as well be that lap and the start beam missed the car. The run then has the flag 'lateStart' until a person says which of
 // the two it was (begin.early); until then it counts as the departure.
@@ -136,7 +137,7 @@ const RallyCrossingsLib = (function (root: any) {
             count();
             return 'startAgain';
           }
-          if (!begin.early && rc.kind !== 'p2p') flags.add('lapAfterEarly');
+          if (!begin.early && (rc.kind !== 'p2p' || rc.clockFrom === 'departure')) flags.add(rc.kind === 'p2p' ? 'againAfterEarly' : 'lapAfterEarly'); // prettier-ignore
         }
         if (startUs === null) {
           // (timed from the departure, but the car was never seen leaving: from the green)

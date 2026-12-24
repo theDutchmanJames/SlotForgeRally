@@ -368,7 +368,8 @@ const RallyCorrectionsLib = (function (root: any) {
         if (value) {
           if (!given(c.reason)) return { error: 'Give a reason.' };
           // (after a departure before the green the crossing after it is in question, else a late first one)
-          const late = a.early || a.startWas || before.timing.flags.some(f => f === 'lateStart' || f === 'lapAfterEarly');
+          const late =
+            a.early || a.startWas || before.timing.flags.some(f => f === 'lateStart' || f === 'lapAfterEarly' || f === 'againAfterEarly');
           if ((!late && after.timing.flags.includes('startAfterEarly') !== (value === 'start')) || JSON.stringify(before.timing) === JSON.stringify(after.timing)) return { error: 'That is how it counts already.' }; // prettier-ignore
           if (after.timing.end === 'open') return { error: `With that crossing as ${value === 'start' ? 'the start' : 'a lap'} the run has no finish: type its time, or let the car run again.` }; // prettier-ignore
         }
