@@ -142,7 +142,10 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await run(`const t=performance.now(); Fake.pass('B','GPIO 34',t); Fake.pass('B','GPIO 32',t+900);`);
       await wait(250);
       await click('[data-sh-swap]', 400);
-      assert.equal(await run(`return state.settings.stageSources['harbour-sprint'].roles.find(r=>r.role==='finish').input`), 'GPIO 35');
+      // (the change is stored first: a busy computer takes longer than the click waits)
+      const finish = () => run(`return state.settings.stageSources['harbour-sprint'].roles.find(r=>r.role==='finish').input`);
+      for (let i = 0; i < 100 && (await finish()) !== 'GPIO 35'; i++) await wait(100);
+      assert.equal(await finish(), 'GPIO 35');
       await run(`state.settings=await api.setSettings({stageSources:StageSources.assign(state.settings,StageSources.stages()[4],{roles:StageSources.suggest(StageSources.stages()[4],Devices.get('board:B'),state.settings)})});`);
       // a stage by its key
       await run(`state.settings=await api.setSettings({stageSources:StageSources.assign(state.settings,StageSources.stages()[0],{device:'keyboard'})});StageHwView.startTest('forest-loop');`);

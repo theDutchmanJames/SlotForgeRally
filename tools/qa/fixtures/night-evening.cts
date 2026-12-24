@@ -177,6 +177,8 @@ async function play(x: Any) {
   await press('Withdraw');
   await closed();
   await has('Withdrawn');
+  // (which stages that car had driven by then depends on the evening: 22 cars on 5 stages, without the five runs of the no-show and what this car did not drive)
+  night.runs = 22 * 5 - 5 - (5 - (await run(`return Night.s().hall.results().filter(r=>r.status&&r.entryId==='${night.withdrawn}').length;`)));
   await shot('14-withdrawn');
   await h.back();
   say('the rest of slot 2');

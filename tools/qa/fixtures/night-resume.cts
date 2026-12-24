@@ -32,8 +32,8 @@ async function play(x: Any) {
   await wait(1500);
   await shot('3-last-car');
   await shot('4-tv', live[0]);
-  // 22 cars on 5 stages, without the five runs of the no-show and the three that the withdrawn car did not drive
-  assert.deepEqual(await run(`const s=Night.s(),v=s.scene(1).view;return [s.hall.event().state,v.runsDone,v.runsLeft];`), ['provisional', 102, 0]);
+  assert.ok(night.runs > 100 && night.runs < 105, `the withdrawn car had driven one to four stages: ${night.runs}`);
+  assert.deepEqual(await run(`const s=Night.s(),v=s.scene(1).view;return [s.hall.event().state,v.runsDone,v.runsLeft];`), ['provisional', night.runs, 0]);
   await has('Every run has a result');
 }
 module.exports = { play };
