@@ -270,7 +270,10 @@ test('the slowest lights of the rulebook: the green comes when the engine expect
   for (const reds of [0, 1, 5, 6, 10])
     for (const intervalMs of [200, 3000])
       for (const delayMs of [0, 5000]) {
-        const st = Boards.startFor({ type: 'lapLoop', startType: 'standing' }, { schedule: { reds, intervalMs, delayMs }, onJump: 'abort' });
+        const st = Boards.startFor(
+          { type: 'lapLoop', startType: 'standing' },
+          { schedule: { reds, intervalMs, delayMs }, onJump: 'abort' }
+        );
         assert.equal((Math.max(0, st.reds - 1) * st.stepMs + st.holdMs) * 1000, Lights.greenUs({ reds, intervalMs, delayMs }));
         assert.ok(K.C.start(1, st).includes(` ${st.stepMs} ${st.holdMs} `), 'nothing cut off on the way');
       }
