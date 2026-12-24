@@ -335,9 +335,11 @@ const LibraryBookLib = (function (root: any) {
           const has = given.find(g => g.n === r.n);
           if (has) return [has];
           const d = digests.find(x => x.event.id === r.eventId);
-          return d ? [Ch.round({ ...d.event, championship: { id: champ.id, round: r.n } }, d.results, cfg, champ)] : [];
+          return d ? [Ch.round({ ...d.event, championship: { id: champ.id, round: r.n } }, d.results, Ch.roundCfg(d.cfg, cfg), champ)] : [];
         });
-      return { champ, cfg, rounds, tables: Ch.tables(champ, rounds, cfg) };
+      // (points per class: a table for every class of its rulebook, and for the ones the rallies had)
+      const classIds = [...new Set([...cfg.entries.classes.map(c => c.id), ...rounds.flatMap(r => r.scores.flatMap(s => s.classId || []))])];
+      return { champ, cfg, rounds, tables: Ch.tables(champ, rounds, cfg, classIds) };
     }
 
     const out = { now, message: src.message || '', unreal: src.unreal || [], digests, runs, entries, records: src.records, tracks: src.tracks || [], current, figures, record, recordsOf, history, lapNow, lengths, variants, stageStats, bestOf, want, bests, oldName, entriesOf, perStage, tonight, championship }; // prettier-ignore

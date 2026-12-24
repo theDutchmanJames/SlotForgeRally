@@ -296,11 +296,12 @@ const ResultsBookLib = (function (root: any) {
     const champ = () =>
       once('champ', () => {
         const c = src.championship,
-          at = event.championship;
-        if (!at || !c || (imaginary && !c.champ.simulated)) return null;
+          n = roundNo;
+        if (!c || n === null || (imaginary && !c.champ.simulated)) return null;
         const rules = c.cfg || cfg,
-          round = { ...Ch.round(event, results, rules, c.champ), n: at.round, provisional: false },
-          rounds = [...c.rounds.filter(r => r.n !== at.round), round],
+          at = { ...event, championship: { id: event.championship!.id, round: n } },
+          round = { ...Ch.round(at, results, Ch.roundCfg(cfg, rules), c.champ), n, provisional: false },
+          rounds = [...c.rounds.filter(r => r.n !== n), round],
           tables = Ch.tables(c.champ, rounds, rules, event.classes.map(x => x.id)); // prettier-ignore
         const names = new Map(event.entries.map(e => [e.driverId, T.nameOf(e)]));
         // (the other rounds with a result that is not final: their points are shown and not added, and every table, picture and file says so)
@@ -312,7 +313,7 @@ const ResultsBookLib = (function (root: any) {
         return {
           champ: c.champ,
           cfg: rules,
-          n: at.round,
+          n,
           round,
           open,
           openText: !open.length ? '' : open.length > 1 ? `Rounds ${list} are not final yet: their points are shown, and count when the results are published.` : `Round ${list} is not final yet: its points are shown, and count when its result is published.`, // prettier-ignore
@@ -329,13 +330,15 @@ const ResultsBookLib = (function (root: any) {
         };
       });
 
+    /** the round of the championship this rally is now (null: none, or no more; without the championship at hand: the one it started as) */
+    const roundNo = src.championship ? Ch.roundNo(src.championship.champ, event) : (event.championship?.round ?? null);
     const published = () => src.audit.filter(a => a.action === 'publish').pop() || null;
     const unlocks = () => src.audit.filter(a => a.action === 'unlock');
     // a name for a file: 'Winter Stages – Club Night 3 – results (provisional)'
     const fileName = (what: string) =>
       `${event.name} – ${what}${isFinal ? '' : ' (provisional)'}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').slice(0, 120); // eslint-disable-line no-control-regex -- prettier-ignore
 
-    return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, stageWins, champ, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, imaginary, partial, notYet, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
+    return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, stageWins, champ, roundNo, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, imaginary, partial, notYet, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
   }
   const juniors = (event: SF.RallyEvent) => event.entries.some((e: Entry) => e.tags.includes('junior'));
   // the other driver tags of a rally

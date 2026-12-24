@@ -357,12 +357,12 @@ const RallyHallLib = (function (root: any) {
         for (const x of here) toldLeft.add(`${stage}|${x.entryId}`);
         for (const g of new Set(here.map(x => x.group))) o.notices.push({ kind: 'notCalled', stage, entryIds: here.filter(x => x.group === g).map(x => x.entryId), ...(g ? { group: g } : {}) }); // prettier-ignore
       }
-      finalByRule();
       checkedVersion = version;
       return o;
     }
     // "The result is final after the last run": the rally becomes final by itself when nothing stands in the way and the protest time is over. Not while a
-    // desk still has a car or waits for one, and not after an unlock: then the Director says when it is right again (Event.unlock).
+    // desk still has a car or waits for one, and not after an unlock: then the Director says when it is right again (Event.unlock). Only the clock does it
+    // (tick), so a rally that was closed before that, and is corrected on the Results page, waits for the Director too.
     function finalByRule(): void {
       if (context !== 'event' || event.state !== 'provisional' || !walled || desks.some(d => d.data.entryId)) return;
       const ctx = { nowUs, wall: wallAt(nowUs), by: 'System' };

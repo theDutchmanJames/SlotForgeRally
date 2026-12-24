@@ -264,11 +264,12 @@ const RallyFrameLib = (function (root: any) {
       c: ReturnType<NonNullable<SF.RallyFrameSource['championship']>>
     ): Frame['champ'] {
       if (!c || !event.championship || (Ev.imaginary(event, rs) && !c.champ.simulated)) return null; // (a rally with imaginary cars never counts for a real one)
-      const n = event.championship.round,
-        rules = c.cfg || cfg,
+      const n = Ch.roundNo(c.champ, event);
+      if (n === null) return null;
+      const rules = c.cfg || cfg,
         before = c.rounds.filter(r => r.n !== n);
       // (as it would stand if this result were final)
-      const now = [...before, { ...Ch.round(event, rs, rules, c.champ), n, provisional: false }];
+      const now = [...before, { ...Ch.round({ ...event, championship: { ...event.championship, round: n } }, rs, Ch.roundCfg(cfg, rules), c.champ), n, provisional: false }];
       const nameOf = (id: string) => c.names?.[id] || event.entries.find(e => e.driverId === id)?.driverName || id;
       const list = (opts: { classId?: string }): SF.RallyFrameChampRow[] => {
         const old = before.length ? Ch.standings(c.champ, before, rules, opts).rows : [];

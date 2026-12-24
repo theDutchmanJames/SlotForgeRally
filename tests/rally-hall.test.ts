@@ -817,12 +817,15 @@ test('final after the last run: at once without a protest time; not while a prot
     }
     return b;
   };
-  assert.equal(night({ results: { finalAfter: 'lastRun', protestMin: 0 } }).hall.event().state, 'final');
+  const none = night({ results: { finalAfter: 'lastRun', protestMin: 0 } });
+  none.wait(1.1);
+  assert.equal(none.hall.event().state, 'final');
   const b = night({ results: { finalAfter: 'lastRun', protestMin: 1 } });
   b.hall.change((e: Any) => ({ event: { ...e, protests: [{ id: 'p', text: 'x', open: true }] } }), b.ctx('Director'));
   b.wait(120);
   assert.equal(b.hall.event().state, 'provisional');
   b.hall.change((e: Any) => ({ event: { ...e, protests: [{ id: 'p', text: 'x', open: false }] } }), b.ctx('Director'));
+  b.wait(1.1);
   assert.equal(b.hall.event().state, 'final');
   const d = night({ results: { protestMin: 1 } });
   d.wait(600);

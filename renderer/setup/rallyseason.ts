@@ -36,7 +36,7 @@ const RallySeasonLib = (function (root: any) {
       const x = r.eventId ? await read(r.eventId) : null;
       if (!x || !['running', 'provisional', 'final'].includes(x.event.state)) continue;
       const own = Rules.resolve(x.rulebook, x.event.overrides).cfg;
-      out.push({ ...Ch.round({ ...x.event, championship: { id: champ.id, round: r.n } }, x.runs, { ...own, champ: cfg.champ, powerStage: cfg.powerStage }, champ), n: r.n }); // prettier-ignore
+      out.push({ ...Ch.round({ ...x.event, championship: { id: champ.id, round: r.n } }, x.runs, Ch.roundCfg(own, cfg), champ), n: r.n }); // prettier-ignore
     }
     return out;
   }

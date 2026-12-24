@@ -25,6 +25,25 @@ const RallyChampLib = (function (root: any) {
   const isGuest = (champ: Pick<SF.RallyChampionship, 'roster'> | null, driverId: string, n: number) =>
     !!champ?.roster.length && !champ.roster.some(r => r.driverId === driverId && r.from <= n);
 
+  // ---- which rules, which round ----
+  /**
+   * The settings a round is worked out with: a rally is driven by its own rules (max time, what a DNF counts, the game systems ...), and gives the points
+   * and has the power stage of the championship. The tables of the season go by the championship's settings alone.
+   */
+  const roundCfg = (own: Cfg, season: Pick<Cfg, 'champ' | 'powerStage'>): Cfg => ({ ...own, champ: season.champ, powerStage: season.powerStage }); // prettier-ignore
+  /**
+   * The round this rally is now. The rally keeps the number it had when it started; the rounds of the championship can have moved since, or this one was
+   * taken out, or its place was given to another rally (null: it is no round any more).
+   */
+  function roundNo(champ: Pick<SF.RallyChampionship, 'rounds'>, event: Pick<SF.RallyEvent, 'id' | 'championship'>): number | null {
+    const at = event.championship;
+    if (!at) return null;
+    const own = champ.rounds.find(r => !!r.eventId && r.eventId === event.id);
+    if (own) return own.n;
+    const there = champ.rounds.find(r => r.n === at.round);
+    return there && !there.eventId ? there.n : null;
+  }
+
   // ---- one round (§8.1) ----
   function round(
     event: SF.RallyEvent,
@@ -342,7 +361,7 @@ const RallyChampLib = (function (root: any) {
     };
   }
 
-  const api = { isGuest, round, drop, standings, teams, tables, tagLabel };
+  const api = { isGuest, roundCfg, roundNo, round, drop, standings, teams, tables, tagLabel };
   root.RallyChamp = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;
