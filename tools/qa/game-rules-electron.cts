@@ -162,12 +162,24 @@ if (!process.versions.electron) {
           assert.equal(rows.length, 1);
           assert.deepEqual([rows[0].card.tyres, rows[0].card.fuelL, rows[0].card.repair], ['snow', 21, ['gearbox']]);
           const file = path.join(data, 'service-rows.json'),
-            all = JSON.stringify(await stored());
+            all = await stored();
           if (step === 'keep') {
-            fs.writeFileSync(file, all);
+            // (the rally goes on where it was when the app stopped: a car can stand at a stage already. Closing the rally lets it go. When it never made an
+            // attempt after its last service, that service is open again: the car can still choose, so what the automatic service made of it goes)
+            const open: string[] = await run(
+              `const h=HallControl.session().hall,x={event:h.event(),cfg:h.cfg(),results:h.results(),called:(id,n)=>h.runs().some(r=>r.runId===id+'@'+n&&r.attempts.length>0)};return x.event.entries.flatMap(e=>RallyGame.stopsOf(x,e.entryId).filter(t=>t.state==='open'&&!t.own).map(t=>e.entryId+'@'+t.loop));`
+            );
+            const kept = all.filter((r: Any) => !(r.card.auto && open.includes(r.entryId + '@' + r.loop)));
+            console.log('services that open again:', all.length - kept.length);
+            assert.ok(all.length - kept.length <= 5, 'at most the cars that stood at the five stages');
+            fs.writeFileSync(file, JSON.stringify(kept));
             await run('await HallControl.session().saved();await HallControl.close();');
           } else {
-            assert.equal(all, fs.readFileSync(file, 'utf8'), 'the same service rows after the app was closed and started again');
+            assert.equal(
+              JSON.stringify(all),
+              fs.readFileSync(file, 'utf8'),
+              'the same service rows after the app was closed and started again'
+            );
             console.log(`car ${at.entryId} after loop ${at.loop}: the same card, ${rows[0].minutes} minutes, ${rows[0].lateMin} late`);
             await run('await HallControl.close();');
           }
