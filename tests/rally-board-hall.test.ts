@@ -667,7 +667,9 @@ test('hall stop: every board stage without power, and an aborted countdown can s
 const RESTART = { restartsAllowed: 1, maxTimeSec: 20 };
 test('a restart of a standing start: from the run, a run the Director ended, and a max time only the engine knows', () => {
   for (const how of ['Running', 'DNF', 'MaxTime'] as const) {
-    const t = rig({ run: { ...RESTART, power: { mode: 'countdown', cutAt: 'finishAndMax', cutOnJump: true, boardMaxCut: how !== 'MaxTime' } } });
+    const t = rig({
+      run: { ...RESTART, power: { mode: 'countdown', cutAt: 'finishAndMax', cutOnJump: true, boardMaxCut: how !== 'MaxTime' } }
+    });
     t.call(2, 7);
     t.press(2, 'start');
     t.wait(0.1);
@@ -759,4 +761,66 @@ test('the power always on: a track that lost it has it again for the next car, w
   t.call(2, 10);
   goes(t, 'after a restart of the board');
   t.clean();
+});
+
+// ---- a page that stands still ----
+test('the page stands still for 7 s around the finish: the same time, every crossing once, and no word of a restart', () => {
+  for (const [from, still] of [
+    [9, 7],
+    [9.13, 6.5],
+    [11.9, 7],
+    [9.4, 20]
+  ]) {
+    // prettier-ignore
+    const t = rig();
+    t.call(2, 7);
+    t.press(2, 'start');
+    t.wait(0.1);
+    t.drive(2, [['start', 0.2], ['split1', 5], ['split2', 9], ['finish', 14]]); // prettier-ignore
+    while (t.state(2) !== 'Running') t.wait(0.01);
+    t.wait(from);
+    t.freeze(true);
+    t.wait(still);
+    t.freeze(false);
+    t.wait(3);
+    assert.equal(t.state(2), 'Finished', `${still} s`);
+    near(t.time(2, 7), 14 * SEC, 5, `${from} s, for ${still} s`);
+    assert.equal(t.attempt(2, 7).raw.length, 4);
+    assert.equal(t.boards[0].link.boot, 1);
+    assert.ok(!t.hints.some(h => ['restart', 'runLost'].includes(h.kind)));
+    t.wait(8);
+    assert.equal(t.boards[0].link.boot, 1, 'nor later');
+    t.clean();
+  }
+});
+test('a board that really restarts while the page stands still is found', () => {
+  const t = rig();
+  t.call(2, 7);
+  t.press(2, 'start');
+  t.wait(9);
+  t.freeze(true);
+  t.wait(3);
+  t.sim(2).start();
+  t.wait(5);
+  t.freeze(false);
+  t.wait(1);
+  assert.deepEqual(t.hints.filter(h => h.kind === 'runLost').map(h => h.stage), [2]); // prettier-ignore
+  assert.equal(t.boards[0].link.boot, 2);
+  t.sim(2).beam(2, 'finish', true);
+  const at = t.us();
+  t.wait(0.1);
+  near(t.attempt(2, 7).raw.at(-1).tUs, at, 5000, 'on the clock of the new start');
+});
+test('a car that is put on the line in the moment before Start is no jump', () => {
+  const t = rig();
+  t.call(2, 7);
+  t.sim(2).beam(2, 'start', true);
+  t.press(2, 'start'); // (the board has seen the car, the app has not heard of it yet)
+  t.wait(0.5);
+  t.sim(2).beam(2, 'start', false);
+  assert.equal(t.state(2), 'Countdown');
+  t.drive(2, P2P);
+  t.wait(33);
+  assert.equal(t.state(2), 'Finished');
+  near(t.time(2, 7), 26.31 * SEC, 5);
 });

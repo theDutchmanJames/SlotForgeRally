@@ -222,6 +222,18 @@ declare namespace SF {
     /** the last layout it had: to put back after an update that lost it */
     layout?: RallyBoardLayout;
   }
+  /** where a link with a board stopped, for the next link with the same board */
+  interface RallyBoardMemory {
+    boot: number;
+    /** the last event that came in order */
+    seq: number;
+    /** the board's clock at its last tick (us), and when that came (ms) */
+    tick: number;
+    at: number;
+    /** the slots that were armed or running */
+    busy: number[];
+    ppm?: number;
+  }
   /** a board as the pages list it */
   interface RallyBoardInstance {
     /** the uid, or 'new:<n>' while the board has none */

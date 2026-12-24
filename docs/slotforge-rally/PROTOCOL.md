@@ -281,7 +281,10 @@ Other outcomes:
   minutes; its slope is the board's error. The app has a first value after 20 s, a good one (a few ppm) after 2 minutes, and keeps it with the uid for the next day.
 - Every event of one run is put on the PC clock with the same offset and rate, taken at the run's first event. So a stage time is the board's own difference times its
   rate, without USB delays. `max` is converted to board milliseconds.
-- The tick time going backwards, or a HELLO nobody asked for, is a restart.
+- The tick time going backwards, a HELLO nobody asked for, or two `K` in a row with an older number than the last event, is a restart. A tick that is only late is not: a
+  page that stood still reads everything at once. Ticks more than 1 s late are left out of the offset, and only a lateness over 5 s that stays for 4 s means another clock.
+- When the port was closed, the app remembers for 10 minutes where it was with the board (by uid). If the board's clock went on like the PC's, it is the same boot, and
+  the app asks for what it missed with `RE`; else the runs on it are told as lost.
 
 Targets, still to be measured on real boards: an edge on a fast pin within 60 µs (30 µs on an ESP32), a stage time of 120 s within 3 ms (5 ms on an Uno or Nano).
 
@@ -349,4 +352,4 @@ again as if they came in commands.
    `TEST … CD` shows its green for 1 s; `F` reports are looked at every 2 ms; `I finder off`.
 9. **`uid`** can be set once. Another needs `FORGET ALL`.
 10. **Two cars at once** (2026-12-23): a slot for each lane, section 7. No new line in the protocol, no new sketch.
-11. **Sketch 1.0.1** (2026-12-24): `holdMs` goes up to 20000. Ten reds 3 s apart need 20 s after the fifth lamp; before, the green came up to 10 s early.
+11. **Sketch 1.0.1** (2026-12-24): `holdMs` goes up to 20000. Ten reds 3 s apart need 20 s after the fifth lamp; before, the green came up to 10 s early. The app's side of a restart, a late tick and a closed port: section 8.

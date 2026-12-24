@@ -598,14 +598,19 @@ const RallyLinkLib = (function (root: any) {
     const KEEP_MS = 600000,
       BUCKET_MS = 30000,
       FIRST_MS = 20000,
-      SURE_MS = 120000;
+      SURE_MS = 120000,
+      LATE_MS = 1000, // (a tick that comes later than this waited somewhere: it says nothing about the offset)
+      STAYS_MS = 4000,
+      OTHER_MS = 5000;
     let pts: { x: number; d: number }[] = [],
       base = 0, // (the d of the first tick: the fit works on small numbers)
       x0 = 0,
       slope = o.ppm ? -o.ppm / (1e6 + o.ppm) : 0,
       sure = false,
       fitted = false,
-      fitAt = 0;
+      fitAt = 0,
+      lastX = 0,
+      late: { from: number; low: number } | null = null; // since when every tick is late, and by how much at least
     const correct = o.correct !== false;
     const line2 = (p: { x: number; d: number }[]) => {
       const n = p.length,
@@ -641,22 +646,25 @@ const RallyLinkLib = (function (root: any) {
       fitted = true;
       sure = span >= SURE_MS;
     }
-    const rest = () => {
-      const last = pts.slice(-20),
-        k = correct ? slope : 0;
-      return Math.min(...last.map(p => p.d - k * p.x));
-    };
+    const rest = (k = correct ? slope : 0) => Math.min(...pts.slice(-20).map(p => p.d - k * p.x));
     return {
-      // a tick (board us) arrived at the PC time arrival (ms); true when the board's clock started again
+      // a tick (board us) arrived at the PC time arrival (ms); true when the board's clock started again: its time went back. One that is only late waited on
+      // the way (a page that stood still reads a whole queue at once) and changes nothing, unless the lateness stays: then the clock is another one
       tick(boardUs: number, arrival: number) {
-        const x = boardUs / 1000,
-          prev = pts[pts.length - 1];
-        let again = false;
-        if (prev && (x - x0 < prev.x || arrival - x - base - (prev.d + slope * (x - x0 - prev.x)) > 5000)) {
-          pts = [];
-          again = true;
+        const x = boardUs / 1000;
+        let again = pts.length > 0 && x < lastX;
+        lastX = x;
+        if (pts.length && !again) {
+          const by = arrival - x - base - slope * (x - x0) - rest(slope);
+          if (by <= LATE_MS) late = null;
+          // (a queue that empties: every tick is less late than the one before)
+          else if (!late || by < late.low - 50) late = { from: arrival, low: by };
+          if (late && arrival - late.from < STAYS_MS) return false;
+          again = !!late && by > OTHER_MS;
         }
+        if (again) pts = [];
         if (!pts.length) {
+          late = null;
           base = arrival - x;
           x0 = x;
           fitAt = 0;
@@ -673,6 +681,7 @@ const RallyLinkLib = (function (root: any) {
       // (the rate belongs to the board: it stays)
       reset() {
         pts = [];
+        late = null;
       },
       // the rate as measured on another day (before this one is measured)
       seed(ppm: number) {
@@ -767,8 +776,12 @@ const RallyLinkLib = (function (root: any) {
       ticksSinceHello = 0,
       lastSeq = 0,
       seqKnown = false,
-      lastTick = 0, // (the board's clock at its last tick)
-      unsure: { lost: number[]; wait: any[] } | null = null, // the port was closed and open again: is it the same boot? any: parsed messages
+      lastTick = 0, // (the board's clock at its last tick, and when that came)
+      lastTickAt = 0,
+      behind = 0, // (how often in a row the board named an older event as its last)
+      before: number[] = [], // (the slots that were busy when the port was closed, until its numbers say that it is the same boot)
+      // the port was closed and open again: is it the same boot? The first tick tells, by the last one of before (tick, at). any: parsed messages
+      unsure: { lost: number[]; wait: any[]; tick: number; at: number } | null = null,
       gap: { at: number; tries: number; to: number; got: Map<number, any> } | null = null, // any: parsed event messages
       pingAt = 0;
     const L = {
@@ -823,7 +836,7 @@ const RallyLinkLib = (function (root: any) {
         read = lineReader();
         if (!on) {
           // (the numbers stay: a board that did not restart, an ESP32, sends what was missed. Its first tick tells)
-          if (seqKnown) unsure = { lost: unsure ? unsure.lost : busySlots(), wait: [] };
+          if (seqKnown) unsure = unsure ? { ...unsure, wait: [] } : { lost: busySlots(), wait: [], tick: lastTick, at: lastTickAt };
           gap = null;
           L.ready = false;
           L.version = null;
@@ -835,6 +848,22 @@ const RallyLinkLib = (function (root: any) {
           dump = null;
           clock.reset();
         } else L.send(C.hello());
+      },
+      // what a new link needs to go on where this one stopped (a port that is found again gets a link of its own); null: nothing was heard yet
+      memory: (): SF.RallyBoardMemory | null =>
+        seqKnown
+          ? { boot: L.boot, seq: lastSeq, tick: unsure ? unsure.tick : lastTick, at: unsure ? unsure.at : lastTickAt, busy: unsure ? unsure.lost : busySlots(), ...(clock.known() || clock.sure() ? { ppm: clock.ppm() } : {}) } // prettier-ignore
+          : null,
+      // on a new link, at the board's hello: it is the board of that memory. When it kept running, it sends what was missed; else its runs are lost
+      resume(m: SF.RallyBoardMemory) {
+        const now = lastTickAt ? { tick: lastTick, at: lastTickAt } : null;
+        if (m.ppm !== undefined) clock.seed(m.ppm);
+        L.boot = m.boot;
+        lastSeq = m.seq;
+        seqKnown = true;
+        gap = null;
+        unsure = { lost: m.busy, wait: [], tick: m.tick, at: m.at };
+        if (now) known(now.tick, now.at);
       },
       // the port lost bytes: what is left of the line before and of the one after is no line together. The numbers tell which events are missing
       broken() {
@@ -1010,11 +1039,23 @@ const RallyLinkLib = (function (root: any) {
 
     // ---- receiving ----
     const busySlots = () => L.slots.filter(s => s && ['armed', 'countdown', 'running'].includes(s.state)).map(s => s!.slot);
+    // the first tick after the port was closed: the same boot when the board's clock went on like the PC's. One that started again is behind by all it had
+    // counted before (and by the time it was off), a tick that waited on the way only by its delay
+    function known(tick: number, at: number) {
+      const u = unsure!,
+        gone = at - u.at,
+        less = gone - (tick - u.tick) / 1000;
+      unsure = null;
+      before = u.lost;
+      if (tick < u.tick || less > Math.max(1500 + 0.006 * gone, (u.tick / 1000) * 0.98)) restarted(u.lost, true);
+      for (const [w, t] of u.wait) one(w, t, at);
+    }
     // the board started again: a new clock, new numbers, an empty history, and its runs are gone
     function restarted(lost = busySlots(), keepSlots = false) {
       L.boot++;
       lastSeq = 0;
       seqKnown = true;
+      behind = 0;
       gap = null;
       if (!keepSlots) L.slots = []; // (the hello block after a new connection has told them already)
       L.held.clear();
@@ -1056,6 +1097,8 @@ const RallyLinkLib = (function (root: any) {
         gap = { at: 0, tries: 0, to, got: new Map() };
         if (m) gap.got.set(m.seq, m);
         if (L.has('seq')) askAgain();
+        // (between its hello and its features: asked a moment later)
+        else if (!L.features.size && L.version) gap.at = clockNow();
         else closeGap();
         return;
       }
@@ -1130,17 +1173,12 @@ const RallyLinkLib = (function (root: any) {
       switch (m.type) {
         case 'tick':
           ticksSinceHello++;
-          if (unsure) {
-            const u = unsure;
-            unsure = null;
-            clock.tick(m.us, arrival);
-            if (m.us < lastTick) restarted(u.lost, true);
-            lastTick = m.us;
-            for (const [w, t] of u.wait) one(w, t, arrival);
-            return;
-          }
           lastTick = m.us;
-          if (clock.tick(m.us, arrival)) restarted();
+          lastTickAt = arrival;
+          if (unsure) {
+            clock.tick(m.us, arrival);
+            known(m.us, arrival);
+          } else if (clock.tick(m.us, arrival)) restarted();
           return;
         case 'hello': {
           asked = asked.filter(a => arrival - a < GUARD_MS);
@@ -1195,7 +1233,17 @@ const RallyLinkLib = (function (root: any) {
           if (!seqKnown) {
             seqKnown = true;
             lastSeq = m.seq;
-          } else if (m.seq && !gap && seqDiff(lastSeq, m.seq) > 0 && seqDiff(lastSeq, m.seq) < 32768) openGap(m.seq); // (the last line before a silence was lost)
+            return;
+          }
+          // (its last event is older than the last one that came: it counts from the start again, and nothing else told so. Twice, to be sure)
+          behind = lastSeq && m.seq !== lastSeq && (!m.seq || seqDiff(lastSeq, m.seq) >= 32768) ? behind + 1 : 0;
+          if (behind > 1) {
+            clock.reset();
+            restarted([...new Set([...before, ...busySlots()])]);
+          }
+          if (behind) return;
+          before = [];
+          if (m.seq && !gap && seqDiff(lastSeq, m.seq) > 0 && seqDiff(lastSeq, m.seq) < 32768) openGap(m.seq); // (the last line before a silence was lost)
           return;
         case 'finder':
           emit({ type: 'finder', pin: m.pin, level: m.level, at: clock.toPc(m.us) ?? arrival });

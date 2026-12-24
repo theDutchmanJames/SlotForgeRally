@@ -331,6 +331,14 @@ test('an ESP32 with USB of its own is named, and what it cannot do is said (hw18
   assert.equal(d.likely, null, 'it is not taken for a Rally board');
 });
 
+// (a port that the app is closing takes no more bytes)
+const feed = (ctrl: Any, b: Uint8Array) => {
+  try {
+    ctrl?.enqueue(b);
+  } catch {
+    /* closed */
+  }
+};
 // a port whose reading can break off like a real one: the stream ends with an error (a framing error, a buffer that ran over), and the port has a new one
 function rough(o: Any, usb?: [number, number]) {
   const p = port(o, usb),
@@ -346,7 +354,7 @@ function rough(o: Any, usb?: [number, number]) {
     await open(x);
     off();
     // (the bytes of the board, and none while the line is bad)
-    off = p.sim.onData((b: Uint8Array) => !made.cut && !made.dead && ctrl.enqueue(b));
+    off = p.sim.onData((b: Uint8Array) => !made.cut && !made.dead && feed(ctrl, b));
     fresh();
   };
   p.port.close = async () => {
@@ -401,4 +409,93 @@ test('a port whose every reading fails is let go, and looked for again', async (
   assert.equal(b.get('board:A').connected, false);
   p.dead = false;
   await until(() => b.get('board:A').connected, 'the board again', 9000);
+});
+
+// ---- a board that runs on while its cable is out (an ESP32 with a supply of its own) ----
+function lasting(o: Any, usb: [number, number]) {
+  const sim = Sim.createSim(o),
+    made: Any = { sim, plugged: true, opened: 0 };
+  let ctrl: Any = null;
+  sim.onData((b: Uint8Array) => feed(ctrl, b));
+  sim.start();
+  const timer = setInterval(() => sim.tick(), 5);
+  test.after(() => clearInterval(timer));
+  const p: Any = (made.port = {
+    readable: null,
+    writable: null,
+    getInfo: () => ({ usbVendorId: usb[0], usbProductId: usb[1] }),
+    async open() {
+      if (!made.plugged) throw new Error('Failed to open serial port.');
+      made.opened++;
+      p.readable = new ReadableStream({ start: c => void (ctrl = c) });
+      p.writable = new WritableStream({ write: c => void (made.plugged && sim.write(c)) });
+    },
+    async close() {
+      ctrl = p.readable = p.writable = null;
+    }
+  });
+  made.pull = () => {
+    made.plugged = false;
+    const was = ctrl;
+    ctrl = p.readable = null;
+    was.error(new Error('The device has been lost'));
+  };
+  return made;
+}
+async function running() {
+  const p = lasting(B, [0x10c4, 0xea60]),
+    b = bench([p]),
+    got: Any[] = [],
+    t0 = performance.now();
+  await b.boards.kind.usePort(p.port, { name: 'COM5' });
+  await until(() => b.boards.layoutOf('board:B')?.slots[0].inputs.start, 'the pins');
+  b.settings.stageSources = Src.assign(b.settings, STAGES[4], { device: 'board:B' }, STAGES, D.get);
+  const sink = { nowUs: () => Math.round((performance.now() - t0) * 1000), crossing: (c: Any) => got.push(c), status: (s: Any) => got.push(s), notice: (n: Any) => got.push(n) }, // prettier-ignore
+    night = Src.bindAll(STAGES, () => b.settings, sink),
+    now = () => sink.nowUs();
+  night.command({ cmd: 'arm', stage: 5, startType: 'standing', maxCutUs: 120e6 }, now());
+  night.command({ cmd: 'countdown', stage: 5, schedule: { reds: 1, intervalMs: 200, delayMs: 100 }, onJump: 'abort', maxCutUs: 120e6 }, now()); // prettier-ignore
+  await until(() => got.some(x => x.kind === 'green'), 'the green');
+  const began = now();
+  p.sim.beam(1, 'start', true);
+  await until(() => got.some(x => x.role === 'start'), 'the start');
+  p.sim.beam(1, 'start', false);
+  await wait(600);
+  return { p, b, got, now, began };
+}
+test('a cable that comes loose from a board that runs on: the times of the meantime arrive, each once and at its moment', async () => {
+  const { p, b, got, now, began } = await running();
+  p.pull();
+  await wait(300);
+  const at = now();
+  for (const role of ['split1', 'finish']) {
+    p.sim.beam(1, role, true);
+    await wait(150);
+    p.sim.beam(1, role, false);
+  }
+  p.plugged = true;
+  await until(() => got.some(x => x.role === 'finish'), 'the finish', 9000);
+  assert.deepEqual(got.filter(x => x.role).map(x => x.role), ['start', 'split1', 'finish']); // prettier-ignore
+  const sec = (role: string) => (got.find(x => x.role === role).tUs - got.find(x => x.role === 'start').tUs) / 1e6;
+  assert.ok(Math.abs(sec('split1') - (at - began) / 1e6) < 0.005, `${sec('split1')} s is not ${(at - began) / 1e6} s`);
+  assert.ok(
+    !got.some(x => /restarted|lost/.test(x.text || '') && !/Board B (is|does)|cable/.test(x.text)),
+    JSON.stringify(got.filter(x => x.text))
+  );
+  assert.equal(b.boards.link('board:B').boot, 1);
+  await b.boards.closeAll();
+});
+test('a cable that comes loose from a board that restarts: the run on it is told as lost', async () => {
+  const { p, b, got } = await running();
+  p.pull();
+  await wait(100);
+  p.sim.start();
+  await wait(100);
+  p.plugged = true;
+  await until(() => got.some(x => /restarted: the run on stage 5 is lost/.test(x.text || '')), 'the word of it', 9000);
+  assert.equal(b.boards.link('board:B').boot, 2);
+  const n = got.length;
+  p.sim.beam(1, 'finish', true);
+  await until(() => got.slice(n).some(x => x.role === 'finish'), 'the first event of the new start');
+  await b.boards.closeAll();
 });
