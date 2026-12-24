@@ -129,8 +129,7 @@ const RulebookUILib = (function (root: any) {
     else if (f.group === 'show') {
       const x = namesFor(path, now).find(y => y.id === typed);
       v = x ? { id: x.id, name: x.name } : null;
-    } else if (f.type === 'numbers' && !f.length && !at)
-      v = numbersOf(typed).slice(0, 60);
+    } else if (f.type === 'numbers' && !f.length && !at) v = numbersOf(typed).slice(0, 60);
     else if ((path === 'awards' || path === 'control.checklist') && at) {
       const [i, key] = at.split('.'),
         list = structuredClone(now),

@@ -228,7 +228,9 @@ const EventWizardLib = (function (root: any) {
         p = C.plan(x.event, x.cfg);
       return `<h3>Who drives together, and how long is a slot?</h3><div class="ss-sheet">${K.row('Rotation', 'Golf: every group on another stage, one stage further each slot.', K.seg('rule|groups.mode', opt('groups.mode'), g.mode, 'Rotation'))}${g.mode === 'none' ? '' : `${K.row('Drivers per group', '', num('groups.size', 'Drivers per group'))}${K.row('Make groups', 'Drivers who share a car stay together.', `${K.seg('rule|groups.make', opt('groups.make'), g.make, 'Make groups')}${btn('regroup', 'Make them', { off: !d.entries.length })}`)}`}${slots ? K.row('Time per slot', 'With a changeover after it.', num('groups.slotMin', 'Minutes per slot', 'min') + num('groups.changeoverMin', 'Minutes changeover', 'min changeover')) + (x.event.rotation ? K.row('Breaks', 'Dinner, or a pause for the timing.', `<span class="rq-hint">${esc(d.breaks.map(b => `${b.name || 'Break'}: ${b.min} min after slot ${b.afterSlot}`).join(', '))}</span>${btn('breaks', d.breaks.length ? 'Edit…' : 'Add a break…')}`) : '') : ''}</div>${x.event.groups.length ? `<div class="ru-groups ru-gap">${x.event.groups.map(y => `<section class="ru-group"><header><span class="rq-grp">${esc(y.id)}</span><b>Group ${esc(y.id)}</b><small>${plural(p.groups.find(z => z.id === y.id)!.cars, 'car')}</small></header><ul>${y.driverIds.map(id => `<li class="ru-dr"><span class="ru-dn">${esc(T.nameOf(d.entries.find(e => e.driverId === id)))}</span></li>`).join('')}</ul></section>`).join('')}</div>` : ''}<p class="ru-say">${esc([p.slots.length ? `${plural(p.slots.length, 'slot')}` : '', p.endWall && x.event.startWall !== null ? `from ${T.hm(x.event.startWall)} to about ${T.hm(p.endWall)}` : '', p.busiest ? `the busiest slot needs about ${Math.ceil(p.busiest.needMin)} of ${p.busiest.slotMin} minutes` : ''].filter(Boolean).join(', ') || 'The slots follow from the stages and the groups.')}</p>`; // prettier-ignore
     }
-    const look = C.lines(x.event, x.cfg, { season: seasonOf(d, lists)?.classes, cars: lists.slotcars }).filter(l => l.level !== 'ok' && !['checkin', 'untimed'].includes(l.id));
+    const look = C.lines(x.event, x.cfg, { season: seasonOf(d, lists)?.classes, cars: lists.slotcars }).filter(
+      l => l.level !== 'ok' && !['checkin', 'untimed'].includes(l.id)
+    );
     return `<h3>Is this right?</h3><div class="ru-hero ru-sum"><div><span class="rq-eye">${esc([T.day(d.date, true), x.event.startWall !== null ? T.hm(x.event.startWall) : '', d.venue].filter(Boolean).join(' · '))}</span><h1>${esc(d.name)}</h1><p>${esc(plain(d, lists))}</p></div></div>${look.length ? `<div class="rq-box ru-gap"><header><b>Still to do after this</b></header>${look.map(l => `<div class="rq-ck"><span class="rq-dot rq-${l.level === 'block' ? 'block' : 'look'}">${K.ico(l.level === 'block' ? 'alert' : 'info', 15)}</span><div><b>${esc(l.title)}</b><small>${esc(l.text)}</small></div></div>`).join('')}</div>` : ''}<details class="ru-plain2"><summary>In plain words: how it works</summary>${W.plain(x.values).map(([h, t]) => `<h4>${esc(h)}</h4><p>${esc(t)}</p>`).join('')}</details>`; // prettier-ignore
   }
 
@@ -372,7 +374,26 @@ const EventWizardLib = (function (root: any) {
     return String(row.id);
   }
 
-  const api_ = { STEPS, fresh, classesOf, roundOf, withChamp, withBook, withRows, bookList, rebook, record, engine, grouped, missing, plain, stepHtml, startOf, dayOf, run };
+  const api_ = {
+    STEPS,
+    fresh,
+    classesOf,
+    roundOf,
+    withChamp,
+    withBook,
+    withRows,
+    bookList,
+    rebook,
+    record,
+    engine,
+    grouped,
+    missing,
+    plain,
+    stepHtml,
+    startOf,
+    dayOf,
+    run
+  };
   root.EventWizard = api_;
   if (typeof module !== 'undefined') module.exports = api_;
   return api_;

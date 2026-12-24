@@ -499,7 +499,8 @@ const HomeFactsLib = (function (root: any) {
       const all = (o.old || []).filter(e => e.driverId === driverId && carOf(e.carId)),
         was = all.some(e => e.checkIn !== 'wd') ? all.filter(e => e.checkIn !== 'wd') : all,
         car = carOf(o.cars?.[driverId]);
-      if (was.length) rows.push(...was.map((e, i) => ({ driverId, carId: e.carId, classId: classFor(carOf(e.carId)!, e.classId), no: (!i && no) || e.no }))); // prettier-ignore
+      if (was.length)
+        rows.push(...was.map((e, i) => ({ driverId, carId: e.carId, classId: classFor(carOf(e.carId)!, e.classId), no: (!i && no) || e.no }))); // prettier-ignore
       else if (car) rows.push({ driverId, carId: String(car.id), classId: classFor(car), ...(no ? { no } : {}) });
       else noCar.push(Records.driverName(driver));
     }

@@ -693,8 +693,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
   }
   // (2.4.0) Updates: the update check of every SlotForge app (update-ui.js), its section in this page
   if ($('updatehost') && typeof UpdateUI !== 'undefined') UpdateUI.start({ settings: $('updatehost'), ...UPDATE_UI });
-  if ($('guiderun'))
-    $('guiderun').onclick = () => SetupWizard.again();
+  if ($('guiderun')) $('guiderun').onclick = () => SetupWizard.again();
   if ($('diagsave'))
     $('diagsave').onclick = async () => {
       $('diagsave').disabled = true;

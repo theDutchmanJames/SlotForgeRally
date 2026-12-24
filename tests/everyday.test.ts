@@ -141,7 +141,9 @@ test('a rally without classes can start from Home', () => {
   const ev = { ...Forms.addRows(event({ classes: [] }), [{ driverId: 'a', carId: 'k1', classId: '' }], { cfg: cfgOf(), lists }).event, stages: [{ id: 't1', name: 'Forest' }] }, // prettier-ignore
     titles = (classes: Any[]) => {
       try {
-        return Facts.checks({ event: { ...ev, classes }, cfg: cfgOf(), hall: null, view: {}, stages: [] }, 'planned').map((x: Any) => x.title);
+        return Facts.checks({ event: { ...ev, classes }, cfg: cfgOf(), hall: null, view: {}, stages: [] }, 'planned').map(
+          (x: Any) => x.title
+        );
       } catch (e) {
         return [String(e)];
       }
@@ -234,7 +236,17 @@ test('no page names a part of the lap-race app, or a place in App Settings that 
   const files = ['app', 'generalpage', 'widgetsettings', 'widgetpanel', 'themeui', 'mainbar', 'database', 'database/fields', 'setup/rallysetup', 'settingsoverview', 'home/homepage']; // prettier-ignore
   for (const f of files) {
     const c = code(`renderer/${f}.js`).replace(/^ *\/\/.*$/gm, '');
-    for (const w of ['Live Race', 'Lap Highlights', 'Race-state', 'race states', 'GT3', 'Race Class', 'follow the race', 'App Settings, Database']) // prettier-ignore
+    for (const w of [
+      'Live Race',
+      'Lap Highlights',
+      'Race-state',
+      'race states',
+      'GT3',
+      'Race Class',
+      'follow the race',
+      'App Settings, Database'
+    ])
+      // prettier-ignore
       assert.ok(!c.includes(w), `${f}: ${w}`);
   }
   assert.doesNotMatch(require('../rally-read.js').NEEDS_SQLITE, /Convert it/, 'there is no button that converts');
@@ -258,7 +270,10 @@ test('a rally takes another rulebook until it starts: its classes and juniors fo
   const next: Any = Wiz.rebook(rec, 'two', l);
   assert.equal(next.rulebookId, 'two');
   assert.deepEqual(next.overrides, {});
-  assert.deepEqual(next.classes.map((c: Any) => c.id), ['old', 'new']); // prettier-ignore -- (Old Cars has a car in it)
+  assert.deepEqual(
+    next.classes.map((c: Any) => c.id),
+    ['old', 'new']
+  ); // prettier-ignore -- (Old Cars has a car in it)
   assert.deepEqual(next.entries[0].tags, ['junior']);
   assert.equal(next.entries[0].checkIn, 'in');
   assert.equal(next.rotation, null);
@@ -293,7 +308,11 @@ test('a rally without classes: Home says so in the standings, and the desk does 
   has(card('class'), 'This rally has no classes.');
   assert.ok(!card('group').includes('This rally has no'));
   for (const stage of [1, 2, 3, 4, 5])
-    assert.doesNotMatch(Desk.html(stage, scene) + Object.values(Desk.bigParts(stage, scene)).join(), /Class<|in this class|class leader|P\d class|in class/, `stage ${stage}`);
+    assert.doesNotMatch(
+      Desk.html(stage, scene) + Object.values(Desk.bigParts(stage, scene)).join(),
+      /Class<|in this class|class leader|P\d class|in class/,
+      `stage ${stage}`
+    );
 });
 
 test('Home says the car limit there is, and a max time of one stage', () => {
