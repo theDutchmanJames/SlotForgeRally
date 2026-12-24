@@ -304,7 +304,7 @@ declare namespace SF {
       loadavg(): number[];
     };
     process: { env?: Record<string, string | undefined>; argv?: string[]; versions?: Record<string, string | undefined> };
-    db?: { resumeStats?(): unknown; dbStats?(): unknown };
+    db?: { dbStats?(): unknown };
     storage?: { diagnostics(): Promise<{ database?: unknown; save?: unknown; backend?: unknown }> };
     windows?: () => unknown[];
     version?: string;

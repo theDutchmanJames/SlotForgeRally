@@ -306,10 +306,9 @@ const GeneralPage = (() => {
         sw('bgsave', 'Save changes in the background')
       ]);
       const rep = group(sections.performance, 'Report', 'updated every second while you look at it', []);
-      if (get('perfvis')) rep.append(get('perfvis'));
       if (get('perfout')) {
         const b = el('div', 'ss-block');
-        b.append(get('perfout'));
+        b.append(...[get('perfvis'), get('perfout')].filter(Boolean));
         rep.append(b);
       }
       rep.append(R('', '', [get('perfmsg'), get('perfcopy')].filter(Boolean), { cls: 'ss-actions' }));

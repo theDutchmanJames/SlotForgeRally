@@ -1012,7 +1012,7 @@ class Database {
       total: this.sizes.total || 0
     };
   }
-  // how the saving of the race goes: the number of saves, how long the last and the slowest took, and how many failed (the Performance line shows it)
+  // how the saving of the race goes: the number of saves, how long the last and the slowest took, and how many failed
   resumeStats() {
     return this.rq ? { ...this.rq.stats } : { writes: 0, lastMs: 0, maxMs: 0, failed: 0 };
   }

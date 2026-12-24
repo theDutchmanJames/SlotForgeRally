@@ -532,7 +532,7 @@ const PerfLib = (function (root: typeof globalThis) {
         const dfn = m.database.file;
         if (!dfn.on && dfn.maxMs >= 150)
           n.push(
-            `Saving the whole database (${sizeText(dfn.bytes)}) took up to ${f0(dfn.maxMs)} ms, and the core waits for it. Settings are written apart and in the background; a change to a driver, a car, a rulebook or a finished race writes the whole file. Switch on 'Save changes to the database in the background' (App Settings > General > Performance) and the core can go on while the file is written.`
+            `Saving the whole database (${sizeText(dfn.bytes)}) took up to ${f0(dfn.maxMs)} ms, and the core waits for it. Settings are written apart and in the background; a change to a driver, a car, a rulebook or a finished rally writes the whole file. Switch on 'Save changes to the database in the background' (App Settings > Performance) and the core can go on while the file is written.`
           );
         if (dfn.on && dfn.bgMaxMs >= 100)
           n.push(
@@ -660,15 +660,17 @@ const PerfLib = (function (root: typeof globalThis) {
           o.memoryMB ? `${f0((o.memoryMB / 1024) * 10) / 10} GB memory (${f0((o.freeMB / 1024) * 10) / 10} GB free)` : ''
         ].filter(Boolean);
       L.push('Computer: ' + bits.join(', ') + (o.release ? ` [${o.platform} ${o.release}]` : ''));
-      if (o.load.length) L.push(`Load average: ${o.load.join(' / ')}`);
+      if (o.load.some((x: number) => x > 0)) L.push(`Load average: ${o.load.join(' / ')}`);
       if (m.thermal.tempC !== null || m.thermal.mhz)
         L.push(
           `Processor: ${m.thermal.tempC !== null ? m.thermal.tempC + ' °C' : 'temperature unknown'}${m.thermal.mhz ? `, ${m.thermal.mhz} MHz` + (m.thermal.maxMhz ? ` of ${m.thermal.maxMhz} MHz` : '') : ''}${m.thermal.governor ? ', ' + m.thermal.governor : ''}`
         );
       const d = m.display;
-      L.push(
-        `Screen: ${d.width} x ${d.height}${d.scale !== 1 ? ' at ' + Math.round(d.scale * 100) + '%' : ''}${d.count > 1 ? `, ${d.count} screens` : ''}${m.session ? ', ' + m.session + ' session' : ''}`
-      );
+      // (Windows has no load average: it says 0; and a screen that is not known is left out)
+      if (d.width)
+        L.push(
+          `Screen: ${d.width} x ${d.height}${d.scale !== 1 ? ' at ' + Math.round(d.scale * 100) + '%' : ''}${d.count > 1 ? `, ${d.count} screens` : ''}${m.session ? ', ' + m.session + ' session' : ''}`
+        );
       if (m.versions.electron) L.push(`Electron ${m.versions.electron}, Chromium ${m.versions.chrome}, Node ${m.versions.node}`);
       L.push(
         `Graphics: window drawn by ${m.gpu.drawsWindow === null ? 'unknown' : m.gpu.drawsWindow ? 'the graphics card' : 'SOFTWARE (the processor)'}, contents drawn by ${m.gpu.drawsContent === null ? 'unknown' : m.gpu.drawsContent ? 'the graphics card' : 'the processor'}${m.gpu.device ? ' [' + m.gpu.device + ']' : ''}`

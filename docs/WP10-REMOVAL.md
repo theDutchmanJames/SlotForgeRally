@@ -158,8 +158,8 @@ What stays, and why:
 - **Refusals with a message:** `pluginpackage.ts` (a plugin for a lap race) and `contentpacks.ts` (a layout with such a widget).
 - **Names that are only names:** the entity `tracks` for the stages, `raceclasses`, the test files with "race" in their name, words in comments that explain where something came from.
 - **Loops of a rally:** laps of a stage (`laps` of a stage, `lapLength`, the laps of the mileage) are the rally's own.
-- **Performance report** (`perf.ts`, `perfui.ts`): the parts that measured the race screen have no source any more ("Screen updates", "Worst since the race started", the line with gauges). To decide: connect them to
-  the live screens, or take them out.
+- **Performance report** (`perf.ts`, `perfui.ts`): it measures the hall, Hall Control and every live screen now (`screenmeter.ts`), with the worst since the rally was opened and a row every 30 seconds. Out: "Screen updates",
+  "Where a screen update spends its time", the Delta Timer badges, the line under the race tools and "Race save". The count of the race save itself (`resumeStats` in `db.ts`) stays with the open lap race above.
 
 ## 6. The questions, answered by the coordinator
 
