@@ -320,7 +320,7 @@ const WidgetsLib = (function (root: any) {
     ['theme', "The widget theme's own"],
     ['flags', 'Flags'],
     ['leds', 'LEDs'],
-    ['text', 'Text (uses Race-state colours)'],
+    ['text', 'Text (in the colours of the state)'],
     ['images', 'Image set (made under Customization > Picture sets)'],
     ['chip', 'Race-control chip (Grand Prix TV)'],
     ['band', 'Flag on a plate (Endurance)'],
@@ -588,7 +588,7 @@ const WidgetsLib = (function (root: any) {
   });
   // Flag style: flags, LEDs, text or the pictures of a picture set (Customization > Picture sets). `when` says for which styles an option shows.
   const FLAG_OPTIONS = [
-    { key: 'flagStyle', label: 'Show the race state as', type: 'select', default: 'theme', choices: FLAG_STYLES },
+    { key: 'flagStyle', label: 'Show the state as', type: 'select', default: 'theme', choices: FLAG_STYLES },
     {
       key: 'flagMirror',
       label: 'Mirror the flag (the pole on the right, the flag flies to the left)',

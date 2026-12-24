@@ -16,7 +16,7 @@ const STATES = ['setup', 'checkin', 'running', 'provisional', 'final'],
 const fail = (code: SF.RallyErrorCode, text: string) => Object.assign(Error(text), { code });
 const invalid = (what: string) => fail('RALLY_INVALID', `The rally data cannot be saved: ${what}.`);
 const NEEDS_SQLITE =
-  'Rally results need the SQLite database, and this profile still uses the old JSON database. Convert it under App Settings > Backups and storage > Database storage; until then no rally result is saved here.';
+  'Rally results need the SQLite database, and the app opened an old one-file database: no rally result is saved here. Make a backup under App Settings > Backups and storage. A new installation starts with the right database and can restore that backup.';
 
 type Obj = Record<string, any>; // any: untrusted data, checked field by field here
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);

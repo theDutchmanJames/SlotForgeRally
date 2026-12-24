@@ -108,7 +108,7 @@ const RallySetupLib = (function (root: any) {
     if (fresh || !lists.events) await read();
     if (mine !== seq || !shown()) return;
     if (!stored()) {
-      K.redraw(at('main'), K.empty('database', 'This needs the standard database', 'Rallies are kept in the SQLite storage. Switch to it under App Settings, Database.')); // prettier-ignore
+      K.redraw(at('main'), K.empty('database', 'This needs the standard database', 'Rallies cannot be kept in the old one-file database that the app opened. Make a backup under App Settings, Backups and storage. A new installation starts with the right database and can restore that backup.')); // prettier-ignore
       return;
     }
     let html = '';

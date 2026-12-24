@@ -1919,7 +1919,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       h().includes('Flag style') &&
         !h().includes('Race Flag settings') &&
         h().includes('data-opt="flagStyle"') &&
-        ['Flags', 'LEDs', 'Text (uses Race-state', 'Image set (made under'].every(t => h().includes(t)) &&
+        ['Flags', 'LEDs', 'Text (in the colours of the state)', 'Image set (made under'].every(t => h().includes(t)) &&
         /<option value="theme" selected>/.test(h()) &&
         h().includes("The widget theme's own") &&
         h().includes('data-opt="flagMirror"') &&

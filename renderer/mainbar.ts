@@ -106,7 +106,7 @@ const MainBar = (() => {
       box.id = 'mb-status';
       box.className = 'mb-status';
       box.setAttribute('role', 'dialog');
-      box.setAttribute('aria-label', 'Status: the next race, the timing and the sharing');
+      box.setAttribute('aria-label', 'Status: the next rally, the timing and the sharing');
       document.body.appendChild(box);
       box.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
         ev.stopPropagation();
@@ -617,9 +617,7 @@ const MainBar = (() => {
       }
       if (id === 'guide') {
         if (!(await leave())) return;
-        state.settings = await api.setSettings({ setupGuide: { step: 0 } });
-        state.tab = 'home';
-        return render();
+        return SetupWizard.again();
       }
       if (id.startsWith('add:')) {
         const e = id.slice(4);
