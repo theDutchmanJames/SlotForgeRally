@@ -41,6 +41,8 @@ declare namespace SF {
   }
 }
 declare namespace SF {
+  /** what is going on where a car runs: on a stage, or on one of its lanes */
+  type RallyPluginDesk = { desk: string; car: string | null; clock: { running: boolean; ms: number | null }; [k: string]: unknown };
   /** what a plugin widget or page gets of a rally (renderer/rallyplugins.ts SHAPE says every field; docs/PLUGIN-DISPLAYS.md explains them) */
   type RallyPluginSnapshot = {
     api: 2;
@@ -48,7 +50,8 @@ declare namespace SF {
     now: number;
     event: { name: string; state: string; [k: string]: unknown };
     slot: { n: number; of: number; leftMs: number; [k: string]: unknown } | null;
-    stages: { stage: number; name: string; desk: string; car: string | null; clock: { running: boolean; ms: number | null }; [k: string]: unknown }[]; // prettier-ignore
+    /** lanes: both lanes of a stage for two cars at once, else empty; the stage itself then says what its busiest lane does */
+    stages: (RallyPluginDesk & { stage: number; name: string; lanes: (RallyPluginDesk & { lane: number })[] })[];
     cars: { id: string; no: number; driver: string; [k: string]: unknown }[];
     [k: string]: unknown;
   };

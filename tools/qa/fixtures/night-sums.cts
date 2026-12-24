@@ -39,10 +39,10 @@ function timeOf(stage: Any, attempt: Any, crossings: Any[]): number | null {
   }
   // (a car that rolls over the line before the green has started once, however often it does that)
   if (stage.start !== 'flying') while (seen.length > 1 && seen[1].tUs < attempt.greenUs) seen.splice(1, 1); // prettier-ignore
-  // (over the line before the green and back behind it: the next crossing, sooner than any lap, is the start)
-  if (stage.start !== 'flying' && seen.length > 1 && seen[0].tUs < attempt.greenUs && seen[1].tUs >= attempt.greenUs && seen[1].tUs - attempt.greenUs < freeLap(stage)) seen.shift(); // prettier-ignore
+  // (over the line before the green and back behind it: the next crossing, sooner than any lap or when somebody said so, is the start)
+  if (stage.start !== 'flying' && seen.length > 1 && seen[0].tUs < attempt.greenUs && seen[1].tUs >= attempt.greenUs && (attempt.startWas ? attempt.startWas === 'start' : seen[1].tUs - attempt.greenUs < freeLap(stage))) seen.shift(); // prettier-ignore
   // (somebody said that the late first crossing was a lap: the start sensor missed the car, and it left at the green)
-  if (attempt.startWas === 'lap') seen.unshift({ lane: 1, tUs: null });
+  else if (attempt.startWas === 'lap' && seen[0]?.tUs >= attempt.greenUs) seen.unshift({ lane: 1, tUs: null });
   // (a crossover starts on lane 1; seen on lane 2 first, then the start sensor missed the car: it left at the green)
   if (stage.type === 'crossover' && seen[0]?.lane === 2) seen.unshift({ lane: 1, tUs: null });
   // (a crossover: twice the same lane after each other, then the sensor of the other lane missed the car in between)

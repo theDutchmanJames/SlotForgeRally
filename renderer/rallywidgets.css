@@ -1961,9 +1961,17 @@
 .rw.rw-mt.rw-x :is(.rw-wh, .rw-wsub) {
   color: #ffb27a;
 }
+/* (the lamps are as high as their picture and give way in a low box: the words stay right under them) */
+.rw.rw-sl {
+  justify-content: center;
+}
 .rw.rw-sl .rw-lt {
+  flex: 0 1 auto;
   min-height: 2.6em;
   align-items: center;
+}
+.rw.rw-sl > .rw-badge {
+  font-size: 0.75em;
 }
 .rw.rw-sl .rw-lt > * {
   max-height: 100%;

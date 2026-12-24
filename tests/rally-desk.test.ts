@@ -973,6 +973,98 @@ test('late start: after accepting it is a correction, which can be undone; a run
   assert.match(good.cmd('startWas', { was: 'lap' }).error, /no late first crossing/);
   assert.match(say(good.run(), 'lap').error, /already/);
 });
+// ---- the same question after an early departure that did not stop the car (a penalty, or a note only) ----
+// green at 0; early: how long before it the car crossed the line; then its crossings
+function early(mode: string, before: number) {
+  const b = bench(LOOP, { run: { jump: { mode } } });
+  b.ok('call', { entryId: 'e15' });
+  b.ok('arm');
+  b.ok('start');
+  b.now += SEC;
+  b.desk.crossing({ role: 'lap', tUs: b.now, source: 'board:A' });
+  b.green(before);
+  b.notices.length = 0;
+  return b;
+}
+test('early departure: put back and away 4 s after the green, "It was the start" counts all three laps; the penalty stays', () => {
+  const b = early('penalty', 2);
+  b.cross('lap', 4);
+  assert.deepEqual([b.kinds(), b.desk.view(b.now).lap], [['lapAfterEarly'], 2], 'without an answer it is a lap, as before');
+  assert.ok(b.desk.view(b.now).commands.includes('startWas'));
+  assert.match(b.cmd('startWas').error, /the start, or a lap/);
+  b.ok('startWas', { was: 'start' }, 'Director');
+  assert.equal(b.desk.view(b.now).lap, 1);
+  [15, 26].forEach(t => b.cross('lap', t));
+  assert.equal(b.state(), 'Running');
+  b.cross('lap', 37);
+  // by hand: laps of 11 s after a start at 4 s: 4 + 3 x 11 = 37, and 5 s of penalty
+  const o = b.result('e15');
+  assert.deepEqual([b.state(), o.measuredUs, o.stageUs, o.penalties.length], ['Finished', 37 * SEC, 42 * SEC, 1]);
+  const line = b.host.audits.find((a: Any) => a.action === 'startWas');
+  assert.match(line.reason, /After the early start its next crossing was the start/);
+});
+test('early departure: without an answer the result stays as it was; said before accepting, the car drives its last lap', () => {
+  const b = early('penalty', 2);
+  [4, 15, 26].forEach(t => b.cross('lap', t));
+  assert.deepEqual([b.state(), b.result('e15').measuredUs, b.result('e15').stageUs, b.result('e15').flags], ['Finished', 26 * SEC, 31 * SEC, ['lapAfterEarly']]); // prettier-ignore
+  b.ok('startWas', { was: 'start' });
+  assert.equal(b.state(), 'Running', 'one lap is still to be driven');
+  b.cross('lap', 37);
+  assert.deepEqual([b.state(), b.result('e15').measuredUs], ['Finished', 37 * SEC]);
+  // and back again
+  b.ok('startWas', { was: 'lap' });
+  assert.deepEqual([b.result('e15').measuredUs, b.result('e15').flags], [26 * SEC, []]);
+});
+test('early departure: a short lap that counted as the start again can be said to be a lap on the desk', () => {
+  // laps of 3.6 s, 2 s too early: over the line 1.6, 5.2 and 8.8 s after the green
+  const b = early('penalty', 2);
+  b.cross('lap', 1.6);
+  assert.deepEqual([b.kinds(), b.desk.view(b.now).lap], [['startAfterEarly'], 1]);
+  b.ok('startWas', { was: 'lap' });
+  [5.2, 8.8].forEach(t => b.cross('lap', t));
+  assert.deepEqual([b.state(), b.result('e15').measuredUs, b.result('e15').stageUs], ['Finished', 8.8 * SEC, 13.8 * SEC]);
+});
+test('early departure: only noted, the question is the same and costs nothing; an accepted run is corrected in its detail', () => {
+  const b = early('ignore', 2);
+  [4, 15, 26].forEach(t => b.cross('lap', t));
+  assert.deepEqual([b.kinds()[0], b.result('e15').stageUs, b.result('e15').penalties], ['lapAfterEarly', 26 * SEC, []]);
+  b.cross('lap', 37); // (the car drove on to its real finish)
+  b.ok('accept');
+  const who = { by: 'Director', wall: 1 },
+    env = { cfg: b.cfg },
+    said = K.apply(b.run('e15'), { kind: 'recalculate', value: 'start', reason: 'It was put back' }, who, env);
+  assert.deepEqual([said.error, K.official(said.run, b.cfg).measuredUs], [undefined, 37 * SEC]);
+  assert.equal(K.official(K.undo(said.run, said.correction.id, who, env).run, b.cfg).measuredUs, 26 * SEC);
+  // the way it counts already can be said too: then the question is answered
+  const lap = K.apply(b.run('e15'), { kind: 'recalculate', value: 'lap', reason: 'It drove on' }, who, env);
+  assert.deepEqual([K.official(lap.run, b.cfg).measuredUs, K.official(lap.run, b.cfg).flags], [26 * SEC, []]);
+});
+
+test('early departure while the board does not answer: the app counts down, and the question and its answer are the same', () => {
+  for (const by of ['sensor', 'key'] as const) {
+    const b = bench({ ...LOOP, lightsBy: 'board' }, { run: { jump: { mode: 'penalty' } } });
+    b.ok('call', { entryId: 'e15' });
+    b.ok('arm');
+    b.ok('start', { onScreen: true });
+    assert.equal(b.sent('countdown').length, 0, 'nothing is asked of the board');
+    const a = () => b.run('e15').attempts.at(-1);
+    b.wait(1);
+    b.desk.crossing({ role: 'lap', tUs: b.now, source: 'board:A' });
+    for (let i = 0; i < 300 && b.state() === 'Countdown'; i++) b.wait(0.1);
+    assert.deepEqual([b.state(), a().onScreen, a().jump.ledTo], ['Running', true, 'penalty']);
+    b.zero = a().greenUs; // (the green of the app, not of the board)
+    const pass = (t: number) => (by === 'key' ? b.key(t) : b.cross('lap', t));
+    b.notices.length = 0;
+    pass(4);
+    assert.deepEqual(b.kinds(), ['lapAfterEarly'], by);
+    b.ok('startWas', { was: 'start' });
+    [15, 26, 37].forEach(pass);
+    // by hand: 4 + 3 x 11 = 37 s, and 5 s of penalty
+    const o = b.result('e15');
+    assert.deepEqual([b.state(), o.measuredUs, o.stageUs], ['Finished', 37 * SEC, 42 * SEC], by);
+  }
+});
+
 test('late start: the practice laps of the car set the limit', () => {
   const b = bench(LOOP, {});
   b.ok('call', { entryId: 'e7' });

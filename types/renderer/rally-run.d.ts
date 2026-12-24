@@ -488,7 +488,8 @@ declare namespace SF {
     end: 'finished' | 'maxTime' | 'dnf' | 'open';
     manual: boolean;
     /** beamMiss, finishMissed, missingSplit, duplicateSplit, order, noDeparture, lateFinish, startAfterEarly, lateStart (nobody said yet
-     *  whether the first crossing was a late start or a lap), startMissed (flying, point-to-point: seen further on, never at the start), lapShort
+     *  whether the first crossing was a late start or a lap), lapAfterEarly (left early; nobody said yet whether its next crossing was a lap, as it
+     *  counts, or the start of a car that was put back), startMissed (flying, point-to-point: seen further on, never at the start), lapShort
      *  (flying, over the max time with one lap to go) */
     flags: string[];
     /** the next timing point */
@@ -520,6 +521,15 @@ declare namespace SF {
     by: string;
     /** the moment in the run (µs from its start), when it was noted while the clock ran */
     atUs?: number;
+  }
+  /** the question what the first crossing after the green was (RallyRun.firstOf) */
+  interface RallyFirst {
+    /** the car had left before the green */
+    early: boolean;
+    /** what a person said */
+    was: 'start' | 'lap' | null;
+    /** it waits for an answer */
+    open: boolean;
   }
   type RallyAttemptEnd = 'finished' | 'maxTime' | 'dnf' | 'jump' | 'restarted' | 'void' | 'aborted' | 'open';
   interface RallyAttempt {
@@ -706,7 +716,7 @@ declare namespace SF {
     /** typeTime */
     us?: number;
     from?: 'stopwatch' | 'lapCounter' | 'video' | 'timeCard' | 'noHardware';
-    /** startWas: what the late first crossing was */
+    /** startWas: what the first crossing after the green was */
     was?: 'start' | 'lap';
     /** close with runs missing */
     force?: boolean;
@@ -754,6 +764,7 @@ declare namespace SF {
       | 'beamMiss'
       | 'noDeparture'
       | 'startAfterEarly'
+      | 'lapAfterEarly'
       | 'lateStart'
       | 'startMissed'
       | 'marshalStop';

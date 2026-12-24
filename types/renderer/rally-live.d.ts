@@ -183,6 +183,9 @@ declare namespace SF {
       /** a waiting service card: its loop, and when it was sent (another card came meanwhile: refused) */
       loop?: number;
       sent?: number;
+      /** startWas: what the first crossing was, and of which attempt (a new attempt of the same car refuses it) */
+      was?: 'start' | 'lap';
+      attempt?: number;
     };
     /** the car that was on the desk when the button was pressed ('' = none): a desk that moved on refuses it */
     seen?: string;

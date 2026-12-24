@@ -161,7 +161,16 @@ const HallTextLib = (function (root: any) {
 
   /** the road behind the name of the rally, where there is no header picture (Home, and the page home of a live screen) */
   const HERO_ART = `<svg class="rm-art" viewBox="0 0 1600 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-40 190C180 60 300 230 520 130S860 20 1040 120s300 90 620-60" fill="none" stroke="currentColor" stroke-opacity=".09" stroke-width="46"/><path d="M-40 190C180 60 300 230 520 130S860 20 1040 120s300 90 620-60" fill="none" stroke="currentColor" stroke-opacity=".28" stroke-width="2" stroke-dasharray="18 14"/>${COLOURS.map((c, i) => `<circle cx="${[170, 520, 860, 1140, 1440][i]}" cy="${[103, 130, 58, 146, 112][i]}" r="9" fill="${c}"/>`).join('')}</svg>`;
-  const api = { HERO_ART, START, TYPE, esc, ico, COLOURS, colourOf, time, gap, hm, mmss, away, toGo, late, day, parse, mono, tile, plate, badge, className, lamps, levelClass, face, carOf, nameOf, plural, stageText, stateClass, stateWord, resultText, live, fill, patch, text }; // prettier-ignore
+  // the question what the first crossing after the green was (RallyRun.firstOf), and its two answers: on the desk, in the run detail and on a phone.
+  // early: the car had left before the green
+  const firstAsk = (early: boolean) =>
+    early ? 'left early: was its next crossing of the line the start, or a lap?' : 'late start, or the start beam missed the car';
+  const firstSaid = (early: boolean): ['start' | 'lap', string][] => [
+    ['start', early ? 'It was the start' : 'It was a late start'],
+    ['lap', 'It was a lap']
+  ];
+
+  const api = { firstAsk, firstSaid, HERO_ART, START, TYPE, esc, ico, COLOURS, colourOf, time, gap, hm, mmss, away, toGo, late, day, parse, mono, tile, plate, badge, className, lamps, levelClass, face, carOf, nameOf, plural, stageText, stateClass, stateWord, resultText, live, fill, patch, text }; // prettier-ignore
   root.HallText = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

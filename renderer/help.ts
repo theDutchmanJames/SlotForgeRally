@@ -411,7 +411,7 @@ const Help = (() => {
             <li><b>Call car</b> (C): the next car of the group is called by the voice. Not there? <b>C</b> again repeats the call. The Default rulebook also repeats it after 90 seconds.</li>
             <li><b>Practice</b> (P): the practice laps. They never count. The number of laps is in the rulebook.</li>
             <li><b>Start</b> (Space): the red lights, then green. With a flying start the button says <b>Arm</b>, and the first crossing starts the clock.</li>
-            <li><b>Jump start</b>: the desk stops the car and waits for <b>Restart</b>. Next time it is a penalty.</li><li>Is the car put back after an early start? When it then crosses the line just after the green, sooner than any lap, that is its start and not a lap. The desk says so. Not right? <b>Correct → More</b> makes it a lap.</li>
+            <li><b>Jump start</b>: the desk stops the car and waits for <b>Restart</b>. Next time it is a penalty.</li><li>Is the car put back after an early start? When it then crosses the line just after the green, sooner than any lap, that is its start and not a lap. The desk says so. Not right? Say <b>It was a lap</b> on the desk.</li>
             <li><b>Running</b>: the clock, the splits, the gap to the best, and the seconds to the max time. <b>Max time</b> (B) is for a breakdown. <b>Note</b> (M) keeps what the marshal saw.</li>
             <li><b>Finished</b>: the time shows as provisional. <b>Accept</b> (Enter) makes it count. <b>Next car</b> (N) accepts it and calls the next.</li>
             <li><b>Stopped by the marshal</b>: the power is off, the clock goes on. <b>Continue</b>, or give a <b>Re-run</b> with a reason.</li>
@@ -451,7 +451,8 @@ const Help = (() => {
           body: `<ul>
             <li>On a lap stage the first crossing after green is the car that leaves. When it comes so late that it can be a whole lap, the desk says <b>Late start, or the start beam missed the car</b>.</li>
             <li><b>It was a late start</b> keeps it that way. <b>It was a lap</b> counts from green: the laps and the time follow at once.</li>
-            <li>Say it while the car drives or before you accept. After that: click the run and choose it there, with a reason. Without an answer it counts as a late start.</li>
+            <li>Say it on the desk, or on the <b>Director</b> page of a phone, while the car drives or before you accept. After that: click the run and choose it there, with a reason. Without an answer it counts as a late start.</li>
+            <li>A car that <b>left early</b> and got a penalty or a note: the desk asks the same of its next crossing. <b>It was the start</b> when the car was put back, <b>It was a lap</b> when it drove on.</li>
             <li>How late is late? <b>Late start or missed start beam, after</b> in the rulebook. 0 is automatic: from the lap times and the length of the stage.</li>
             <li>With a <b>flying start</b> nobody knows when the car started, so no lap can be counted back. The app says that the run is one lap short, or that only a beam further on saw the car. Let the car run again, or type its time.</li>
           </ul>`

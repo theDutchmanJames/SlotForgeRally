@@ -317,6 +317,11 @@ test('the fields of a command', () => {
   for (const args of [{ entryId: 'e1', pts: 2 }, { reason: 'x', pts: 2 }, { entryId: 'e1', reason: 'x' }, { entryId: 'e1', reason: 'x', pts: 0 }, { entryId: 'e1', reason: 'x', pts: 1001 }, { entryId: 'e1', reason: 'x', pts: '2' }]) assert.equal(a('points', args), null); // prettier-ignore
   assert.deepEqual(a('rulePenalty', { entryId: 'e1', rule: 'own:Cut the track', reason: 'x', sec: 500 })?.args, { entryId: 'e1', reason: 'x', rule: 'own:Cut the track' }); // prettier-ignore
   for (const args of [{}, { entryId: 'e1' }, { entryId: 'e1', reason: 'x' }, { reason: 'x', rule: 'wrongConfig' }, { entryId: 'e1', rule: 'wrongConfig' }, { entryId: 'e1', reason: 'x', rule: 'setStatus' }, { entryId: 'e1', reason: 'x', rule: 'own:' }, { entryId: 'e1', reason: 'x', rule: 'own:a\nb' }, { entryId: 'e1', reason: 'x', rule: ['own:a'] }]) assert.equal(a('rulePenalty', args), null, JSON.stringify(args)); // prettier-ignore
+  // (what the first crossing was: of the car and the attempt that the phone shows)
+  const first = (args: Any, seen: Any = 'e1') => c({ commands: ['startWas'], args, ...(seen ? { seen } : {}) });
+  assert.deepEqual(first({ was: 'lap', attempt: 2, reason: '', us: 5 })?.args, { was: 'lap', attempt: 2 });
+  for (const args of [{}, { was: 'lap' }, { was: 'other', attempt: 1 }, { was: 'start', attempt: 0 }, { was: 'start', attempt: 1.5 }, { was: ['lap'], attempt: 1 }]) assert.equal(first(args), null, JSON.stringify(args)); // prettier-ignore
+  assert.equal(first({ was: 'lap', attempt: 1 }, ''), null, 'without the car');
   assert.deepEqual(a('call', { entryId: 'e1', override: true, reason: 'late' })?.args, { entryId: 'e1', override: true, reason: 'late' });
 });
 test('a device in words, never in its own', () => {
