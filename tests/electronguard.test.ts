@@ -98,7 +98,7 @@ test('node-ts --electron loads the guard for a script anywhere, and a window tha
   const dir = folder(t),
     script = path.join(dir, 'anywhere.cjs'),
     pathFile = path.join(repo, 'node_modules', 'electron', 'path.txt'),
-    name = fs.existsSync(pathFile) ? fs.readFileSync(pathFile, 'utf8') : 'electron',
+    name = fs.existsSync(pathFile) ? fs.readFileSync(pathFile, 'utf8') : process.platform === 'win32' ? 'electron.exe' : 'electron', // (no path.txt: Electron is not unpacked yet)
     program = path.join(dir, name);
   fs.mkdirSync(path.dirname(program), { recursive: true });
   fs.copyFileSync(process.execPath, program);
