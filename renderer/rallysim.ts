@@ -853,7 +853,7 @@ const RallyBoardSimLib = (function (root: any) {
       if (s < 0) return;
       const style = oneOf(f[2], 'rgfctn'),
         step = num(f[3], 200, 5000),
-        hold = num(f[4], 0, 10000);
+        hold = num(f[4], 0, K.holdLimit(version));
       if (!style) return badValue(f[2]);
       if (step === null) return badValue(f[3]);
       if (hold === null) return badValue(f[4]);

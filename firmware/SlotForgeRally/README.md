@@ -1,4 +1,4 @@
-# SlotForge Rally board sketch 1.0.0 (protocol SFRALLY 1)
+# SlotForge Rally board sketch 1.0.1 (protocol SFRALLY 1)
 
 The sketch for the **SlotForge Rally board**: the beams, the start lights, the power relays and the marshal buttons of slot car rally stages, driven by
 SlotForge Rally over USB (115200 baud). One sketch for an **Arduino Mega 2560** (4 stages), **Uno R3** and **Nano V3** (2 stages) and a classic **ESP32**

@@ -21,13 +21,13 @@
 >> OUT 2 power $P2
 
 == a new board: the hello block, the caps, no identity, an empty store
-< HELLO SFRALLY 1.0.0 1 $BRD id=- uid=-
+< HELLO SFRALLY 1.0.1 1 $BRD id=- uid=-
 < CAPS st=$N sp=4 res=$RES q=32 ev=$EV store=$ST
 < CAPS f=seq,start,cut,held,xb,finder,test,chain,name
 < I config empty
 < I ready
 > ?
-< HELLO SFRALLY 1.0.0 1 $BRD id=- uid=-
+< HELLO SFRALLY 1.0.1 1 $BRD id=- uid=-
 < CAPS st=$N sp=4 res=$RES q=32 ev=$EV store=$ST
 < CAPS f=seq,start,cut,held,xb,finder,test,chain,name
 < I config empty
@@ -56,7 +56,7 @@
 > FORGET
 < I forgotten (not saved)
 reboot
-< HELLO SFRALLY 1.0.0 1 $BRD id=B uid=7F3A12C4
+< HELLO SFRALLY 1.0.1 1 $BRD id=B uid=7F3A12C4
 < CAPS st=$N sp=4 res=$RES q=32 ev=$EV store=$ST
 < CAPS f=seq,start,cut,held,xb,finder,test,chain,name
 < NAME Hall  board
@@ -68,7 +68,7 @@ reboot
 < ID - -
 < I forgotten (not saved)
 reboot
-< HELLO SFRALLY 1.0.0 1 $BRD id=- uid=-
+< HELLO SFRALLY 1.0.1 1 $BRD id=- uid=-
 <...
 
 == functions: every answer, the settings that stay, the hello block of a board with roles
@@ -139,7 +139,7 @@ use p2p
 > O held 250
 < O held 250
 reboot
-< HELLO SFRALLY 1.0.0 1 $BRD id=- uid=-
+< HELLO SFRALLY 1.0.1 1 $BRD id=- uid=-
 < CAPS st=$N sp=4 res=$RES q=32 ev=$EV store=$ST
 < CAPS f=seq,start,cut,held,xb,finder,test,chain,name
 < Q 1 0 0 i -

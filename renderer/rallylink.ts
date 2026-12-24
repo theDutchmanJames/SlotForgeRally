@@ -21,11 +21,12 @@ const RallyLinkLib = (function (root: any) {
   type Option = SF.RallyBoardOption;
   type Feature = SF.RallyBoardFeature;
 
-  const VERSION = '1.0.0', // (the sketch this app carries: SFR_FW_VERSION; tests/rallysketch.test.ts compares them)
+  const VERSION = '1.0.1', // (the sketch this app carries: SFR_FW_VERSION; tests/rallysketch.test.ts compares them)
     PROTO = 1,
     BAUD = 115200,
     LINE_MAX = 62, // (and the newline: 63 bytes, all an AVR's serial buffer ever has room for)
     KEEPALIVE_MS = 500,
+    HOLD_MAX_MS = 20000, // (the longest wait of a START: ten reds 3 s apart on five lamps, and 5 s after the last)
     TICK_MS = 250;
 
   // ---- the boards ----
@@ -408,7 +409,7 @@ const RallyLinkLib = (function (root: any) {
       ),
     start: (slot: number, s: SF.RallyBoardStart = {}) =>
       line(
-        `START ${slot} ${s.style || 'R'} ${int(s.stepMs, 200, 5000, 1000)} ${int(s.holdMs, 0, 10000, 0)}` +
+        `START ${slot} ${s.style || 'R'} ${int(s.stepMs, 200, 5000, 1000)} ${int(s.holdMs, 0, HOLD_MAX_MS, 0)}` +
           ` j=${s.jump || 'a'} jb=${s.jumpEdge || 'b'} pw=${s.power || 'g'} r=${int(s.reds, 0, 5, 5)}`
       ),
     stop: (slot: number) => line('STOP ' + slot),
@@ -434,13 +435,15 @@ const RallyLinkLib = (function (root: any) {
   }
 
   // ---- the parser: bytes in, lines out ----
-  function lineReader() {
+  // (skip: it begins in the middle of a line, which is no message)
+  function lineReader(skip = false) {
     let buf = '';
     return (bytes: Iterable<number> | ArrayLike<number>) => {
       const lines: string[] = [];
       for (const b of Array.from(bytes as ArrayLike<number>)) {
         if (b === 10) {
-          lines.push(buf);
+          if (!skip) lines.push(buf);
+          skip = false;
           buf = '';
         } else if (b >= 32 && b < 127) {
           buf += String.fromCharCode(b);
@@ -693,6 +696,8 @@ const RallyLinkLib = (function (root: any) {
   }
 
   // ---- versions ----
+  // the longest wait of a START that a sketch takes (1.0.0: too short for ten slow reds on five lamps)
+  const holdLimit = (fw: string) => (compareFw(fw, '1.0.1') < 0 ? 10000 : HOLD_MAX_MS);
   const semver = (s: string) => (/^(\d+)\.(\d+)\.(\d+)/.exec(s) || ['', '0', '0', '0']).slice(1).map(Number);
   const compareFw = (a: string, b: string) => {
     const x = semver(a),
@@ -830,6 +835,10 @@ const RallyLinkLib = (function (root: any) {
           dump = null;
           clock.reset();
         } else L.send(C.hello());
+      },
+      // the port lost bytes: what is left of the line before and of the one after is no line together. The numbers tell which events are missing
+      broken() {
+        read = lineReader(true);
       },
       send,
       feed,
@@ -1326,6 +1335,7 @@ const RallyLinkLib = (function (root: any) {
     lineReader,
     parseLine,
     createClock,
+    holdLimit,
     compareFw,
     sketchState,
     createLink,

@@ -261,6 +261,15 @@ out R1 0
 < GO 10 1 *
 < Q 1 1 G r -
 
+== the longest wait before the go: ten slow reds on five lamps
+<...
+use p2p
+> ARM 1 go=1
+< Q 1 0 0 a -
+> START 1 G 3000 20000 r=5
+< CD 1 1 0 32000000
+< Q 1 0 1 c -
+
 == a jump: reported and stopped, before the go only
 <...
 use p2p
@@ -441,8 +450,8 @@ use p2p
 < E bad value: X
 > START 1 R 199 0
 < E bad value: 199
-> START 1 R 1000 10001
-< E bad value: 10001
+> START 1 R 1000 20001
+< E bad value: 20001
 > START 1 R 1000 0 r=6
 < E bad value: 6
 > START 1 R 1000

@@ -239,7 +239,7 @@ int main() {
   memcpy(good, g_cfg, sizeof(good));
   boot(true);
   check("a saved configuration comes back", g_core.config().heldMs == 400 && g_core.config().slot[0].in[IN_START].pin == pinOf(T_BEAM) && !has("I config empty"));
-  check("the identity comes back", has("NAME Hall board") && !strncmp(g_lines[0], "HELLO SFRALLY 1.0.0 1 " SFR_BOARD_NAME " id=A uid=7F3A12C4", 60));
+  check("the identity comes back", has("NAME Hall board") && !strncmp(g_lines[0], "HELLO SFRALLY 1.0.1 1 " SFR_BOARD_NAME " id=A uid=7F3A12C4", 60));
   for (int k = 0; k < 5; k++) {
     memcpy(g_cfg, good, sizeof(good));
     if (k == 0) g_cfg[0] ^= 1;

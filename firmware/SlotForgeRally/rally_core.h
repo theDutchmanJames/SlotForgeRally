@@ -21,7 +21,7 @@
 #include <avr/pgmspace.h>
 #endif
 
-#define SFR_FW_VERSION "1.0.0"
+#define SFR_FW_VERSION "1.0.1"
 #define SFR_PROTO_VERSION 1
 
 // (small helpers used in many places: one copy each, or the sketch would not fit a Nano's 30 KB)
@@ -327,6 +327,7 @@ inline void configDefaults(Config& c) {
       c.slot[s].out[r].pin = NOPIN;
     }
 }
+static const uint32_t HOLD_LIMIT_MS = 20000;  // (what the rulebook can ask of five lamps: 10 reds 3 s apart, and 5 s of waiting after the last)
 static const uint32_t TEST_LOW_MS = 20, TEST_LIMIT_MS = 10000, TICK_US = 250000UL, FINDER_US = 600000000UL;
 static const uint32_t BEEP_SHORT_US = 100000UL, BEEP_LONG_US = 600000UL, TEST_GO_US = 1000000UL;
 #ifndef SFR_SPIN_US
@@ -1600,7 +1601,7 @@ inline void Core::cmdStart(char** f, uint8_t nf, uint32_t now) {
   char style = oneOf(f[2], "rgfctn"), j = 'a', jb = 'b', pw = 'g';
   if (!style) { badValue(f[2]); return; }
   if (!parseU32(f[3], step) || step < 200 || step > 5000) { badValue(f[3]); return; }
-  if (!parseU32(f[4], hold) || hold > 10000) { badValue(f[4]); return; }
+  if (!parseU32(f[4], hold) || hold > HOLD_LIMIT_MS) { badValue(f[4]); return; }
   for (uint8_t i = 5; i < nf; i++) {
     char* v = valueOf(f[i]);
     bool ok;

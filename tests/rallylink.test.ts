@@ -195,7 +195,7 @@ test('the link: hello, the features, events with both clocks', () => {
   assert.equal(r.link.version.uid, '7F3A12C4');
   assert.equal(r.link.name, 'Hall board');
   assert.ok(r.link.has('cut') && r.link.ready);
-  assert.deepEqual(r.link.sketch(), { state: 'match', fw: '1.0.0', expects: '1.0.0', missing: [], usable: true });
+  assert.deepEqual(r.link.sketch(), { state: 'match', fw: '1.0.1', expects: '1.0.1', missing: [], usable: true });
   r.run(1000);
   r.take();
   r.sim.beam(2, 'start', true);

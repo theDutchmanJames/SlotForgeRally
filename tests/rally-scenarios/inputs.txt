@@ -110,7 +110,7 @@ pin B1 0
 +10ms
 < X 4 1 start 2252000
 > ?
-< HELLO SFRALLY 1.0.0 1 $BRD id=- uid=-
+< HELLO SFRALLY 1.0.1 1 $BRD id=- uid=-
 < CAPS * * * * * *
 < CAPS *
 < Q 1 0 0 i -
@@ -186,7 +186,7 @@ reboot
 <...
 +10ms
 > ?
-< HELLO SFRALLY 1.0.0 1 $BRD id=- uid=-
+< HELLO SFRALLY 1.0.1 1 $BRD id=- uid=-
 < CAPS * * * * * *
 < CAPS *
 < Q 1 0 0 i -

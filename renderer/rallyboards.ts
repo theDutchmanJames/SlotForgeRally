@@ -71,7 +71,7 @@ const RallyBoardsLib = (function (root: any) {
       style: 'G',
       reds: Math.min(5, reds),
       stepMs: intervalMs,
-      holdMs: Math.min(10000, delayMs + Math.max(0, reds - 5) * intervalMs),
+      holdMs: delayMs + Math.max(0, reds - 5) * intervalMs,
       jump: s.jumpToleranceMs || s.mapped ? '-' : c.onJump === 'abort' ? 'a' : 'r',
       // (a beam that counts when it clears: the car stands on it)
       jumpEdge: start && start.edge === 'c' ? 'c' : 'b',
@@ -408,6 +408,8 @@ const RallyBoardsLib = (function (root: any) {
       const x = u.slots[slot - 1],
         L = u.link,
         t0 = now(),
+        // (the engine judges a jump by itself then: its tolerance, or a start seen by another box)
+        quiet = !!setup.jumpToleranceMs || !!setup.mapped,
         reds = Math.min(5, c.schedule.reds),
         lane = laneOf(stage, slot),
         goAt = t0 + Math.max(0, c.schedule.reds - 1) * c.schedule.intervalMs + c.schedule.delayMs,
@@ -424,7 +426,7 @@ const RallyBoardsLib = (function (root: any) {
           sayStatus({ stage, kind: 'green', ...(lane ? { lane } : {}), tUs: tUs(goAt), source: sourceName(u) });
         }
       });
-      x.app = { steps, goAt, t0, abort: c.onJump === 'abort', jumped: false };
+      x.app = { steps, goAt, t0, abort: c.onJump === 'abort', jumped: quiet };
       appSteps(x);
     }
     function appSteps(x: SlotState) {
@@ -473,7 +475,7 @@ const RallyBoardsLib = (function (root: any) {
         relay(false);
         return put(K.C.clear(slot));
       };
-      const arm = (maxCutUs: number | null) => {
+      const arm = (maxCutUs: number | null, appStart = !L.has('start')) => {
         // (a marshal stop is over when the desk goes on: the board wants to hear that)
         if (x.stopped) clear();
         // (a restart: the board still counts down or times the run that the desk has ended, and takes no ARM until that is over. STOP leaves the power as it is,
@@ -488,7 +490,7 @@ const RallyBoardsLib = (function (root: any) {
         x.phase = 'armed';
         x.lit = false;
         // (without its own countdown the board never sees a go)
-        if (!L.has('start')) a.waitForGo = false;
+        if (appStart) a.waitForGo = false;
         return put(K.C.arm(slot, a));
       };
       if (setup.parallel && c.cmd !== 'power') {
@@ -510,13 +512,15 @@ const RallyBoardsLib = (function (root: any) {
           return arm(c.maxCutUs);
         case 'countdown': {
           // (ARM again: after a jump the board wants it, and else it changes nothing)
-          const a = arm(c.maxCutUs);
+          // (a sketch without a countdown, or one that cannot wait as long as this one has to: the app counts down)
+          const st = startFor(setup, c, slotLayout(u, slot)),
+            byApp = !L.has('start') || st.holdMs > K.holdLimit(L.sketch().fw),
+            a = arm(c.maxCutUs, byApp);
           if (!a.ok) return a;
-          if (!L.has('start')) {
+          if (byApp) {
             appCountdown(u, slot, c.stage, setup, c);
             return { ok: true, text: K.DEGRADE.start };
           }
-          const st = startFor(setup, c, slotLayout(u, slot));
           x.phase = 'countdown';
           x.goBy = now() + c.schedule.reds * c.schedule.intervalMs + c.schedule.delayMs + GO_LATE_MS;
           x.lit = true;

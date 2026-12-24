@@ -1,6 +1,6 @@
 # SlotForge Rally board: the serial protocol (SFRALLY, version 1)
 
-The protocol between SlotForge Rally and an Arduino Mega 2560, Uno R3, Nano V3 or a classic ESP32 with the sketch `firmware/SlotForgeRally` (sketch 1.0.0).
+The protocol between SlotForge Rally and an Arduino Mega 2560, Uno R3, Nano V3 or a classic ESP32 with the sketch `firmware/SlotForgeRally` (sketch 1.0.1).
 One board times several stages, one computer has several boards. The wiring is in the sketch's README.
 
 | Where | What |
@@ -198,7 +198,7 @@ A reset starts at 1 with an empty history, and a run on the board is lost. An AV
 
 The longest one, `ARM 4 beg=l fin=l n=255 max=3600000 add=5000 cut=1 pf=1 go=1`, has 60 characters.
 
-**`START <s> <style> <stepMs> <holdMs> [j=…] [jb=…] [pw=…] [r=…]`** → state `c`, only from `a`. `stepMs` 200–5000, `holdMs` 0–10000. With *r* reds (0–5, default 5):
+**`START <s> <style> <stepMs> <holdMs> [j=…] [jb=…] [pw=…] [r=…]`** → state `c`, only from `a`. `stepMs` 200–5000, `holdMs` 0–20000 (0–10000 before sketch 1.0.1). With *r* reds (0–5, default 5):
 
 | Style | Lights | Go at |
 |---|---|---|
@@ -229,7 +229,7 @@ app's own max time still does.
 
 ```
 > ?
-< HELLO SFRALLY 1.0.0 1 mega id=A uid=7F3A12C4
+< HELLO SFRALLY 1.0.1 1 mega id=A uid=7F3A12C4
 < CAPS st=4 sp=4 res=4 q=32 ev=64 store=eeprom
 < CAPS f=seq,start,cut,held,xb,finder,test,chain,name
 < NAME Hall board
@@ -307,6 +307,7 @@ sketch's version.
 | `seq` | cannot ask for lost lines |
 | `held`, `xb` | no "car on the line", no double-pulse hint |
 | `finder`, `test` | those pages need a newer sketch |
+| a sketch before 1.0.1, and a wait over 10 s | drives the lights of that countdown with `L`, as without `start` |
 
 **An AVR's bootloader:** opening the port resets the board, and a byte that arrives in the first second keeps it in its bootloader. The app sends nothing until it hears the
 board or 1.2 s have passed, and holds its lines while the board is silent for more than 0.4 s (at most 3 s). `ARM`, `START`, `P <s> 1` and tests are never sent late: they
@@ -348,3 +349,4 @@ again as if they came in commands.
    `TEST … CD` shows its green for 1 s; `F` reports are looked at every 2 ms; `I finder off`.
 9. **`uid`** can be set once. Another needs `FORGET ALL`.
 10. **Two cars at once** (2026-12-23): a slot for each lane, section 7. No new line in the protocol, no new sketch.
+11. **Sketch 1.0.1** (2026-12-24): `holdMs` goes up to 20000. Ten reds 3 s apart need 20 s after the fifth lamp; before, the green came up to 10 s early.
