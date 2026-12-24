@@ -480,7 +480,7 @@ test('the check behind a line: a damaged one is not believed, the event is asked
   assert.ok(link.health().damaged > before);
   // the boot banner of an ESP32 is no damaged line
   const count = link.health().damaged;
-  link.feed(bytes('ets Jul 29 2019 12:21:46\\nrst:0x1 (POWERON_RESET),boot:0x13\\n'));
+  link.feed(bytes('ets Jul 29 2019 12:21:46\nrst:0x1 (POWERON_RESET),boot:0x13\n'));
   assert.equal(link.health().damaged, count);
 });
 
