@@ -127,7 +127,9 @@ const RallyEffectsLib = (function (root: any) {
           };
           // out after heavy damage: the stages it does not drive
           if (car.out) {
-            x.status = car.out === 'event' ? { status: 'DNS', reason: 'heavyDamage' } : { status: 'MT', reason: 'heavyDamage' };
+            // (an exclusion or a withdrawal is the word of the Director: no game system takes it away)
+            if (r?.status !== 'EXC' && r?.status !== 'WD')
+              x.status = car.out === 'event' ? { status: 'DNS', reason: 'heavyDamage' } : { status: 'MT', reason: 'heavyDamage' };
             out.runs[runId] = x;
             continue;
           }
