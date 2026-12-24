@@ -131,4 +131,15 @@ const e = tmp(); T.apply(e, JSON.parse(JSON.stringify(b1))); const reread = new 
   ok('...the layout has the imported sets', L.classSet === S.id && L.stageSet === M.id);
   ok('...a badge belongs to the imported class', S.images[C.id] === 'data:image/png;base64,AA' && Object.keys(S.images).length === 1);
   ok('...a picture of a stage that did not come along stays in the set', Object.values(M.images)[0] === 'data:image/png;base64,BB'); }
+{ // a rulebook that replaces mine: its numbers per class go along with the classes, copied or matched by name
+  const from = tmp(), to = tmp();
+  const [k1, k2] = ['Club A', 'Club B'].map(name => from.add('raceclasses', { name }).id), key = 'game.fuel.useLPerScaleKm';
+  const book = from.add('rulebooks', { name: 'Club rules', 'entries.classes': [{ id: k1, name: 'Club A' }, { id: k2, name: 'Club B' }], [key]: { [k1]: 3, [k2]: 9 } });
+  const mineA = to.add('raceclasses', { name: 'Club A' }), mine = to.add('rulebooks', { name: 'Club rules', [key]: 1 });
+  const file = JSON.parse(JSON.stringify(T.collect(from.data, { rulebooks: [book.id], raceclasses: [k1, k2] }, true)));
+  const p = T.plan(file, T.matches(file, to.data), { ['rulebooks:' + book.id]: 'replace', ['raceclasses:' + k1]: 'skip' }), row = p.replace[0].row;
+  T.apply(to, p.bundle);
+  const b2 = to.data.raceclasses.find((c: any) => c.name === 'Club B').id; // any: a row as stored
+  ok('a replaced rulebook lists the classes that are here', p.replace[0].id === mine.id && row['entries.classes'].map((c: any) => c.id).join() === [mineA.id, b2].join()); // any: a class
+  ok('...and its numbers per class belong to them', JSON.stringify(row[key]) === JSON.stringify({ [mineA.id]: 3, [b2]: 9 })); }
 if (fails) { console.log(fails + ' TRANSFER TESTS FAILED'); process.exit(1); } console.log('transfer: all PASSED');

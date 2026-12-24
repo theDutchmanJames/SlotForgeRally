@@ -219,22 +219,9 @@ const runsOf = (s: Store, eventId: string, raw: boolean | 'needed' = 'needed'): 
 
 const stale = (why: string) =>
   fail('RALLY_STALE', `A newer version of this run is already saved: ${why}. Nothing was changed. Read the run again before you save it.`);
-const crossingKey = (c: SF.RallyCrossing) => JSON.stringify([c.role, c.lane ?? null, c.tUs, c.source]);
-// (an attempt that was armed and called off again was none: the hall drops it and uses its number again)
-const nothingYet = (a: SF.RallyAttempt) => a.end === 'open' && !a.raw.length && !a.notes.length;
 function mustGrow(old: SF.RallyRunRecord, next: SF.RallyRunRecord) {
-  for (const a of old.attempts) {
-    if (nothingYet(a)) continue;
-    const b = next.attempts.find(x => x.n === a.n);
-    if (!b || b.kind !== a.kind) throw stale(`attempt ${a.n} is missing`);
-    if (b.raw.length < a.raw.length || a.raw.some((c, i) => crossingKey(c) !== crossingKey(b.raw[i])))
-      throw stale(`attempt ${a.n} has other crossings`);
-    if (a.end !== 'open' && b.end === 'open') throw stale(`attempt ${a.n} has ended`);
-  }
-  if (next.corrections.length < old.corrections.length) throw stale('it has more corrections');
-  old.corrections.forEach((c, i) => {
-    if (!same(plainCorrection(c), plainCorrection(next.corrections[i]))) throw stale(`correction ${i + 1} is another one`);
-  });
+  const why = Records().behind(old, next);
+  if (why) throw stale(why);
 }
 // what kind of source the time of a run came from
 function sourceOf(run: SF.RallyRunRecord): SF.RallySourceKind | null {
@@ -362,7 +349,8 @@ function currentSetup(s: Store, e: StoredEvent, entryId: string): string {
 }
 
 // ---- the audit trail ----
-const auditKey = (a: SF.RallyAuditEntry) => JSON.stringify([a.wall, a.action, a.by, a.runId ?? '', a.correctionId ?? '', a.entryId ?? '', a.stage ?? 0]); // prettier-ignore
+// (what a line says, without its number: two changes in the same millisecond are two lines)
+const auditKey = ({ id: _id, undoneBy: _undoneBy, ...line }: SF.RallyAuditEntry) => sorted(line);
 const auditOf = (s: Store, eventId: string, runId?: string): SF.RallyAuditEntry[] =>
   s
     .statement('SELECT id,runId,undoneBy,json FROM rally_audit WHERE eventId=? ORDER BY seq')
@@ -379,22 +367,28 @@ const auditSeq = (all: readonly SF.RallyAuditEntry[]) => all.reduce((n, a) => Ma
 function addAudit(s: WorkingStore, eventId: string, lines: readonly SF.RallyAuditEntry[]) {
   if (!lines.length) return;
   const stored = auditOf(s, eventId),
-    byKey = new Map(stored.map(a => [auditKey(a), a])),
+    byKey = new Map<string, string[]>(), // the ids of the stored lines that say this
     ids = new Set(stored.map(a => a.id)),
     idOf = new Map<string, string>();
   let seq = stored.length,
     n = Math.max(auditSeq(stored), auditSeq(lines));
+  for (const a of stored) byKey.set(auditKey(a), [...(byKey.get(auditKey(a)) || []), a.id]);
   for (const line of lines) {
-    const known = byKey.get(auditKey(line));
-    if (known) {
-      idOf.set(line.id, known.id);
+    if (idOf.has(line.id)) continue; // (sent along twice)
+    const same = byKey.get(auditKey(line)) || [],
+      known = same.includes(line.id) ? line.id : same[0];
+    if (known !== undefined) {
+      idOf.set(line.id, known);
+      byKey.set(
+        auditKey(line),
+        same.filter(x => x !== known)
+      ); // prettier-ignore -- (the next line that says the same is another one)
       continue;
     }
     const id = ids.has(line.id) ? 'a' + ++n : line.id,
       { undoneBy: _undoneBy, ...rest } = line;
     ids.add(id);
     idOf.set(line.id, id);
-    byKey.set(auditKey(line), { ...line, id });
     s.statement('INSERT INTO rally_audit VALUES(?,?,?,?,?,?,?,NULL,?)').run(
       eventId,
       ++seq,
@@ -1351,13 +1345,13 @@ const checkpointsOf = (s: Store): { wall: number; snapshot: SF.RallyHallSnapshot
     .statement('SELECT wall,json FROM rally_checkpoints ORDER BY wall')
     .all()
     .map(r => ({ wall: r.wall, snapshot: JSON.parse(r.json) }));
-// Adds the events of a file that was checked, inside a transaction. An event that is here already stays as it is; only its runs that are missing here, or
-// further on in the file, are taken over. counts: the cars whose lap counters these runs add to.
+// Adds the events of a file that was checked, inside a transaction. An event that is here already stays; its runs that are missing here, or further on in
+// the file, are taken over, with the cars they need (complete). left: the runs that do not fit what is here. counts: the cars whose lap counters these runs add to.
 function addEvents(
   s: WorkingStore,
   all: readonly SF.RallyBundleEvent[],
   counts: (carId: string) => boolean = () => true
-): { events: number; runs: number; kept: number } {
+): { events: number; runs: number; kept: number; left: number } {
   const was = counted;
   counted = counts;
   try {
@@ -1366,18 +1360,64 @@ function addEvents(
     counted = was;
   }
 }
+const sameCar = (a: SF.RallyEntry, b: SF.RallyEntry) => a.driverId === b.driverId || a.carId === b.carId || (!!str(a.driverName) && a.driverName === b.driverName); // prettier-ignore
+/**
+ * A rally that is here and in a file: what its runs need of the file's event. A rally that has not started here is taken over as it was driven. Else the cars
+ * that are missing here are added (a late entry that was never saved, or one of another computer), and the stages that were driven; what is here stays.
+ */
+function complete(s: WorkingStore, e: StoredEvent, x: SF.RallyBundleEvent): StoredEvent {
+  const has = Records().hasStarted,
+    file = x.event;
+  if (e.context === 'event' && !has(e.event) && has(file) && !s.statement('SELECT 1 FROM rally_runs WHERE eventId=? LIMIT 1').get(e.id)) {
+    const next = { ...e, event: file, rulebook: x.rulebook ?? null };
+    putEvent(s, next);
+    return next;
+  }
+  const event = structuredClone(e.event),
+    stored = auditOf(s, e.id),
+    known = new Set(stored.map(auditKey)),
+    last = (list: readonly SF.RallyAuditEntry[]) => list.reduce((n, a) => Math.max(n, a.wall), -Infinity),
+    ahead = last((x.audit || []).filter(a => !known.has(auditKey(a)))) > last(stored),
+    drove = new Set(x.runs.map(r => r.run.entryId)),
+    cars = file.entries.filter(f => !event.entries.some(o => o.entryId === f.entryId) && (ahead || drove.has(f.entryId))),
+    stages = file.stages.filter(f => !event.stages.some(o => o.stage === f.stage) && x.runs.some(r => r.run.stage === f.stage));
+  if (!cars.length && !stages.length) return e;
+  for (const f of cars) {
+    const group = event.groups.find(g => g.id === f.groupId),
+      taken = event.entries.some(o => o.no === f.no);
+    event.entries.push({ ...f, groupId: group ? f.groupId : null, no: taken ? Math.max(...event.entries.map(o => o.no)) + 1 : f.no });
+    if (group && !group.driverIds.includes(f.driverId)) group.driverIds.push(f.driverId);
+    const cls = file.classes.find(c => c.id === f.classId);
+    if (cls && !event.classes.some(c => c.id === cls.id)) event.classes.push(cls);
+  }
+  event.stages = [...event.stages, ...stages].sort((a, b) => a.stage - b.stage);
+  const next = { ...e, event };
+  putEvent(s, next);
+  return next;
+}
 function addAll(s: WorkingStore, all: readonly SF.RallyBundleEvent[]) {
-  const n = { events: 0, runs: 0, kept: 0 };
+  const n = { events: 0, runs: 0, kept: 0, left: 0 };
   for (const x of all) {
     let e = eventOf(s, x.event.id) || (x.context === 'event' ? adopt(s, x.event.id) : null);
-    if (!e) {
+    if (e) {
+      e = complete(s, e, x);
+      const there = new Set(e.event.entries.map(o => o.entryId));
+      if (x.service?.length && !serviceOf(s, e.id).length) putService(s, e.id, x.service.filter(r => there.has(r.entryId))); // prettier-ignore
+    } else {
       e = { id: x.event.id, context: x.context, event: x.event, rulebook: x.rulebook ?? null };
       putEvent(s, e);
       if (x.service) putService(s, e.id, x.service);
       n.events++;
     }
     for (const r of x.runs) {
-      const old = recordOf(s, rowId(e.id, r.run.runId), true);
+      const old = recordOf(s, rowId(e.id, r.run.runId), true),
+        mine = e.event.entries.find(o => o.entryId === r.run.entryId),
+        its = x.event.entries.find(o => o.entryId === r.run.entryId);
+      // (two computers that each gave this place to another car)
+      if (mine && its && !sameCar(mine, its)) {
+        n.left++;
+        continue;
+      }
       try {
         if (old && same(old, engine('corrections').refresh(structuredClone(r.run), stageCfg(e, r.run.stage)))) n.kept++;
         else {
@@ -1386,9 +1426,11 @@ function addAll(s: WorkingStore, all: readonly SF.RallyBundleEvent[]) {
           n.runs++;
         }
       } catch (error: unknown) {
-        // (what is here is further on, or the event here no longer has this car or stage)
-        if (!old || (error as { code?: string }).code !== 'RALLY_STALE') throw error;
-        n.kept++;
+        // (what is here is further on; or it is another result, or this run does not fit: that one is left out, the others come in)
+        const { code } = error as { code?: string };
+        if (code !== 'RALLY_STALE' && code !== 'RALLY_INVALID') throw error;
+        if (old && !Records().behind(r.run, old)) n.kept++;
+        else n.left++;
       }
     }
     addAudit(s, e.id, x.audit || []);

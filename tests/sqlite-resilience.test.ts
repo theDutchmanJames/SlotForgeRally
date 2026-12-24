@@ -40,6 +40,16 @@ for(const operation of ['writeFileSync','fsyncSync','linkSync'])test('disk-full 
  assert.throws(()=>Bulk.exportLegacy(s,file),{code:'ENOSPC'});mock.mock.restore();assert(!fs.existsSync(file));assert(!fs.readdirSync(dir).some((n: string)=>n.startsWith('backup.json.')));
  Bulk.exportLegacy(s,file);assert.equal(JSON.parse(fs.readFileSync(file)).data.drivers[0].name,'Kept');
 });
+for(const code of ['EISDIR','EPERM','ENOTSUP','ENOSYS'])test('a backup on a drive without hard links ('+code+') is copied to its name, and never over a file',(t: import('node:test').TestContext)=>{
+ const {dir,s}=fixture(t),file=path.join(dir,'backup.json');t.mock.method(fs,'linkSync',()=>{throw Object.assign(Error(code),{code});});
+ Bulk.exportLegacy(s,file);assert.equal(JSON.parse(fs.readFileSync(file)).data.drivers[0].name,'Kept');assert.deepEqual(fs.readdirSync(dir).filter((n: string)=>n.startsWith('backup.json')),['backup.json']);
+ // another program takes the name in the meantime: its file stays
+ const taken=path.join(dir,'taken.json');assert.throws(()=>Bulk.exportLegacy(s,taken,{},(stage: string)=>{if(stage==='before-publish')fs.writeFileSync(taken,'theirs');}),{code:'EEXIST'});
+ assert.equal(fs.readFileSync(taken,'utf8'),'theirs');
+ // the drive fills up during the copy: no half backup
+ const half=path.join(dir,'half.json');t.mock.method(fs,'copyFileSync',(_from: string,to: string)=>{fs.writeFileSync(to,'{');throw full();});
+ assert.throws(()=>Bulk.exportLegacy(s,half),{code:'ENOSPC'});assert.deepEqual(fs.readdirSync(dir).filter((n: string)=>n.startsWith('half')),[]);
+});
 test('full snapshot manifest and restore copy cannot be mistaken for completed backups',(t: import('node:test').TestContext)=>{
  const {dir,s}=fixture(t),failed=path.join(dir,'failed-backup');const mock=t.mock.method(fs,'fsyncSync',()=>{throw full();});
  assert.throws(()=>Bulk.snapshot(s,failed),{code:'ENOSPC'});mock.mock.restore();assert(!fs.existsSync(path.join(failed,'manifest.json')));
