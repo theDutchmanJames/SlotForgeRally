@@ -35,6 +35,8 @@ const HallPhoneLib = (function (root: any) {
       about = ['penalty', 'rulePenalty', 'points', 'editTime', 'typeOther'].includes(name), // (about a result: it does not matter which car is on the desk)
       answer = (o: { error?: string }): SF.LiveAnswer => (o.error ? { ok: false, error: o.error } : { ok: true });
     if (!about && c.seen !== undefined && c.seen !== (d.entryId || '')) return { ok: false, error: 'This stage moved on: look again before you press.' }; // prettier-ignore
+    if (a.attempt !== undefined && a.attempt !== d.attempt)
+      return { ok: false, error: 'This car started again: look again before you press.' };
     switch (name) {
       case 'callAgain':
         if (d.state !== 'CarCalled') return { ok: false, error: 'No car is called to this stage now.' };

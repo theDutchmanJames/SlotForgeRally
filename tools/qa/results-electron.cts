@@ -108,6 +108,10 @@ if (!process.versions.electron) {
           // the hall that was open at 20:43, from its checkpoint in SQLite, with a clock that stands still
           const c: Any = await run(`return await HallControl.store().loadCheckpoint();`);
           assert.equal(c.eventId, 'winter-3');
+          // (no board is connected here: the countdown of Stage 5 is on the screen, or the car would go back to ready)
+          const d5 = c.snapshot.desks.find((d: Any) => d.state === 'Countdown'),
+            r5 = c.snapshot.runs.find((r: Any) => r.entryId === d5.entryId && r.stage === d5.stage);
+          r5.attempts.at(-1).onScreen = true;
           await run(hall({ snapshot: c.snapshot, wall: Scene.now().wall }));
           await run(`state.tab='hall';await render();`);
           await click('[data-results]');

@@ -260,6 +260,7 @@
     "renderer/stagebinding.ts",
     "renderer/stagehw.ts",
     "renderer/stagehwview.ts",
+    "renderer/stagelights.ts",
     "renderer/stagesources.ts",
     "renderer/stagetest.ts",
     "renderer/systemsheet.ts",

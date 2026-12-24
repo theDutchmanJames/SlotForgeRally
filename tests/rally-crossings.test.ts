@@ -126,6 +126,21 @@ test('free lap: what a person said goes before the rule', () => {
   assert.deepEqual(verdicts(late, rc(LOOP), { goUs: G, early: 'start' }), ['departure', 'startAgain', 'lap']);
 });
 
+test('free lap: a crossing that counts as a lap after an early departure is in question; not when it was said, nor from point to point', () => {
+  const flags = (list: object[], cfg: object) => X.walk(list, cfg, { goUs: G }).flags;
+  const raw = [at('lap', -2), at('lap', 4), at('lap', 15), at('lap', 26)],
+    of = (more: object = {}, stage: object = LOOP) => X.walk(raw, rc(stage), { goUs: G, ...more });
+  assert.deepEqual([of().verdicts, of().flags, of().finishUs], [['departure', 'lap', 'lap', 'finish'], ['lapAfterEarly'], G + 26e6]);
+  assert.deepEqual([of({ early: 'lap' }).verdicts, of({ early: 'lap' }).flags], [['departure', 'lap', 'lap', 'finish'], []]);
+  assert.deepEqual([of({ early: 'start' }).verdicts, of({ early: 'start' }).flags], [['departure', 'startAgain', 'lap', 'lap'], ['startAfterEarly']]); // prettier-ignore
+  // (a crossover on its start lane again: the other beam missed the car, or it was put back)
+  const twin = [at('lap', -2, { lane: 1 }), at('lap', 5, { lane: 1 })];
+  assert.ok(flags(twin, rc({ type: 'crossover', laps: 1 })).includes('lapAfterEarly'));
+  // a beam further on saw the car first: that is a lap, and from point to point there are none
+  assert.ok(!flags([at('lap', -2), at('split1', 5), at('lap', 11)], rc({ ...LOOP, splits: 1 })).includes('lapAfterEarly'));
+  assert.ok(!flags([at('start', -2), at('start', 5), at('split1', 12)], rc(CLIMB)).includes('lapAfterEarly'));
+});
+
 test('unknown role kept as unknownRole', () => {
   const raw = [at('lap', 0.2), at('finish', 5), at('split1', 6), at('lap', 12)];
   assert.deepEqual(verdicts(raw, rc(LOOP)), ['departure', 'unknownRole', 'unknownRole', 'lap']);

@@ -68,9 +68,11 @@ const HallRunLib = (function (root: any) {
         ];
       case 'startAfterEarly':
         return [
-          'The car had left early and crossed the line again: that is its start, not a lap. Not right? Correct the run after it.',
+          'The car had left early and crossed the line again: that is its start, not a lap. Not right? Say on the desk that it was a lap.',
           'warn'
         ];
+      case 'lapAfterEarly':
+        return ['The car had left early. Was its next crossing of the line the start, or a lap? Say it on the desk.', 'warn'];
       case 'lateStart':
         return ['Late start, or the start beam missed the car: say on the desk which of the two it was.', 'warn'];
       case 'startMissed':

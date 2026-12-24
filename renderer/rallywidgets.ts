@@ -13,6 +13,7 @@ const RallyWidgetsLib = (function (root: any) {
   const U: typeof RallyUnitsLib = node ? require!('./rally/units.js') : root.RallyUnits;
   const Fs: typeof FirstStageLib = node ? require!('./firststage.js') : root.FirstStage;
   const Wd = () => (node ? require!('./widgets.js') : root.Widgets); // (when it is needed: widgets.ts may be loaded later)
+  const Lights: typeof StageLightsLib = node ? require!('./stagelights.js') : root.StageLights;
   const Game: typeof GameWidgetsLib = node ? require!('./gamewidgets.js') : root.GameWidgets;
   const Themes = () => root.WidgetThemes || (node ? require!('./widgetthemes.js') : null);
   const Sample = () => (node ? require!('./rallysample.js') : root.RallySample);
@@ -670,13 +671,18 @@ const RallyWidgetsLib = (function (root: any) {
         theme = { end: 'endurance', night: 'nightrace', her: 'heritage', gp: 'grandprix' }[d.theme] || '',
         style = W.lightStyleIn ? W.lightStyleIn({ lightStyle: d.o.lightStyle }, theme) : d.o.lightStyle === 'theme' ? 'classic' : d.o.lightStyle, // prettier-ignore
         none = s.lights.how !== 'standing',
-        colour = l.colour === 'green' ? '#2bd94a' : l.colour === 'amber' ? '#ffb000' : '#ff2d2d';
+        lit = none ? 0 : l.lit,
+        pictures = lightPictures(d, s, l),
+        own = !!pictures && [0, 1, 2, 3, 4].some(i => pictures.pick(i, i < lit)),
+        drawn = (!own && Lights.html(style, lit, l.colour)) || W.lightsHtml(lit, pictures, Lights.COLOURS[l.colour], style);
       const no = car(d, s.run?.entryId).no;
-      const words = s.lights.jump ? `Jump start · car ${no}` : none ? esc(s.name) : `${esc(s.name)} · ${l.colour === 'green' ? 'go' : l.lit ? `${l.lit} of 5` : 'waiting'}`; // prettier-ignore
-      const cap = d.o.caption === false ? '' : `<div class="cap">${chip(s, 'font-size:1.6em')}<span class="t">${style === 'tower' && !s.lights.jump ? (l.lit ? `${l.lit} of 5` : 'waiting') : words}</span></div>`; // prettier-ignore
+      const count = l.colour === 'green' ? 'go' : l.lit ? `${l.lit} of 5` : 'waiting';
+      // (the Tower is narrow: while it counts it says only that)
+      const words = s.lights.jump ? `Jump start · car ${no}` : none ? esc(s.name) : style === 'tower' ? count : `${esc(s.name)} · ${count}`;
+      const cap = d.o.caption === false ? '' : `<div class="cap">${chip(s, 'font-size:1.6em')}<span class="t">${words}</span></div>`;
       const HOW: Record<string, string> = { flying: 'Flying start · the clock starts at the first crossing', manual: 'Started by hand · no lights', power: 'Starts when the power comes on · no lights' }; // prettier-ignore
       return {
-        html: `${cap}<div class="lt grow${none ? ' faint' : ''}${s.lights.jump ? ' blink' : ''}">${foreign(W.lightsHtml(none ? 0 : l.lit, lightPictures(d, s, l), colour, style))}</div>${none ? `<span class="wsub wrap">${HOW[s.lights.how]}</span>` : s.lights.jump ? '<span class="badge warn">Jump start · restart</span>' : ''}`,
+        html: `${cap}<div class="lt${none ? ' faint' : ''}${s.lights.jump ? ' blink' : ''}" style="aspect-ratio:${style === 'tower' ? '80/330' : style === 'gantry' || style === 'neongate' ? '440/120' : '440/96'}">${foreign(drawn)}</div>${none ? `<span class="wsub wrap">${HOW[s.lights.how]}</span>` : s.lights.jump ? '<span class="badge warn">Jump start · restart</span>' : ''}`,
         cls: `sl fill${style === 'tower' ? ' tall' : ''}`,
         stage: s
       };
@@ -1661,7 +1667,9 @@ const RallyWidgetsLib = (function (root: any) {
     return q.missed;
   }
   /** The box of a widget has another size, and the letters for it are not known yet: until the widget is drawn again, the drawing it has is made larger or
-   *  smaller as a picture. That measures nothing. Gives what puts it on, so that a caller reads all boxes before it changes one. */
+   *  smaller as a picture. That measures nothing. The picture is as large as the box in the style itself, and not by a number that this puts on: a next
+   *  size of the window comes between two frames, and box and picture then get it in one step. Gives what puts it on, so that a caller reads all boxes
+   *  before it changes one. */
   function stretch(host: HTMLElement): () => void {
     const had = sized.get(host),
       box = host.querySelector?.(':scope > .rw') as HTMLElement | null,
@@ -1669,9 +1677,14 @@ const RallyWidgetsLib = (function (root: any) {
       ch = host.clientHeight;
     return () => {
       if (!had || !box || !cw || !ch) return;
-      const k = Math.min(cw / had.cw, ch / had.ch),
-        same = cw === had.cw && ch === had.ch;
-      Object.assign(box.style, same ? { width: '', height: '', transform: '', transformOrigin: '' } : { width: had.cw + 'px', height: had.ch + 'px', transformOrigin: '0 0', transform: `translate(${(cw - had.cw * k) / 2}px,${(ch - had.ch * k) / 2}px) scale(${k})` }); // prettier-ignore
+      const held = box.style.transform !== '';
+      if (!held && cw === had.cw && ch === had.ch) return;
+      // (tan(atan2(a, b)) is a / b of two lengths, as a number)
+      const k = `min(tan(atan2(100cqw,${had.cw}px)),tan(atan2(100cqh,${had.ch}px)))`,
+        half = (all: string, px: number) => `calc((${all} - ${px}px*${k})/2)`;
+      host.style.containerType = 'size';
+      // (maxWidth: a drawing made smaller is wider than its box before it is scaled, and styles.css would cut it to the box)
+      if (!held) Object.assign(box.style, { width: had.cw + 'px', maxWidth: 'none', height: had.ch + 'px', transformOrigin: '0 0', transform: `translate(${half('100cqw', had.cw)},${half('100cqh', had.ch)}) scale(${k})` }); // prettier-ignore
     };
   }
   /** Puts the size on a new drawing that it will most likely get (fit() decides), before anything reads its box: that lays the whole drawing out, and
@@ -1686,6 +1699,11 @@ const RallyWidgetsLib = (function (root: any) {
     // any: as above
     const box = host?.querySelector?.(':scope > .rw') as HTMLElement | null;
     if (!host || !box) return true;
+    // (a new drawing is no picture of another size any more: see stretch)
+    if (host.style?.containerType) {
+      host.style.containerType = '';
+      if (box.style.transform) Object.assign(box.style, { width: '', maxWidth: '', height: '', transform: '', transformOrigin: '' });
+    }
     const el = host.closest('.lw') as HTMLElement | null,
       cw = host.clientWidth,
       ch = host.clientHeight,
@@ -1696,10 +1714,14 @@ const RallyWidgetsLib = (function (root: any) {
       own = t.mode === 'manual' ? t.valueSize * page : Number(w.textSize) > 0 ? Number(w.textSize) * page : 0,
       // (one widget with two looks: a tile is narrower than the whole hall)
       em = NARROW[`${w.type}:${w.opt?.show || w.opt?.look || w.opt?.what || w.opt?.lightStyle || ''}`] || kind.em,
+      // (the Tower is as high as fifteen lines: in a wide box its words would be large and its lamps small)
+      tall = !!box.querySelector('.rw-tall') || box.classList.contains('rw-tall'),
+      lines = tall ? 15 : 3.2,
+      [kw, kh] = tall ? [90, 150] : [kind.w, kind.h],
       // (two cars at once: one half each, beside each other or below each other, whichever suits the shape of the widget)
       two = box.classList.contains('rw-two'),
-      beside = two && w.type !== 'rarow' && Math.min(cw / 2 / kind.w, ch / kind.h) > Math.min(cw / kind.w, ch / 2 / kind.h),
-      max = own || (!two ? Math.min(cw / em, ch / 3.2) : beside ? Math.min(cw / 2 / (em + 2), ch / 3.2) : Math.min(cw / (em + 2), ch / 2 / 3.2)); // prettier-ignore
+      beside = two && w.type !== 'rarow' && Math.min(cw / 2 / kw, ch / kh) > Math.min(cw / kw, ch / 2 / kh),
+      max = own || (!two ? Math.min(cw / em, ch / lines) : beside ? Math.min(cw / 2 / (em + 2), ch / lines) : Math.min(cw / (em + 2), ch / 2 / lines)); // prettier-ignore
     if (two) box.classList.toggle('rw-side', beside);
     const key = [cw, ch, Math.round(max * 10), box.className, el?.className, box.textContent!.replace(/\d/g, '0'), box.querySelectorAll('*').length, root.Frame?.fontEpoch?.()].join('|'); // prettier-ignore
     const had = sized.get(host),
@@ -1840,8 +1862,9 @@ const RallyWidgetsLib = (function (root: any) {
       const styles = stylesOf(box);
       yield;
       for (const size of fitting(val, n.w)) {
-        if (small) yield;
-        else yield* drawLetters(probe, styles, size);
+        // (one size is one part, also when all its letters were drawn before: eight sizes of Class Standings in one part took 60 ms)
+        if (!small) yield* drawLetters(probe, styles, size);
+        yield;
         box.style.display = '';
       }
       const size = sized.get(val)?.size;
@@ -1873,6 +1896,7 @@ const RallyWidgetsLib = (function (root: any) {
       yield true;
       for (const size of root.Frame.fitting(val, n.val, () => root.WidgetView.fit(copy, out))) {
         yield* drawLetters(probe, styles, size);
+        yield;
         box.style.display = '';
       }
       yield;

@@ -5,7 +5,9 @@
 //
 // The filters, in this order: blackout (same role and lane), keyboard merge, shortest lap, the stage's roles.
 // A car that left before the green and is on the start line again sooner after it than any car can drive a lap (rc.freeUs) was put back: that crossing is its
-// start ('startAgain'), not a lap. What a person says about it goes first (begin.early). The jump start itself stays what it was.
+// start ('startAgain'), not a lap. What a person says about it goes first (begin.early). The jump start itself stays what it was. Later than that it counts
+// as a lap, but a car that was put back can also leave late: the run then has the flag 'lapAfterEarly' until a person says which of the two it was. From
+// point to point no lap can be meant: nothing is asked there.
 // Lap stages, standing behind the line: the first crossing after the green is the departure, but when it comes so late that the car can have driven a lap
 // by then (lateAfter), it may as well be that lap and the start beam missed the car. The run then has the flag 'lateStart' until a person says which of
 // the two it was (begin.early); until then it counts as the departure.
@@ -134,6 +136,7 @@ const RallyCrossingsLib = (function (root: any) {
             count();
             return 'startAgain';
           }
+          if (!begin.early && rc.kind !== 'p2p') flags.add('lapAfterEarly');
         }
         if (startUs === null) {
           // (timed from the departure, but the car was never seen leaving: from the green)

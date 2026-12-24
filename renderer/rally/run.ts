@@ -178,7 +178,19 @@ const RallyRunLib = (function (root: any) {
     return d.length ? leaderStageUs + d[d.length - 1].deltaUs : null;
   }
 
-  const api = { derive, verdicts, practice, points, deltas, projected };
+  // The question what the first crossing after the green was, for the desk, the run detail and the Director page of a phone: null when there is none.
+  // early: the car had left before the green (its start again, or a lap); else it came late (a late start, or a lap). was: what a person said.
+  // open: nobody said it yet, and it is a real question (after startAfterEarly the desk is sure enough: there it can only be said otherwise)
+  function firstOf(a: SF.RallyAttempt, cfg: SF.RallyStageCfg): SF.RallyFirst | null {
+    const go = a.greenUs ?? a.powerUs,
+      flags = a.timing?.flags || [];
+    if (a.kind !== 'timed' || !a.timing || go === undefined || S.runCfg(cfgOf(a, cfg)).kind === 'p2p') return null;
+    const was = a.early || a.startWas || null;
+    if (!was && !flags.some(f => f === 'lateStart' || f === 'lapAfterEarly' || f === 'startAfterEarly')) return null;
+    return { early: (a.timing.departureUs ?? go) < go, was, open: !was && !flags.includes('startAfterEarly') };
+  }
+
+  const api = { derive, verdicts, practice, points, deltas, projected, firstOf };
   root.RallyRun = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

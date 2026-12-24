@@ -82,7 +82,8 @@ const StageDeskLib = (function (root: any) {
     order: 'splits out of order',
     noDeparture: 'the start beam did not see the car leave',
     startAfterEarly: 'left early; its next crossing of the line is the start, not a lap',
-    lateStart: 'late start, or the start beam missed the car',
+    lapAfterEarly: T.firstAsk(true),
+    lateStart: T.firstAsk(false),
     startMissed: 'the start beam missed the car',
     lapShort: 'one lap short: perhaps the start beam missed the car',
     lateFinish: 'the finish came in after the max time',
@@ -97,15 +98,16 @@ const StageDeskLib = (function (root: any) {
     return `<span class="rh-warn">${esc(`${l.min} min late from service${l.counted ? `: +${l.sec} s` : ' (only shown)'}`)}</span> · `;
   }
 
-  // The first crossing after the green came late: the desk asks which of the two it was, and shows what was said, until the run is accepted
-  const LATE: ['start' | 'lap', string][] = [
-    ['start', 'It was a late start'],
-    ['lap', 'It was a lap']
-  ];
+  // The first crossing after the green came late, or after an early departure: the desk asks which of the two it was, and shows what was said, until the
+  // run is accepted
   function lateAsk(d: Desk, sc: Scene): string {
     if (!d.commands.includes('startWas')) return '';
-    const said = sc.run(d.runId)?.attempts.find(a => a.n === d.attempt)?.startWas;
-    return `<span class="rh-late" role="group" aria-label="The first crossing of the line">${LATE.map(([was, t]) => `<button type="button" class="btn sm" data-was="${was}" aria-pressed="${said === was}">${t}</button>`).join('')}</span>`;
+    const a = sc.run(d.runId)?.attempts.find(x => x.n === d.attempt),
+      first = a && R.firstOf(a, sc.cfgOf(d.stage));
+    if (!first) return '';
+    return `<span class="rh-late" role="group" aria-label="The first crossing of the line">${T.firstSaid(first.early)
+      .map(([was, t]) => `<button type="button" class="btn sm" data-was="${was}" aria-pressed="${first.was === was}">${t}</button>`)
+      .join('')}</span>`;
   }
   const upper = (s: string) => s.replace(/^./, c => c.toUpperCase());
 
@@ -186,8 +188,8 @@ const StageDeskLib = (function (root: any) {
         const start = flying(sc, st) ? `Flying start at ${T.hm(began, true)}` : `Green at ${T.hm(began, true)}`;
         return {
           title: `Running · ${s.startFinish ? to : `lap ${Math.min(d.lap, d.laps)} of ${d.laps}`}`,
-          sub: d.timing?.flags.includes('lateStart')
-            ? esc(upper(FLAGS.lateStart))
+          sub: d.timing?.flags.some(f => f === 'lateStart' || f === 'lapAfterEarly')
+            ? esc(upper(T.firstAsk(d.timing.flags.includes('lapAfterEarly'))))
             : esc(start + (lap && !s.startFinish ? ` · last pass ${T.time(lap.us, how)}` : '')),
           side: pos ? side('Projected', `P${pos} stage`) : ''
         };
@@ -203,7 +205,7 @@ const StageDeskLib = (function (root: any) {
       case 'MaxTime':
         return {
           title: 'Max time',
-          sub: d.timing?.flags.some(f => f === 'lateStart' || f === 'lapShort')
+          sub: d.timing?.flags.some(f => f === 'lateStart' || f === 'lapAfterEarly' || f === 'lapShort')
             ? esc(upper(flagsText(d.timing.flags)))
             : esc(
                 `${(WHY[d.result?.reason || ''] || d.result?.reason || 'max time').replace(/^./, c => c.toUpperCase())} · counts as ${T.time(d.maxTimeUs, how)}`
@@ -649,7 +651,7 @@ const StageDeskLib = (function (root: any) {
     return { el, stage, big, draw, frame };
   }
 
-  const api = { LATE, lateAsk, ranOf, parts, bigParts, html, caps, cells, band, facts, liveValues, clockUs, deskOf, stageOf, whereOf, pointWord, keyWord, noteWord, flagsText, FLAGS, WHY, create }; // prettier-ignore
+  const api = { lateAsk, ranOf, parts, bigParts, html, caps, cells, band, facts, liveValues, clockUs, deskOf, stageOf, whereOf, pointWord, keyWord, noteWord, flagsText, FLAGS, WHY, create }; // prettier-ignore
   root.StageDesk = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;
