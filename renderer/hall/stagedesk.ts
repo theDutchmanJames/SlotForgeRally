@@ -82,13 +82,16 @@ const StageDeskLib = (function (root: any) {
     order: 'splits out of order',
     noDeparture: 'the start beam did not see the car leave',
     startAfterEarly: 'left early; its next crossing of the line is the start, not a lap',
-    lapAfterEarly: T.firstAsk(true),
-    lateStart: T.firstAsk(false),
+    lapAfterEarly: T.firstAsk({ early: true }),
+    againAfterEarly: T.firstAsk({ early: true, p2p: true }),
+    lateStart: T.firstAsk({ early: false }),
     startMissed: 'the start beam missed the car',
     lapShort: 'one lap short: perhaps the start beam missed the car',
     lateFinish: 'the finish came in after the max time',
     finishMissed: 'the finish beam missed the car'
   };
+  // the flags that are a question to the desk (RallyRun.firstOf)
+  const ASKS = ['lateStart', 'lapAfterEarly', 'againAfterEarly'];
   const flagsText = (flags: readonly string[]) => flags.map(f => FLAGS[f]).filter(Boolean).join(' · '); // prettier-ignore
 
   // before the start: the car came late out of service, and what that does to this run
@@ -105,7 +108,7 @@ const StageDeskLib = (function (root: any) {
     const a = sc.run(d.runId)?.attempts.find(x => x.n === d.attempt),
       first = a && R.firstOf(a, sc.cfgOf(d.stage));
     if (!first) return '';
-    return `<span class="rh-late" role="group" aria-label="The first crossing of the line">${T.firstSaid(first.early)
+    return `<span class="rh-late" role="group" aria-label="The first crossing of the line">${T.firstSaid(first)
       .map(([was, t]) => `<button type="button" class="btn sm" data-was="${was}" aria-pressed="${first.was === was}">${t}</button>`)
       .join('')}</span>`;
   }
@@ -188,8 +191,8 @@ const StageDeskLib = (function (root: any) {
         const start = flying(sc, st) ? `Flying start at ${T.hm(began, true)}` : `Green at ${T.hm(began, true)}`;
         return {
           title: `Running · ${s.startFinish ? to : `lap ${Math.min(d.lap, d.laps)} of ${d.laps}`}`,
-          sub: d.timing?.flags.some(f => f === 'lateStart' || f === 'lapAfterEarly')
-            ? esc(upper(T.firstAsk(d.timing.flags.includes('lapAfterEarly'))))
+          sub: d.timing?.flags.some(f => ASKS.includes(f))
+            ? esc(upper(FLAGS[ASKS.find(f => d.timing!.flags.includes(f))!]))
             : esc(start + (lap && !s.startFinish ? ` · last pass ${T.time(lap.us, how)}` : '')),
           side: pos ? side('Projected', `P${pos} stage`) : ''
         };
@@ -205,7 +208,7 @@ const StageDeskLib = (function (root: any) {
       case 'MaxTime':
         return {
           title: 'Max time',
-          sub: d.timing?.flags.some(f => f === 'lateStart' || f === 'lapAfterEarly' || f === 'lapShort')
+          sub: d.timing?.flags.some(f => ASKS.includes(f) || f === 'lapShort')
             ? esc(upper(flagsText(d.timing.flags)))
             : esc(
                 `${(WHY[d.result?.reason || ''] || d.result?.reason || 'max time').replace(/^./, c => c.toUpperCase())} · counts as ${T.time(d.maxTimeUs, how)}`
@@ -651,7 +654,7 @@ const StageDeskLib = (function (root: any) {
     return { el, stage, big, draw, frame };
   }
 
-  const api = { lateAsk, ranOf, parts, bigParts, html, caps, cells, band, facts, liveValues, clockUs, deskOf, stageOf, whereOf, pointWord, keyWord, noteWord, flagsText, FLAGS, WHY, create }; // prettier-ignore
+  const api = { ASKS, lateAsk, ranOf, parts, bigParts, html, caps, cells, band, facts, liveValues, clockUs, deskOf, stageOf, whereOf, pointWord, keyWord, noteWord, flagsText, FLAGS, WHY, create }; // prettier-ignore
   root.StageDesk = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

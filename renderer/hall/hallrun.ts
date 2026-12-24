@@ -71,6 +71,11 @@ const HallRunLib = (function (root: any) {
           'The car had left early and crossed the line again: that is its start, not a lap. Not right? Say on the desk that it was a lap.',
           'warn'
         ];
+      case 'againAfterEarly':
+        return [
+          'The car had left early and crossed the start line again. Was that its start? Say it on the desk: until then its time runs from the green.',
+          'warn'
+        ];
       case 'lapAfterEarly':
         return ['The car had left early. Was its next crossing of the line the start, or a lap? Say it on the desk.', 'warn'];
       case 'lateStart':

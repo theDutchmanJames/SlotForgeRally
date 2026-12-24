@@ -141,6 +141,18 @@ test('free lap: a crossing that counts as a lap after an early departure is in q
   assert.ok(!flags([at('start', -2), at('start', 5), at('split1', 12)], rc(CLIMB)).includes('lapAfterEarly'));
 });
 
+test('from point to point with the clock from the departure: over the start again after an early departure is in question', () => {
+  const raw = [at('start', -2), at('start', 4), at('split1', 12), at('split2', 20), at('finish', 30)],
+    of = (more: object = {}, from = 'departure') => X.walk(raw, rc(CLIMB, { run: { standingClockFrom: from } }), { goUs: G, ...more });
+  assert.deepEqual([of().startUs, of().verdicts[1], of().flags, of().finishUs], [G, 'extra', ['againAfterEarly'], G + 30e6]);
+  assert.deepEqual([of({ early: 'start' }).startUs, of({ early: 'start' }).verdicts[1]], [G + 4e6, 'startAgain']);
+  assert.deepEqual([of({ early: 'lap' }).startUs, of({ early: 'lap' }).flags], [G, []]);
+  assert.deepEqual([of({}, 'green').startUs, of({}, 'green').flags], [G, []], 'the clock from the green: it makes no difference');
+  // a split saw the car before: it was on its way
+  const on = [at('start', -2), at('split1', 6), at('start', 7), at('split2', 14), at('finish', 22)];
+  assert.deepEqual(X.walk(on, rc(CLIMB, { run: { standingClockFrom: 'departure' } }), { goUs: G }).flags, []);
+});
+
 test('unknown role kept as unknownRole', () => {
   const raw = [at('lap', 0.2), at('finish', 5), at('split1', 6), at('lap', 12)];
   assert.deepEqual(verdicts(raw, rc(LOOP)), ['departure', 'unknownRole', 'unknownRole', 'lap']);

@@ -124,7 +124,7 @@ const RunReviewLib = (function (root: any) {
   }
   const lateButtons = (d: Draft, first: SF.RallyFirst | null) =>
     first
-      ? `<p class="rh-late" role="group" aria-label="The first crossing of the line">${T.firstSaid(first.early)
+      ? `<p class="rh-late" role="group" aria-label="The first crossing of the line">${T.firstSaid(first)
           .map(
             ([was, t]) =>
               `<button type="button" class="btn sm" data-late="${was}" aria-pressed="${d.mode === 'more' && d.more === was}">${t}</button>`
@@ -136,8 +136,7 @@ const RunReviewLib = (function (root: any) {
       a = attemptOf(x),
       flags = D.flagsText(a?.timing?.flags || []);
     if (!a) return 'There is no run of this car on this stage yet: type its time.';
-    if (a.timing?.flags.some(f => f === 'lateStart' || f === 'lapAfterEarly' || f === 'lapShort'))
-      return flags[0].toUpperCase() + flags.slice(1) + '.';
+    if (a.timing?.flags.some(f => D.ASKS.includes(f) || f === 'lapShort')) return flags[0].toUpperCase() + flags.slice(1) + '.';
     if (missed) {
       const name = missed.name.replace(/^./, c => c.toUpperCase());
       return a.timing?.end === 'finished' ? `${name} never saw the car; the finish did, so the time counts.` : `${name} never saw the car, so the run could not close by itself: type the time.`; // prettier-ignore
@@ -245,7 +244,7 @@ ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh
         other = !early || first ? '' : a!.timing!.flags.includes('startAfterEarly') ? 'lap' : 'start';
       const back = x.run.attempts.filter(y => y.kind === 'timed' && y.n !== a?.n && !['open', 'jump', 'aborted'].includes(y.was ?? y.end)),
         opt = (v: string | number, t: string) => `<button type="button" class="rh-chip${String(d.more) === String(v) ? ' rh-on' : ''}" data-more="${v}">${esc(t)}</button>`; // prettier-ignore
-      body = row('Change to', `<span class="rh-chips">${opt('DNS', 'Did not start')}${opt('EXC', 'Excluded')}${x.result && x.result.status !== 'ok' ? opt('ok', 'Back to its time') : ''}${back.map(y => opt(y.n, `Count attempt ${y.n}${y.timing?.measuredUs ? ` (${T.time(y.timing.measuredUs, how)})` : ''}`)).join('')}${other ? opt(other, other === 'lap' ? 'The crossing after the early one was a lap' : 'The crossing after the early one was the start') : ''}${first ? T.firstSaid(first.early).map(([was, t]) => opt(was, t)).join('') : ''}${a ? opt('recalculate', 'Work out again from the beams') : ''}</span>`, true); // prettier-ignore
+      body = row('Change to', `<span class="rh-chips">${opt('DNS', 'Did not start')}${opt('EXC', 'Excluded')}${x.result && x.result.status !== 'ok' ? opt('ok', 'Back to its time') : ''}${back.map(y => opt(y.n, `Count attempt ${y.n}${y.timing?.measuredUs ? ` (${T.time(y.timing.measuredUs, how)})` : ''}`)).join('')}${other ? opt(other, other === 'lap' ? 'The crossing after the early one was a lap' : 'The crossing after the early one was the start') : ''}${first ? T.firstSaid(first).map(([was, t]) => opt(was, t)).join('') : ''}${a ? opt('recalculate', 'Work out again from the beams') : ''}</span>`, true); // prettier-ignore
     }
     const known = reasonsOf(d.mode).find(t => d.reason.startsWith(t)) || '';
     const why = d.mode === 'more' && d.more === 'recalculate' ? '' : row('Reason <span class="rh-bad">*</span>', `<textarea class="rh-reason" data-field="reason" maxlength="300" aria-label="Reason" aria-required="true">${esc(d.reason)}</textarea>${chips(reasonsOf(d.mode), known, 'reason')}`, true); // prettier-ignore

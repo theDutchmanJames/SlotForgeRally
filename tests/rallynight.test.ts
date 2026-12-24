@@ -53,6 +53,17 @@ test('the sums of the night: after an early departure somebody said that the nex
   assert.equal(timed(1, short), 12.4 * S);
   assert.equal(timed(1, short, [{ startWas: 'lap' }]), 8.8 * S);
 });
+test('the sums of the night: a stage whose clock runs from the departure', () => {
+  const stages = [{ name: 'Climb', type: 'pointToPoint', lengthM: 9.8, splits: 1, clock: 'departure' }],
+    time = (list: [string, number][], more: object = {}) => {
+      const attempts = [{ n: 1, kind: 'timed', end: 'finished', greenUs: 100 * S, ...more }],
+        crossings = list.map(([role, t]) => ({ attempt: 1, role, tUs: (100 + t) * S, source: 'sim' }));
+      return Sums.tally([{ runId: 'e7@1', no: 7, stage: 1, driverName: 'Lotte Visser', carName: 'Lancia 037', attempts, changes: [], crossings }], [], stages).cars.find((c: Any) => c.no === 7).times[0]; // prettier-ignore
+    };
+  const back = (t: number): [string, number][] => [['start', -2], ['start', t], ['split1', 12], ['finish', 30]]; // prettier-ignore
+  assert.equal(time([['start', 0.4], ['split1', 12], ['finish', 30]]), 29.6 * S); // prettier-ignore
+  assert.deepEqual([time(back(1)), time(back(4)), time(back(4), { startWas: 'start' })], [29 * S, 30 * S, 26 * S]);
+});
 test('whole nights with early departures that cost a penalty: put back at once or late, or driven on; it is told, and the sums agree', () => {
   for (const seed of [1, 2]) {
     const r = drive(seed, false, true);

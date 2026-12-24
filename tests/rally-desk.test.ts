@@ -1040,6 +1040,53 @@ test('early departure: only noted, the question is the same and costs nothing; a
   assert.deepEqual([K.official(lap.run, b.cfg).measuredUs, K.official(lap.run, b.cfg).flags], [26 * SEC, []]);
 });
 
+test('early departure from point to point, clock from the departure: put back and away late, the desk asks from when its time runs', () => {
+  const RULES = { run: { jump: { mode: 'penalty' }, standingClockFrom: 'departure' } };
+  const start = (rules: object = RULES) => {
+    const b = bench(CLIMB, rules);
+    b.ok('call', { entryId: 'e7' });
+    b.ok('arm');
+    b.ok('start');
+    b.now += SEC;
+    b.desk.crossing({ role: 'start', tUs: b.now, source: 'board:A' });
+    b.green(2);
+    b.notices.length = 0;
+    return b;
+  };
+  const rest = (b: Any) => ([['split1', 12], ['split2', 20], ['finish', 30]] as [string, number][]).forEach(([role, t]) => b.cross(role, t)); // prettier-ignore
+  // by hand: green at 0, over the start again at 4 s, the finish at 30 s, and 5 s for the jump.
+  // nobody says anything: from the green, 30 + 5 = 35, as it was; and the question stays
+  const open = start();
+  open.cross('start', 4);
+  assert.deepEqual(open.kinds(), ['againAfterEarly']);
+  assert.match(open.cmd('startWas').error, /its start, or not/);
+  rest(open);
+  assert.deepEqual([open.result().measuredUs, open.result().stageUs, open.result().flags], [30 * SEC, 35 * SEC, ['againAfterEarly']]);
+  // it was its start: 30 - 4 = 26, and 26 + 5 = 31; the splits run from there too
+  const yes = start();
+  yes.cross('start', 4);
+  yes.ok('startWas', { was: 'start' }, 'Director');
+  rest(yes);
+  assert.deepEqual([yes.result().measuredUs, yes.result().stageUs], [26 * SEC, 31 * SEC]);
+  assert.deepEqual(yes.run().attempts[0].timing.splits.map((x: Any) => x.cumUs / SEC), [8, 16]); // prettier-ignore
+  const line = yes.host.audits.find((a: Any) => a.action === 'startWas');
+  assert.deepEqual([line.by, /that was its start, and its time runs from there/.test(line.reason)], ['Director', true]);
+  // said the other way before accepting
+  yes.ok('startWas', { was: 'lap' });
+  assert.deepEqual([yes.result().measuredUs, yes.result().flags], [30 * SEC, []]);
+  // after accepting: a correction with a reason, which can be undone
+  open.ok('accept');
+  const who = { by: 'Director', wall: 1 },
+    env = { cfg: open.cfg },
+    said = K.apply(open.run(), { kind: 'recalculate', value: 'start', reason: 'It was put back' }, who, env);
+  assert.deepEqual([said.error, K.official(said.run, open.cfg).stageUs], [undefined, 31 * SEC]);
+  assert.match(K.apply(open.run(), { kind: 'recalculate', value: 'start', reason: '' }, who, env).error, /reason/);
+  assert.equal(K.official(K.undo(said.run, said.correction.id, who, env).run, open.cfg).stageUs, 35 * SEC);
+  // with the clock from the green the answer would change nothing: not asked
+  const green = start({ run: { jump: { mode: 'penalty' } } });
+  green.cross('start', 4);
+  assert.deepEqual([green.kinds(), green.desk.view(green.now).commands.includes('startWas')], [[], false]);
+});
 test('early departure while the board does not answer: the app counts down, and the question and its answer are the same', () => {
   for (const by of ['sensor', 'key'] as const) {
     const b = bench({ ...LOOP, lightsBy: 'board' }, { run: { jump: { mode: 'penalty' } } });
