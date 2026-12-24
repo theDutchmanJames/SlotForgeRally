@@ -12,6 +12,7 @@ const SoundLib = (function (root: any) {
   };
 
   // a new set has every call with its default sentences
+  const CALLS_V = 2; // (the ready-made sentences and calls of a set: 2 is the rework of December 2026)
   function defaultSet(name?: string) {
     const calls: Record<string, SF.AudioCall> = {};
     A.CALLS.forEach((c: (typeof Announcer.CALLS)[number]) => {
@@ -29,6 +30,7 @@ const SoundLib = (function (root: any) {
       ambDuckLevel: 35,
       ambMax: 6,
       ...A.catalogue.cleanSettings({}),
+      callsV: CALLS_V,
       calls
     };
   }
@@ -39,8 +41,22 @@ const SoundLib = (function (root: any) {
       copy = JSON.parse(JSON.stringify(saved || {}));
     Object.assign(d, copy);
     d.calls = { ...defaultSet().calls, ...(copy.calls || {}) };
+    if (copy.calls && !(copy.callsV >= CALLS_V)) upgrade(d.calls, copy.calls);
+    d.callsV = Math.max(CALLS_V, Number(copy.callsV) || 0);
     delete d.id;
     return d;
+  }
+  // A set of before: a call that has exactly the ready-made sentences of then gets those of now; one sentence or recording of its own keeps them all. What
+  // was off stays off, also for the calls that came with it.
+  function upgrade(calls: Record<string, SF.AudioCall>, saved: Record<string, SF.AudioCall>) {
+    for (const c of A.CALLS as typeof Announcer.CALLS) {
+      const had = saved[c.id],
+        like = saved[A.LIKE[c.id]],
+        lines = had?.lines || [],
+        old: string[] = A.OLD_LINES[c.id] || [];
+      if (had && lines.length && lines.every(l => l && !l.file && !l.only && (!l.mode || l.mode === 'text') && old.includes(String(l.text)))) calls[c.id] = { ...had, lines: c.lines.map(text => ({ text, file: '' })) }; // prettier-ignore
+      if (!had && like?.on === false) calls[c.id] = { ...calls[c.id], on: false };
+    }
   }
   // the calls of a set as a preset has them (on or off); its sentences and recordings stay
   function profile(set: unknown, name: string) {
@@ -251,6 +267,7 @@ const SoundLib = (function (root: any) {
       return next();
     }
     S.busy = true;
+    S.cur = it;
     ambDuck(true);
     let over = false;
     const gen = S.gen; // (while a call is said, the ambient sounds are lowered, when the set says so)
@@ -566,21 +583,42 @@ const SoundLib = (function (root: any) {
       note(callId, 'Minimum repeat interval');
       return null;
     }
-    if (S.queue.length > 3) {
-      const old = S.queue.findIndex((x: SF.SoundQueueItem) => !x.important);
-      if (old >= 0) {
-        note(S.queue[old].callId, 'Replaced by newer commentary');
-        S.queue.splice(old, 1);
-      }
+    // Who goes first (announcer.ts Rank): 1 right away, 2 must be heard, 3 news, 4 an extra. A 1 cuts off news and extras, when the set lets it, but never a
+    // 1 or a 2. When it is busy the extras make way first, then the news; a 1 or a 2 is never dropped and never too old.
+    const rank: number = RC().rank(callId),
+      important = rank <= 2;
+    if (rank === 1 && S.busy && S.cur && !S.cur.important && (set as { rally?: { interrupt?: boolean } }).rally?.interrupt !== false) {
+      note(S.cur.callId, 'Cut off by an urgent call');
+      S.gen++;
+      S.busy = false;
+      if (be().stop) be().stop!();
     }
-    const age = num(set.queueAge, 12, 0, 120),
-      important = RC().IMPORTANT.has(callId);
-    const item = { set, what, after, callId, important, expiry: age && !important ? S.now() + age * 1000 : 0 };
-    const first = important ? S.queue.findIndex((x: SF.SoundQueueItem) => !x.important) : -1;
+    // (what is still true a while later waits longer, and a newer one takes its place: there is one leader)
+    const lasting = RC().lasting(callId, vars) as string;
+    if (lasting) S.queue = S.queue.filter((x: SF.SoundQueueItem) => x.lasting !== lasting);
+    const waiting = S.queue.filter((x: SF.SoundQueueItem) => !x.important);
+    if (!important && waiting.length > 3) {
+      const old =
+        waiting.find((x: SF.SoundQueueItem) => x.rank === 4 && !x.lasting) ||
+        (rank === 3 && waiting.find((x: SF.SoundQueueItem) => !x.lasting));
+      if (!old) {
+        note(callId, 'Too busy for this call');
+        return null;
+      }
+      note(old.callId, 'Replaced by newer commentary');
+      S.queue = S.queue.filter((x: SF.SoundQueueItem) => x !== old);
+    }
+    const age = num(set.queueAge, 12, 0, 120) * (lasting ? 4 : 1);
+    const item = { set, what, after, callId, rank, important, vars, lasting, expiry: age && !important ? S.now() + age * 1000 : 0 };
+    const first = S.queue.findIndex((x: SF.SoundQueueItem) => x.rank > rank);
     if (first >= 0) S.queue.splice(first, 0, item);
     else S.queue.push(item);
     next();
     return what;
+  }
+  // calls that wait and are no news any more: a car that already drives need not be called
+  function drop(ids: readonly string[], no: unknown, stage: unknown) {
+    S.queue = S.queue.filter((x: SF.SoundQueueItem) => !(ids.includes(x.callId) && x.vars?.no === no && x.vars?.stage === stage));
   }
   function stop() {
     S.queue = [];
@@ -644,6 +682,7 @@ const SoundLib = (function (root: any) {
     passes,
     hasOnly,
     say,
+    drop,
     resetCool,
     stop,
     voices,

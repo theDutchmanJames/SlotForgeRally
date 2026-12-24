@@ -124,6 +124,8 @@ declare namespace SF {
       leader: string;
     } | null;
     result: RallyFrameResult | null;
+    /** a standing start whose sensor has not seen the car leave (only then, and only where that sensor saw a car leave before) */
+    waits?: true;
     /** the desk asks what the first crossing after the green was (only then) */
     first?: RallyFirst;
   }
@@ -320,6 +322,8 @@ declare namespace SF {
       endWall: number;
       nextWall: number | null;
       minutes: number;
+      /** the break that is planned after this slot (left out: none) */
+      pause?: { min: number; name: string };
       /** where the groups go next */
       moves: { group: string; stage: number }[];
     } | null;
@@ -402,6 +406,8 @@ declare namespace SF {
     us: number | null;
     text: string;
     stageBest?: boolean;
+    /** penalty: what it costs, and why */
+    cost?: { us: number; why: string };
   }
   interface RallyFramePractice {
     runs: { n: number; us: number | null }[];
@@ -586,6 +592,16 @@ declare namespace SF {
     prefix: 'auto' | 'always' | 'never';
     /** calls wait while the lights of a stage count down */
     quiet: boolean;
+    /** a call that has to be heard right away cuts off news and extras */
+    interrupt: boolean;
+    /** said this many minutes before a slot or a break ends (0: never) */
+    soonMin: number;
+    /** said this many minutes before the rally starts (0: never) */
+    startMin: number;
+    /** 'So close': a time within this many seconds of the best one */
+    closeSec: number;
+    /** 'The light is green': the car still stands this many seconds after the green */
+    stillSec: number;
     /** the audio output of a stage, by its number */
     speakers: Record<string, string>;
   }

@@ -3852,12 +3852,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '{total}',
       '{standings}',
       'Minimum time between calls',
-      'Seconds left until the max time'
+      'Seconds: left until the max time, or of a penalty'
     ].every(t => E('setupbox').innerHTML.includes(t)) && E('setupbox').innerHTML.includes('audhelp')
   );
   await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'rleader' } }) } });
-  say('a sentence can be added to a call', (E('setupbox').innerHTML.match(/data-text="rleader:/g) || []).length === 3);
-  E('setupbox').oninput({ target: { dataset: { text: 'rleader:2' }, value: 'Watch out, {driver} leads!' } });
+  say('a sentence can be added to a call', (E('setupbox').innerHTML.match(/data-text="rleader:/g) || []).length === 4);
+  E('setupbox').oninput({ target: { dataset: { text: 'rleader:3' }, value: 'Watch out, {driver} leads!' } });
   say(
     'the Voice choice has a tooltip that tells how to install more voices in Windows 11 and Windows 10',
     (E('setupbox').innerHTML.match(/title="To add more voices[^"]*Manage voices &gt; Add voices[^"]*Text-to-speech option[^"]*"/g) || [])
@@ -3965,17 +3965,17 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       all = () => (html().match(/<details class="audgroup"/g) || []).length;
     say(
       'the calls are in folders, one per group, all closed to start, each saying how many of its calls are on (the calls that talk a lot are off in the default set)',
-      all() === 7 &&
+      all() === 8 &&
         openCount() === 0 &&
-        html().includes('<strong>Rally: car and start</strong> <span class="muted">3 of 7 calls on</span>') &&
-        html().includes('<strong>Rally: on the stage</strong> <span class="muted">4 of 7 calls on</span>') &&
-        html().includes('<strong>Rally: stage result</strong> <span class="muted">5 of 6 calls on</span>') &&
-        html().includes('<strong>Timing hardware</strong> <span class="muted">2 of 2 calls on</span>')
+        html().includes('<strong>Rally: car and start</strong> <span class="muted">8 of 12 calls on</span>') &&
+        html().includes('<strong>Rally: on the stage</strong> <span class="muted">7 of 9 calls on</span>') &&
+        html().includes('<strong>Rally: stage result</strong> <span class="muted">11 of 11 calls on</span>') &&
+        html().includes('<strong>Timing hardware</strong> <span class="muted">3 of 3 calls on</span>')
     );
     say(
       'every call sits inside its folder (the folder holds the fieldsets)',
       (html().match(/class="audcall"/g) || []).length === run('Announcer.CALLS.length') &&
-        run('Announcer.CALLS.length') === 40 &&
+        run('Announcer.CALLS.length') === 79 &&
         html().indexOf('<details class="audgroup"') < html().indexOf('class="audcall"')
     );
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '1' } }) } });
@@ -3985,7 +3985,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...and they stay open when the page redraws (a sentence was added)',
       openCount() === run('new Set(Announcer.CALLS.map(c=>c.group)).size')
     );
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'rleader:4' } }) } });
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'rleader:5' } }) } });
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '0' } }) } });
     say('Close all folders closes them again', openCount() === 0 && all() === run('new Set(Announcer.CALLS.map(c=>c.group)).size'));
   }
@@ -4252,7 +4252,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'deleting a sentence closes the Only if boxes of its call, and of no other call',
       run('audCond.has("rservice:1")') === false &&
         run('audCond.has("rleader:1")') === true &&
-        run('audEd.draft.calls.rservice.lines.length') === 1
+        run('audEd.draft.calls.rservice.lines.length') === 2
     );
   }
   // ---------- 1.48.0: the folder of the Ambient Rally Sounds ----------
@@ -4293,7 +4293,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         [...fold().matchAll(/<details class="ambsection" data-section="([^"]*)"/g)].map(m => m[1]).join('|') ===
           'The start|On the stage|The crowd|Service|The rally|Trouble|Background sounds|Weather' &&
         run('Announcer.AMBIENT.every(d => document.getElementById("setupbox").innerHTML.includes(\'data-on="\' + d.id + \'" checked\'))') &&
-        (h().match(/class="audcall"/g) || []).length === 40
+        (h().match(/class="audcall"/g) || []).length === 79
     );
     say('...the header counts the sounds that have a file (none in a new set)', fold().includes('0 of 29 sounds have a file'));
     say(
@@ -4559,10 +4559,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     addA &&
       addA[2].name === 'Commentator' &&
       addA[2].driverBy === 'nickname' &&
-      addA[2].calls.rleader.lines[2].text === 'Watch out, {driver} leads!' &&
+      addA[2].calls.rleader.lines[3].text === 'Watch out, {driver} leads!' &&
       addA[2].calls.rdone.on === false &&
       addA[2].calls.rcall.on === true &&
-      addA[2].calls.rcall.lines[0].text === 'Car {no}, {driver}, to the line of stage {stage}, {stagename}.' &&
+      addA[2].calls.rcall.lines[0].text === 'Car {no}, {driver}, to stage {stage}.' &&
       !('distances' in addA[2])
   );
   say(
@@ -4602,7 +4602,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     (() => {
       const m = /Commentator<\/div>[\s\S]*?Calls on<\/span> (\d+) of (\d+)</.exec(E('setupbox').innerHTML),
         on = run<{ id: string }[]>('Announcer.CALLS').filter(c => addA![2].calls[c.id] && addA![2].calls[c.id].on !== false).length;
-      return !!m && Number(m[2]) === 40 && Number(m[1]) === on && on <= 40 && Object.keys(addA![2].calls).length > 40;
+      return !!m && Number(m[2]) === 79 && Number(m[1]) === on && on <= 79 && Object.keys(addA![2].calls).length > 79;
     })()
   );
   store.drivers = [

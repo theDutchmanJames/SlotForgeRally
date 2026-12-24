@@ -37,7 +37,7 @@ test('a called car, with the stage in the sentence; other calls say their stage 
     { kind: 'called', stage: 3, entryId: 'e15' },
     { kind: 'jumpStart', stage: 4, entryId: 'e12' }
   ]);
-  assert.deepEqual(words().filter((x: string) => !/get ready/.test(x)), ['Car 15, Daan Vos, to the line of stage 3, Twin Ridge.', 'Stage 4. Jump start, car 12.']); // prettier-ignore
+  assert.deepEqual(words().filter((x: string) => !/get ready/.test(x)), ['Car 15, Daan Vos, to stage 3.', 'Stage 4. Jump start, car 12.']); // prettier-ignore
   box.frame.stages.forEach((s: Any) => s.stage !== 4 && (s.state = 'Idle'));
   c.hear([{ kind: 'jumpStart', stage: 4, entryId: 'e12' }]);
   assert.equal(words().pop(), 'Jump start, car 12.', 'one stage at work: no stage in front');
@@ -48,7 +48,7 @@ test('a finish is one call: the best news of it, or the next one down when that 
   const a = desk('finish');
   calm(a.box);
   a.c.hear(news);
-  assert.deepEqual(a.words(), ['Lotte Visser, 26.31, fastest in 80s & 90s.']);
+  assert.deepEqual(a.words(), ['Lotte Visser is fastest in 80s & 90s: 26.31.']);
   const set = Sound.profile(Sound.defaultSet(), 'Full commentary');
   set.calls.rclassbest.on = false;
   set.rally = { prefix: 'never' };
@@ -56,7 +56,7 @@ test('a finish is one call: the best news of it, or the next one down when that 
   calm(b.box);
   b.box.frame.stages[1].run.result.pb = false;
   b.c.hear(news);
-  assert.deepEqual(b.words(), ['Lotte Visser, 26.31, place 2.']);
+  assert.deepEqual(b.words(), ['Lotte Visser: 26.31, place 2.']);
 });
 
 test('silent while the lights of any stage count down: the newest call of a kind waits, old ones are dropped', () => {
@@ -71,7 +71,7 @@ test('silent while the lights of any stage count down: the newest call of a kind
   box.frame = { ...box.frame, at: { ...box.frame.at, us: box.frame.at.us + 3e6 } };
   calm(box);
   c.look();
-  assert.deepEqual(words().filter((x: string) => !/get ready/.test(x)), ['Stage 4. Max time for car 12, Sanne de Vries.', 'Car 19, Sem Willems, to the line of stage 3, Twin Ridge.']); // prettier-ignore
+  assert.deepEqual(words().filter((x: string) => !/get ready/.test(x)), ['Stage 4. Max time for car 12, Sanne de Vries.', 'Car 19, Sem Willems, to stage 3.']); // prettier-ignore
   assert.equal(c.waiting().length, 0);
   const loud = desk('countdown', { ...Sound.profile(Sound.defaultSet(), 'Full commentary'), rally: { quiet: false } });
   loud.c.hear([{ kind: 'maxTime', stage: 4, entryId: 'e12' }]);
@@ -84,7 +84,16 @@ test('a speaker per stage goes with the call; the others keep the speaker of the
     sink: 'hall',
     rally: { speakers: { 4: 'beside-4', x: 'no', 5: 7 } }
   };
-  assert.deepEqual(Calls.clean(set.rally), { prefix: 'auto', quiet: true, speakers: { 4: 'beside-4' } });
+  assert.deepEqual(Calls.clean(set.rally), {
+    prefix: 'auto',
+    quiet: true,
+    interrupt: true,
+    soonMin: 3,
+    startMin: 10,
+    closeSec: 0.2,
+    stillSec: 4,
+    speakers: { 4: 'beside-4' }
+  });
   const { c, box, said } = desk('now', set);
   calm(box);
   c.hear([
@@ -110,7 +119,7 @@ test('the rotation, the standings, and a voice that is off', () => {
   assert.ok(c.free('Car 4 to the hall desk, please.'));
   assert.equal(words().pop(), 'Car 4 to the hall desk, please.');
   assert.ok(c.board([1, 2], false));
-  assert.equal(words().pop(), 'The timing of stage 1 and 2 is lost.');
+  assert.equal(words().pop(), 'The timing of stage 1 and 2 is lost. Please wait.');
   on = false;
   assert.equal(c.say('rstandings', { standings: 'x' }), false);
   assert.equal(c.free('x'), false);
@@ -132,7 +141,7 @@ test('what no notice tells: a split, a new leader, a closed stage, the final res
   b.pos = 1;
   box.frame = next;
   c.look();
-  assert.match(words().join(' | '), /^Stage 4\. \S.*0\.1\d? seconds? slower\. \| Stage 5, Harbour Sprint, is closed\. \| Lotte Visser leads the rally, 0\.3 seconds ahead\.$/); // prettier-ignore
+  assert.match(words().join(' | '), /^Stage 4\. \S.*0\.1\d? seconds? slower\. \| Stage 5, Harbour Sprint, is closed\. \| Lotte Visser leads the rally!$/); // prettier-ignore
   said.length = 0;
   box.frame = structuredClone(Sample.frame('provisional').frame);
   box.frame.event.id = next.event.id;
@@ -141,7 +150,7 @@ test('what no notice tells: a split, a new leader, a closed stage, the final res
   box.frame = structuredClone(Sample.frame('final').frame);
   box.frame.event.id = next.event.id;
   c.look();
-  assert.equal(words()[0], 'The results are final. Pieter Jansen wins Winter Stages – Club Night 3.');
+  assert.equal(words()[0], 'The results are final. Pieter Jansen wins Winter Stages – Club Night 3!');
   assert.match(words()[1], /^Third, .* Second, Lotte Visser\. And the winner, Pieter Jansen!$/);
   assert.equal(said.filter((x: Any) => x[0] === 'rclasswinner').length, 3);
 });
@@ -364,7 +373,19 @@ test('the settings in the Booth, with an output name that could add HTML', () =>
   assert.ok(Calls.change(set, { dataset: { rallySpeaker: '2' }, value: '' }));
   assert.ok(Calls.change(set, { dataset: { rallyPrefix: '' }, value: 'always' }));
   assert.ok(Calls.change(set, { dataset: { rallyQuiet: '' }, checked: false }));
-  assert.deepEqual(set.rally, { prefix: 'always', quiet: false, speakers: {} });
+  assert.deepEqual(set.rally, {
+    prefix: 'always',
+    quiet: false,
+    interrupt: true,
+    soonMin: 3,
+    startMin: 10,
+    closeSec: 0.2,
+    stillSec: 4,
+    speakers: {}
+  });
+  assert.ok(Calls.change(set, { dataset: { rallyInterrupt: '' }, checked: false }));
+  assert.ok(Calls.change(set, { dataset: { rallyNum: 'soonMin' }, value: '99' }));
+  assert.deepEqual([set.rally.interrupt, set.rally.soonMin], [false, 30]);
   assert.equal(Calls.change(set, { dataset: {} }), false);
 });
 export type {};
@@ -425,4 +446,298 @@ test('Call again waits for the lights of another stage and is said after them, t
   calm(box);
   c.look();
   assert.ok(words().includes('Again, car ' + box.frame.cars[s.run.entryId].no), words().join(' / '));
+});
+
+// ---- the calls of December 2026 ----
+const MIN = 60000;
+// the next look of a desk, after a change
+function step(d: ReturnType<typeof desk>, change: (f: Any) => void, ms = 1000): string[] {
+  d.said.length = 0;
+  d.box.frame = structuredClone(d.box.frame);
+  d.box.frame.at.us += ms * 1000;
+  d.box.frame.at.wall += ms;
+  change(d.box.frame);
+  d.c.look();
+  return d.said.map(x => x[0] + ': ' + x[1]);
+}
+const start = (moment = 'now') => {
+  const d = desk(moment, { ...Sound.profile(Sound.defaultSet(), 'Quiet club night'), rally: { prefix: 'never' } });
+  calm(d.box);
+  d.c.look();
+  d.c.look();
+  d.said.length = 0;
+  return d;
+};
+const ids = (l: string[]) => l.map(x => x.split(':')[0]);
+
+test('every call can be told by something, and has two sentences to choose from', () => {
+  const code = ['renderer/rallycalls.js', 'renderer/hall/hallcontrol.js', 'renderer/practice/practicerun.js'].map(f => require('./source.cjs').code(f)).join('\n').split('// ---- the sample rally')[0] + require('./source.cjs').code('renderer/practice/practicerun.js'); // prettier-ignore
+  for (const c of Calls.CALLS) {
+    assert.ok((code.match(new RegExp(`'${c.id}'`, 'g')) || []).length >= 1, c.id);
+    assert.ok(c.lines.length >= 2 || c.id === 'rstandings', c.id);
+    assert.ok([1, 2, 3, 4].includes(c.rank), c.id);
+  }
+  for (const [id, like] of Object.entries(Announcer.LIKE)) assert.ok(Calls.IDS.has(id) && Calls.IDS.has(like as string), id);
+});
+
+test('the start: a jump start that costs time, the start beam, no green, the first car, and a car that stands still', () => {
+  const d = start(),
+    { c, box, said } = d;
+  c.hear([{ kind: 'jumpStart', stage: 4, entryId: 'e12', ledTo: 'penalty', sec: 5 }]);
+  c.hear([{ kind: 'jumpStart', stage: 4, entryId: 'e12', ledTo: 'restart' }]);
+  c.hear([{ kind: 'beamHeld', stage: 4, entryId: 'e12' }]);
+  c.hear([{ kind: 'noGreen', stage: 4, entryId: 'e12' }]);
+  assert.deepEqual(said.map((x: Any) => x[1]), ['Another jump start by Sanne de Vries. That costs 5 seconds.', 'Jump start, car 12.', 'Something is in the start beam. Please check it.', 'The start lights did not work. Please wait.']); // prettier-ignore
+  said.length = 0;
+  c.hear([{ kind: 'green', stage: 4, entryId: 'e12' }]);
+  assert.equal(said.length, 0, 'the rally has been going for a while');
+  const e = start();
+  e.box.frame.event.runs = 0;
+  e.box.frame.stages.forEach((s: Any) => s.stage !== 4 && ((s.state = 'Idle'), (s.run = null)));
+  e.c.hear([{ kind: 'green', stage: 4, entryId: 'e12' }]);
+  e.c.hear([{ kind: 'green', stage: 4, entryId: 'e12' }]);
+  assert.deepEqual(
+    e.said.map((x: Any) => x[0]),
+    ['rfirstcar'],
+    'once'
+  );
+  // the sensor has not seen the car leave: after four seconds, once
+  const run = box.frame.stages[3].run,
+    stand = (f: Any) => ((f.stages[3].state = 'Running'), (f.stages[3].run.waits = true));
+  assert.ok(run.clock.startUs);
+  const at = (sec: number) => step(d, f => (stand(f), (f.stages[3].run.clock.startUs = f.at.us - sec * 1e6)));
+  assert.deepEqual([ids(at(2)), ids(at(5)), ids(at(6))], [[], ['rnodepart'], []]);
+  assert.deepEqual(ids(step(d, f => ((f.stages[3].run.attempt += 1), stand(f)))), ['rnodepart'], 'another attempt');
+});
+
+test('a finish: the first time on a stage, a class record, so close', () => {
+  const one = (news: Any[], more: Any) => {
+    const d = start('finish');
+    Object.assign(d.box.frame.stages[1].run.result, { pb: false, record: false, classRecord: false }, more);
+    d.c.hear(news);
+    return d.words();
+  };
+  const fin = { kind: 'finished', stage: 2, entryId: 'e7', us: 26310000, pos: 2, classPos: 2, gapUs: 150000 };
+  assert.deepEqual(one([fin, { kind: 'fastestOnStage', stage: 2, entryId: 'e7' }], { of: 1 }), [
+    'Lotte Visser sets the first time: 26.31.'
+  ]);
+  assert.deepEqual(one([fin, { kind: 'fastestOnStage', stage: 2, entryId: 'e7' }], { of: 2 }), [
+    'Lotte Visser is fastest on this stage: 26.31!'
+  ]);
+  assert.deepEqual(one([fin], { of: 5, classRecord: true }), ['A new record in 80s & 90s: Lotte Visser, 26.31!']);
+  assert.deepEqual(one([fin], { of: 5 }), ['So close! Lotte Visser is just 0.2 seconds off the best time.']);
+  assert.deepEqual(one([{ ...fin, gapUs: 250000 }], { of: 5 }), ['Lotte Visser: 26.31, place 2.']);
+});
+
+test('the Director: a penalty with its reason, one that is taken away, a corrected time; an old line that comes back in the feed is no news', () => {
+  const d = start(),
+    wall = () => d.box.frame.at.wall,
+    line = (kind: string, more: Any = {}) => ({
+      id: kind + Math.floor(wall()),
+      wall: wall(),
+      stage: 2,
+      entryId: 'e7',
+      kind,
+      us: null,
+      text: '',
+      ...more
+    });
+  assert.deepEqual(
+    step(d, f => f.feed.unshift(line('penalty', { cost: { us: 10e6, why: 'Late to the line' } }))),
+    ['rpenalty: 10 seconds penalty for Lotte Visser: Late to the line.']
+  );
+  assert.deepEqual(
+    step(d, f => f.feed.unshift(line('penaltyOff'))),
+    ['rpenaltyoff: The penalty of Lotte Visser is taken away.']
+  );
+  assert.deepEqual(
+    step(d, f => ((f.cells.e7[1] = { ...f.cells.e7[1], us: 27100000 }), f.feed.unshift(line('edit')))),
+    ['rcorrected: Correction for car 7, Lotte Visser: 27.10.']
+  );
+  assert.deepEqual(
+    step(d, f => f.feed.push(line('penalty', { id: 'old', wall: wall() - 9e6, cost: { us: 5e6, why: 'x' } }))),
+    []
+  );
+  assert.deepEqual(
+    step(d, f => f.feed.unshift(line('penalty', { id: 'bonus' }))),
+    [],
+    'a bonus costs nothing'
+  );
+});
+
+test('the plan: a slot that is almost over, a break and its end, halfway, a stage that is done or open again, before the start', () => {
+  const d = start(),
+    to = (at: number) => (f: Any) => (f.at.wall = at);
+  const end = d.box.frame.slot.endWall;
+  step(d, to(end - 3.5 * MIN));
+  assert.deepEqual(step(d, to(end - 2.9 * MIN)), ['rslotsoon: 3 minutes left in this slot.']);
+  assert.deepEqual(step(d, to(end - 2.8 * MIN)), []);
+  const next = end + 20 * MIN,
+    idle = (f: Any) => (
+      (f.slot.pause = { min: 15, name: 'Pizza' }),
+      (f.slot.nextWall = next),
+      f.stages.forEach((s: Any) => ((s.state = 'Idle'), (s.next = [])))
+    );
+  assert.match(step(d, idle).join(), /^rbreak: Time for a break\. We go on at \d{1,2}:\d\d\.$/);
+  assert.deepEqual(
+    step(d, () => {}),
+    [],
+    'once'
+  );
+  step(d, to(next - 4 * MIN));
+  assert.deepEqual(step(d, to(next - 2.9 * MIN)), ['rbreakover: The break is almost over. 3 minutes to go.']);
+  const e = start();
+  step(e, f => ((f.event.runsOf = 100), (f.event.runs = 49)));
+  assert.deepEqual(ids(step(e, f => (f.event.runs = 50))), ['rhalf']);
+  assert.deepEqual(ids(step(e, f => (f.stages[0].runs = f.stages[0].of))), ['rstagedone']);
+  step(e, f => (f.stages[4].state = 'Closed'));
+  assert.deepEqual(
+    step(e, f => (f.stages[4].state = 'Idle')),
+    ['rreopened: Stage 5, Harbour Sprint, is open again.']
+  );
+  const g = start();
+  step(g, f => ((f.event.startWall = null), (f.slot.n = 1), (f.slot.startWall = f.at.wall + 11 * MIN)));
+  assert.deepEqual(
+    step(g, () => {}, 2 * MIN),
+    ['rsoon: The rally starts in 10 minutes.']
+  );
+  g.c.hear([{ kind: 'notCalled', stage: 2, entryIds: ['e7', 'e15'] }]);
+  assert.deepEqual(
+    g.said.slice(1).map((x: Any) => x[1]),
+    ['Lotte Visser still has to run stage 2.', 'Daan Vos still has to run stage 2.']
+  );
+});
+
+test('on the way to the best time, into the first three, the marshal lets a car go on, a sensor that keeps switching', () => {
+  const d = start();
+  const pace = (f: Any) => {
+    const s = f.stages[3];
+    s.best = { us: 40e6, entryId: 'e7' };
+    s.run.projected = { ...s.run.projected, pos: 1 };
+    s.run.points.forEach((p: Any, i: number, l: Any[]) => (p.state = i < l.length - 1 ? 'done' : 'run'));
+    s.change = { ...s.change, n: s.change.n + 1, kind: 'split' };
+  };
+  assert.deepEqual(step(d, pace), ['ronpace: Sanne de Vries is on the way to the best time!']);
+  const row = d.box.frame.standings.overall.find((r: Any) => r.pos > 3 && !r.block);
+  assert.match(
+    step(d, f => (f.standings.overall.find((r: Any) => r.entryId === row.entryId).pos = 3)).join(),
+    /^rtopthree: .+ moves up to third place\.$/
+  );
+  step(d, f => ((f.stages[3].state = 'Running'), (f.stages[3].held = true)));
+  assert.deepEqual(
+    step(d, f => (f.stages[3].held = false)),
+    ['rmarshalgo: You can go on, Sanne de Vries.']
+  );
+  d.said.length = 0;
+  d.c.hear([{ kind: 'noisySensor', stage: 4 }]);
+  assert.deepEqual(d.words(), ['A sensor on stage 4 keeps switching. Please check it.']);
+});
+
+test('the final results: the Power Stage, the awards and the championship; its last round has a champion', () => {
+  const final = (round: number) => {
+    const d = start('provisional'),
+      id = d.box.frame.event.id;
+    d.said.length = 0;
+    d.box.frame = structuredClone(Sample.frame('final').frame);
+    const f = d.box.frame;
+    f.event.id = id;
+    f.event.powerStage = 5;
+    f.awards = [{ id: 'a', label: 'Best newcomer', rule: 'lowestTotal', winners: [{ entryId: 'e7' }, { entryId: 'e15' }], second: null, done: 5 }, { id: 'b', label: 'Nobody', rule: 'lowestTotal', winners: [], second: null, done: 0 }]; // prettier-ignore
+    f.champ = {
+      name: 'Winter',
+      round,
+      rounds: 4,
+      bestN: 3,
+      bonus: [],
+      classes: {},
+      drivers: [{ id: 'x', name: 'Lotte Visser', pos: 1, move: 0, add: 25, total: 1, gap: 0 }]
+    };
+    d.c.look();
+    return d.said.filter((x: Any) => ['rpowerstage', 'raward', 'rchamp', 'rchampwinner'].includes(x[0])).map((x: Any) => x[1]);
+  };
+  const a = final(3);
+  assert.match(a[0], /wins the Power Stage!$/);
+  assert.deepEqual(a.slice(1), [
+    'Best newcomer: Lotte Visser and Daan Vos.',
+    'After round 3, Lotte Visser leads the championship with 1 point.'
+  ]);
+  assert.equal(final(4).pop(), 'Lotte Visser is the champion!');
+});
+
+// the queue: a voice that speaks until the test says it is done
+function voice() {
+  const said: string[] = [],
+    end: (() => void)[] = [];
+  Sound.stop();
+  Sound.state.backend = { stop() {}, speak(t: string, _o: Any, done: () => void) { said.push(t); end.push(done); } }; // prettier-ignore
+  const set: Any = Sound.defaultSet();
+  const say = (id: string, vars: Any = {}) => Sound.say(set, id, vars, () => 0);
+  return { said, set, say, done: () => end.pop()!(), all: () => { while (end.length) end.shift()!(); } }; // prettier-ignore
+}
+const CAR = (n: number) => ({ no: n, driver: 'D' + n, stage: n, time: '26.31', position: 4 });
+
+test('the queue: five cars that are called at once are all said, and news that stays true waits for them', () => {
+  const v = voice();
+  v.say('rslot', { slot: 2, groups: 'x' });
+  v.say('rleader', CAR(8));
+  v.say('rleader', CAR(9));
+  for (const n of [1, 2, 3, 4, 5]) v.say('rcall', CAR(n));
+  for (const n of [1, 2, 3, 4, 5, 6]) v.say('rtime', CAR(n));
+  v.all();
+  assert.deepEqual(v.said.slice(1, 6), [1, 2, 3, 4, 5].map(n => `Car ${n}, D${n}, to stage ${n}.`)); // prettier-ignore
+  assert.deepEqual(v.said.filter(x => /leads/.test(x)), ['D9 leads the rally!'], 'there is one leader'); // prettier-ignore
+  assert.ok(v.said.filter(x => /place 4/.test(x)).length < 6, 'extras make way');
+  Sound.stop();
+  Sound.state.backend = null;
+});
+test('the queue: an urgent call cuts off an extra, never one that must be heard; with the setting off it waits', () => {
+  const v = voice();
+  v.say('rtime', CAR(1));
+  v.say('rjump', CAR(2));
+  assert.equal(v.said[1], 'Jump start, car 2.');
+  v.say('rmaxwarn', { ...CAR(3), seconds: 10 });
+  assert.equal(v.said.length, 2, 'an urgent one does not cut off another');
+  v.all();
+  v.say('rpenalty', { ...CAR(1), seconds: 5, reason: 'x' });
+  v.say('rjump', CAR(4));
+  assert.match(v.said.at(-1)!, /^5 seconds penalty/);
+  v.all();
+  v.set.rally = { interrupt: false };
+  v.say('rtime', CAR(1));
+  v.say('rjump', CAR(5));
+  assert.match(v.said.at(-1)!, /place 4/);
+  v.all();
+  assert.equal(v.said.at(-1), 'Jump start, car 5.');
+  // a car that has left is not called any more
+  v.say('rpenalty', { ...CAR(1), seconds: 5, reason: 'x' });
+  v.say('rcall', CAR(6));
+  v.say('rcall', CAR(7));
+  Sound.drop(['rcall'], 6, 6);
+  v.all();
+  assert.equal(v.said.at(-1), 'Car 7, D7, to stage 7.');
+  assert.ok(!v.said.some(x => /D6/.test(x)));
+  Sound.stop();
+  Sound.state.backend = null;
+});
+
+test('a set of before: ready-made sentences become those of now, own ones and recordings stay, what was off stays off', () => {
+  const line = (text: string, more: Any = {}) => ({ text, file: '', ...more }),
+    old = { name: 'Club', calls: {
+      rjump: { on: true, cooldown: 7, lines: [line('Jump start, car {no}.')] },
+      rrecord: { on: false, lines: [line('A new stage record! {driver}, {time}.')] },
+      rpb: { on: true, lines: [line('{driver}, {time}, a personal best.'), line('Wow, {driver}!')] },
+      rdone: { on: true, lines: [line('All stages are run. The results are provisional.', { file: 'data:audio/wav;base64,AA' })] },
+      rclosed: { on: true, lines: [] }
+    } }, // prettier-ignore
+    d = Sound.normalize(old),
+    texts = (id: string) => d.calls[id].lines.map((l: Any) => l.text);
+  assert.deepEqual(
+    [texts('rjump'), d.calls.rjump.cooldown],
+    [['Jump start, car {no}.', 'Too early, {driver}!', 'That was a jump start by {driver}.'], 7]
+  );
+  assert.deepEqual([d.calls.rrecord.on, texts('rrecord').length, d.calls.rclassrecord.on], [false, 3, false]);
+  assert.deepEqual([texts('rpb').length, texts('rdone').length, texts('rclosed').length], [2, 1, 0]);
+  // once: a sentence of before that somebody puts back stays
+  d.calls.rjump.lines = [line('Jump start, car {no}.')];
+  assert.equal(Sound.normalize(d).calls.rjump.lines.length, 1);
 });

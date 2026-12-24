@@ -413,8 +413,14 @@ const PracticeRunLib = (function (root: any) {
     if (r.status === 'ok' && r.us !== null) {
       const pb = before?.pb,
         first = !pb && !r.sim;
-      calls?.free(r.jump ? 'Jump start' : first || (pb && r.us < pb.us && !r.sim) ? `New personal best. ${(r.us / 1e6).toFixed(2)}` : `${(r.us / 1e6).toFixed(2)}${v?.ghost ? '. ' + spoken(r.us - v.ghost.us) : ''}`); // prettier-ignore
-    } else calls?.free(r.status === 'MT' ? 'Max time' : 'Run stopped');
+      const time = (r.us / 1e6).toFixed(2);
+      if (r.jump) calls?.say('rprjump');
+      else if (first || (pb && r.us < pb.us && !r.sim)) calls?.say('rprpb', { time });
+      else {
+        calls?.say('rprtime', { time });
+        if (v?.ghost) calls?.say('rprghost', { gap: spoken(r.us - v.ghost.us) });
+      }
+    } else calls?.say(r.status === 'MT' ? 'rprmax' : 'rprstop');
     drawnPhase = '';
     draw();
   }
@@ -541,7 +547,8 @@ const PracticeRunLib = (function (root: any) {
     if (p.key === sayAt || p.key === 'F' || !g || !spot) return;
     sayAt = p.key;
     // (laps of a second or two leave no time for a sentence at every beam)
-    if (last.spots.length <= 8 || !p.key.includes('S')) calls?.free(`${spokenPoint(spot.label)}, ${spoken(p.cumUs - g.cumUs)}`);
+    if (last.spots.length <= 8 || !p.key.includes('S'))
+      calls?.say('rprsplit', { split: spokenPoint(spot.label), gap: spoken(p.cumUs - g.cumUs) });
   }
 
   // ---- presses, choices and keys ----

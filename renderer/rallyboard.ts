@@ -502,14 +502,14 @@ const RallyBoardLib = (function (root: any) {
         outputs: opts.outputs,
         slot: () => slotsFor(id, stage, roles)
       });
-      const note = (kind: SF.DeviceNotice['kind'], text: string) => sink.notice?.({ stage: n, device: id, kind, text });
+      const note = (kind: SF.DeviceNotice['kind'], text: string, more: Partial<SF.DeviceNotice> = {}) => sink.notice?.({ stage: n, device: id, kind, text, ...more }); // prettier-ignore
       const mine = {
         id,
         hint(h: SF.RallyBoardHint) {
           if (h.stage !== undefined && h.stage !== n) return;
           if (h.kind === 'runLost' || h.kind === 'checkRun' || h.kind === 'countdownLost') note('missed', h.text + '.');
           else if (h.kind === 'safe' || h.kind === 'quiet') note('info', h.text + '.');
-          else if (h.kind === 'noisy') note('missed', h.text + '.');
+          else if (h.kind === 'noisy') note('missed', h.text + '.', { noisy: true });
           else if (h.kind === 'refused') note('info', `${nameOf(id)}: ${h.text}.`);
           changed();
         }

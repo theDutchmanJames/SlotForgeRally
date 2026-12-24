@@ -11,7 +11,7 @@ The first version of SlotForge Rally: slot car rally for a club night or at home
 - **Game systems**, if you want them: fuel, tyres, weather, damage and service. Racers can choose their service on a phone.
 - **Practice** and **My racing** for running on your own.
 - **Timing**: the SlotForge Rally board (Arduino Mega 2560, Uno, Nano or ESP32), DS Electronics boxes, Trackmate, the keyboard, and a virtual hall to try it all.
-- **Live screens** on monitors, pages for phones, a Director page behind a password, and spoken commentary.
+- **Live screens** on monitors, pages for phones, a Director page behind a password, and spoken commentary: 79 calls that you can switch, rewrite or record.
 - **Your own**: a Layout Editor, a Widget Builder, content packs and plugins.
 - **A setup guide**, a demo rally, a Help with an article for every page, and two sheets of paper for the first club night.
 - **Your data** stays on your computer, with a backup by itself every day. A backup or an export of SlotForge Timing is refused; both apps run side by side.

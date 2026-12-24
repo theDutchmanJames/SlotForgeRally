@@ -284,7 +284,7 @@ const RallyDeskLib = (function (root: any) {
       a.jump = { us, ledTo };
       const sec = cfg.run.jump.penaltySec;
       if (ledTo === 'penalty') a.penalties = [...(a.penalties || []), { id: `${run().runId}/jump${a.n}`, label: 'Jump start', us: U.fromSec(sec), source: 'jump' }]; // prettier-ignore
-      tell('jumpStart', { nth, ledTo });
+      tell('jumpStart', { nth, ledTo, ...(ledTo === 'penalty' ? { sec } : {}) });
       audit('jumpStart', 'System', us, { after: { nth, ledTo, ...(ledTo === 'penalty' ? { penaltySec: sec } : {}) } });
       if (ledTo !== 'restart') return;
       a.end = 'jump';

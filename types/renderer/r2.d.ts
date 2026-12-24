@@ -301,7 +301,13 @@ declare namespace SF {
     what: SoundWhat;
     after?: () => void;
     callId: string;
+    /** who goes first: 1 right away, 2 must be heard, 3 news, 4 an extra */
+    rank: number;
+    /** 1 and 2: never dropped */
     important: boolean;
+    vars?: SoundVars | null;
+    /** news that stays true: what it is about ('': it gets old) */
+    lasting?: string;
     /** when it is too late to say it (0: never) */
     expiry: number;
   }
@@ -336,6 +342,8 @@ declare namespace SF {
   interface SoundState {
     queue: SoundQueueItem[];
     busy: boolean;
+    /** the call that is said, or was said last */
+    cur?: SoundQueueItem;
     /** counts the times everything was stopped */
     gen: number;
     backend: SoundBackend | null;

@@ -110,6 +110,8 @@ declare namespace SF {
     device: string;
     kind: 'lost' | 'back' | 'missed' | 'info';
     text: string;
+    /** a sensor of this stage keeps switching (the voice says so too) */
+    noisy?: true;
   }
   /** what the desk of a stage does now: only a device that drives cars itself (the virtual hall) wants to know */
   interface DeviceDeskHint {

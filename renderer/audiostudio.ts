@@ -93,6 +93,7 @@ const AUDIO_CAT_ICONS = {
   'Rally: standings and groups': 'board',
   'Rally: results': 'championship',
   'Rally: game systems': 'weather',
+  'Rally: practice': 'driver',
   'Timing hardware': 'bolt'
 };
 function audioStudio(box: HTMLElement, d: SF.AudioStudioDraft) {

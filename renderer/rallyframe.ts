@@ -328,7 +328,8 @@ const RallyFrameLib = (function (root: any) {
             words = p
               ? `${p.label.toLowerCase()}${p.us ? ` ${p.us < 0 ? '−' : '+'}${Math.round(Math.abs(p.us) / 10000) / 100} s` : ''}`
               : 'penalty';
-          out.push({ ...at, kind: a.action === 'penalty' ? 'penalty' : 'penaltyOff', text: a.action === 'penalty' ? words : words + ' removed' }); // prettier-ignore
+          const cost = p && p.us > 0 ? { cost: { us: p.us, why: /^penalty$/i.test(p.label) ? a.reason || p.label : p.label } } : {};
+          out.push({ ...at, kind: a.action === 'penalty' ? 'penalty' : 'penaltyOff', text: a.action === 'penalty' ? words : words + ' removed', ...cost }); // prettier-ignore
         } else if (a.action === 'editTime') out.push({ ...at, kind: 'edit', text: 'time changed' });
       }
       return out.sort((a, b) => b.wall - a.wall || (a.id < b.id ? 1 : -1)).slice(0, FEED_MAX);
@@ -424,6 +425,13 @@ const RallyFrameLib = (function (root: any) {
       return { overall: all ? plain(all) : null, classes };
     }
 
+    // a standing start whose sensor has not seen the car leave: only where that sensor (not a key) saw another car leave, so a stage without one is never told
+    function waits(d: SF.RallyHallDeskView): boolean {
+      const run = hall.cfgOf(d.stage).run;
+      if (run.startType !== 'standing' || d.timing?.departureUs != null || (d.timing && R.points(d.timing).length)) return false;
+      if (run.standingLine !== 'behind' && !hall.event().stages.find(s => s.stage === d.stage)?.startFinish) return false;
+      return hall.runs().some(x => x.stage === d.stage && x.attempts.some(a => a.timing?.departureUs != null && a.raw.some(c => c.tUs === a.timing!.departureUs && c.source !== 'keyboard'))); // prettier-ignore
+    }
     // ---- the run on a stage now ----
     function runOf(d: SF.RallyHallDeskView, w: Wide, result: SF.RallyFrameResult | null): SF.RallyFrameRun | null {
       if (!d.entryId) return null;
@@ -490,6 +498,7 @@ const RallyFrameLib = (function (root: any) {
         laps: d.laps,
         pbUs: result?.pbUs ?? pbOf(d.entryId, hall.event().stages.find(s => s.stage === d.stage)?.id ?? '') ?? null,
         lapStartUs: running && t?.startUs != null ? t.startUs + (lapLine?.us ?? 0) : null,
+        ...(running && waits(d) ? { waits: true as const } : {}),
         points: d.state === 'Practice' ? [] : points,
         projected:
           running && live?.projectedPos != null && live.projectedUs !== null && live.leader && passed
@@ -669,6 +678,7 @@ const RallyFrameLib = (function (root: any) {
         startWall: t.startWall,
         endWall: t.endWall,
         nextWall: more ? Rot.slotTimes(event, n + 1, cfg).startWall : null,
+        ...(more && Rot.breakAfter(event, n) ? { pause: Rot.breakAfter(event, n)! } : {}),
         minutes: cfg.groups.slotMin,
         moves: more
           ? rot.groups.flatMap(g => {

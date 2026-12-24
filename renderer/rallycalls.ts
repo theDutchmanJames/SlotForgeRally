@@ -11,20 +11,25 @@ const RallyCallsLib = (function (root: any) {
   type Frame = SF.RallyFrame;
   type Vars = Record<string, string | number>;
   type Step = Omit<SF.AudioSampleStep, 'vars'> & { vars: Vars };
-  const CALLS: readonly { id: string; lines: string[]; defaultOn: boolean }[] = Ann().CALLS;
+  const CALLS: readonly { id: string; lines: string[]; rank: number; defaultOn: boolean }[] = Ann().CALLS;
 
   const IDS = new Set(CALLS.map(x => x.id));
-  // said even when the queue is full, and not dropped when it had to wait
-  const IMPORTANT = new Set(['rmaxtime', 'rrerun', 'rfinal', 'rpodium', 'rclasswinner', 'rdone', 'rslot', 'rboardlost']);
+  // who goes first (announcer.ts): 1 right away, 2 must be heard, 3 news, 4 an extra
+  const RANKS = new Map(CALLS.map(x => [x.id, x.rank]));
+  const rank = (id: string): number => RANKS.get(id) ?? 3;
+  // news that is still true when the cars of a new slot have been called: what it is about ('' for news that gets old)
+  const LASTING: Record<string, string> = { rleader: '', rhalf: '', rlastslot: '', rfirstcar: '', rclassleader: 'class', rtopthree: 'position', rstagedone: 'stage' }; // prettier-ignore
+  const lasting = (id: string, vars: Record<string, unknown> | null | undefined): string =>
+    id in LASTING ? `${id} ${LASTING[id] ? (vars?.[LASTING[id]] ?? '') : ''}` : '';
   // of one finish only the best news is said; when that call is off, the next one down
-  const NEWS = ['rrecord', 'rstagebest', 'rclassbest', 'rpb', 'rtime'];
+  const NEWS = ['rrecord', 'rfirsttime', 'rstagebest', 'rclassrecord', 'rclassbest', 'rpb', 'rclose', 'rtime'];
 
   // ---- the presets ----
   // (their names and words are in audiobooth.ts)
-  const QUIET = ['rcall', 'rcallagain', 'rjump', 'rmaxtime', 'rrerun', 'rclassbest', 'rstagebest', 'rrecord', 'rleader', 'rstandings', 'rslot', 'rclosed', 'rdone', 'rfinal', 'rpodium', 'rclasswinner', 'rpuncture', 'rbroken', 'rdry', 'rservicelate', 'rforecast', 'rboardlost', 'rboardback']; // prettier-ignore
-  const SIDE = ['rcall', 'rcallagain', 'rready', 'rjump', 'rmaxwarn', 'rmaxtime', 'rdnf', 'rrerun', 'rmarshal'];
+  const SIDE = ['rcall', 'rcallagain', 'rready', 'rjump', 'rmaxwarn', 'rmaxtime', 'rdnf', 'rrerun', 'rmarshal', 'rjumppen', 'rnodepart', 'rbeamheld', 'rnogreen', 'rmarshalgo', 'rprtime', 'rprghost', 'rprsplit', 'rprpb', 'rprjump', 'rprmax', 'rprstop']; // prettier-ignore
   const isOn = (name: string, id: string) => {
-    return name === 'Full commentary' ? id !== 'rgo' : (name === 'Stage-side only' ? SIDE : QUIET).includes(id);
+    if (name === 'Full commentary') return id !== 'rgo';
+    return name === 'Stage-side only' ? SIDE.includes(id) : !!CALLS.find(x => x.id === id)?.defaultOn;
   };
   /** the rally calls of a set as a preset has them; its own sentences and recordings stay (sound.ts profile asks this) */
   function applyPreset(calls: Record<string, { on?: boolean }>, name: string) {
@@ -32,6 +37,9 @@ const RallyCallsLib = (function (root: any) {
   }
 
   // ---- the settings of a set for a rally ----
+  const NUMBERS = { soonMin: [3, 0, 30], startMin: [10, 0, 120], closeSec: [0.2, 0, 5], stillSec: [4, 1, 60] } as const,
+    num = (v: unknown, d: number, lo: number, hi: number) =>
+      v === '' || v == null || !Number.isFinite(Number(v)) ? d : Math.max(lo, Math.min(hi, Number(v)));
   const clean = (raw: any): SF.RallyCallSettings => {
     // any: the set as saved or imported
     const r = raw && typeof raw === 'object' ? raw : {},
@@ -39,6 +47,11 @@ const RallyCallsLib = (function (root: any) {
     return {
       prefix: ['auto', 'always', 'never'].includes(r.prefix) ? r.prefix : 'auto',
       quiet: r.quiet !== false,
+      interrupt: r.interrupt !== false,
+      ...(Object.fromEntries(Object.entries(NUMBERS).map(([k, [d, lo, hi]]) => [k, num(r[k], d, lo, hi)])) as Record<
+        keyof typeof NUMBERS,
+        number
+      >),
       speakers: Object.fromEntries(Object.entries(speakers).filter(([k, v]) => /^\d{1,2}$/.test(k) && typeof v === 'string' && v).map(([k, v]) => [k, String(v).slice(0, 200)])) // prettier-ignore
     };
   };
@@ -57,6 +70,10 @@ const RallyCallsLib = (function (root: any) {
     const said = (by === 'nickname' && x.nickname) || (by === 'callsign' && x.callsign) || x.name;
     return { no: x.no, driver: said, name: x.name, nickname: x.nickname || x.name, callsign: x.callsign || x.name, team: x.team || '', car: x.car, class: f.classes.find(k => k.id === x.classId)?.name || '' }; // prettier-ignore
   }
+  // 'L2' is lap 2, 'L1 S2' is lap 1, split 2
+  const spokenPoint = (label: string) =>
+    label.replace(/\bL(\d+)/g, 'lap $1').replace(/ ?\bS(\d+)/g, (m, n) => `${m[0] === ' ' ? ', ' : ''}split ${n}`);
+  const NTH: Record<number, string> = { 2: 'second', 3: 'third' };
   const stageVars = (s: SF.RallyFrameStage | null | undefined): Vars =>
     s ? { stage: s.stage, stagename: s.name, group: s.group || '' } : {};
 
@@ -66,7 +83,7 @@ const RallyCallsLib = (function (root: any) {
   // ---- the commentator ----
   type Item = { id: string; vars: Vars; stage: number; atUs: number; facts: SF.SoundFacts; about: string; hand?: string };
   // The calls of the whole hall of which only the newest is true; every other one is about a car, a class or some stages.
-  const ONE_OF_HALL = new Set(['rleader', 'rstandings', 'rdone', 'rfinal', 'rpodium', 'rslot']);
+  const ONE_OF_HALL = new Set(['rleader', 'rstandings', 'rdone', 'rfinal', 'rpodium', 'rslot', 'rfirstcar', 'rslotsoon', 'rlastslot', 'rbreak', 'rbreakover', 'rhalf', 'rlastrun', 'rsoon', 'rpowerstage', 'rchamp', 'rchampwinner']); // prettier-ignore
   type Options = {
     /** the rally now */
     frame: () => Frame | null;
@@ -88,6 +105,9 @@ const RallyCallsLib = (function (root: any) {
       cfg = clean((set as { rally?: unknown }).rally),
       was: Frame | null = null,
       held: Item[] = [],
+      begun = '', // the rally whose first car has gone
+      pausing = 0, // the slot after which the break was told
+      still = '', // the cars that were told that it is green, by stage: only the newest attempt of each
       loops: Record<string, string> = {}; // what the background sounds were told last
     const outs: Record<string, number> = {}; // when a car was last told to be out
     const by = () => String(set.driverBy || 'name');
@@ -166,6 +186,7 @@ const RallyCallsLib = (function (root: any) {
         return [lane || '', id === 'rdamage' ? vars.part : ''].join('|');
       }
       if (ONE_OF_HALL.has(id)) return '';
+      if (id === 'raward') return String(vars.award ?? '');
       return /^rclass/.test(id) ? String(vars.class ?? '') : [vars.no ?? vars.stages ?? '', id === 'rdamage' ? vars.part : ''].join('|');
     }
     /** hand: somebody asked for this call: it is said though it is switched off or was said just now, and with these words when the set has none for it */
@@ -200,13 +221,30 @@ const RallyCallsLib = (function (root: any) {
       if (!f) return;
       const at = (n: SF.RallyNotice) => desksOf(f).find(s => s.stage === n.stage && !!n.entryId && s.run?.entryId === n.entryId) || f.stages.find(s => s.stage === n.stage), // prettier-ignore
         vars = (n: SF.RallyNotice): Vars => ({ ...stageVars(at(n)), ...car(f, n.entryId) });
-      const ONE: Partial<Record<SF.RallyNotice['kind'], string>> = { called: 'rcall', calledAgain: 'rcallagain', practiceDone: 'rready', green: 'rgo', jumpStart: 'rjump', maxTime: 'rmaxtime', rerunGiven: 'rrerun', marshalStop: 'rmarshal' }; // prettier-ignore
+      const ONE: Partial<Record<SF.RallyNotice['kind'], string>> = { called: 'rcall', calledAgain: 'rcallagain', practiceDone: 'rready', green: 'rgo', jumpStart: 'rjump', noGreen: 'rnogreen', beamHeld: 'rbeamheld', noisySensor: 'rsensor', maxTime: 'rmaxtime', rerunGiven: 'rrerun', marshalStop: 'rmarshal' }; // prettier-ignore
       const MOMENT: Partial<Record<SF.RallyNotice['kind'], string>> = { called: 'called', green: 'green', jumpStart: 'jump', maxTime: 'out', marshalStop: 'marshal', finished: 'finish', fastestOnStage: 'best' }; // prettier-ignore
       for (const n of notices) {
-        const id = ONE[n.kind];
+        let id = ONE[n.kind];
+        if (n.kind === 'jumpStart' && n.ledTo === 'penalty' && n.sec && enabled('rjumppen')) {
+          tell('rjumppen', { ...vars(n), seconds: n.sec }, n.stage, f, factsOf(f, n.entryId));
+          id = undefined;
+        }
+        if (n.kind === 'green') {
+          // (a call for a car that drives already is no news)
+          const gone = ['rcall', 'rcallagain', 'rnext'],
+            no = n.entryId ? f.cars[n.entryId]?.no : undefined;
+          held = held.filter(x => !(gone.includes(x.id) && x.vars.no === no && x.stage === n.stage));
+          if (!o.say) Say().drop(gone, no, n.stage);
+          if (begun !== f.event.id && !f.event.runs && !desksOf(f).some(s => s.run && s.run.entryId !== n.entryId && ['Running', 'Finished', 'MaxTime', 'DNF'].includes(s.state))) tell('rfirstcar', { event: f.event.name }, 0, f); // prettier-ignore
+          begun = f.event.id;
+        }
+        if (n.kind === 'notCalled')
+          for (const e of n.entryIds || []) tell('rnotrun', { ...stageVars(at(n)), ...car(f, e) }, n.stage, f, factsOf(f, e));
         if (id) tell(id, vars(n), n.stage, f, factsOf(f, n.entryId));
         const heard = MOMENT[n.kind];
         if (heard) sound(heard, f, n.entryId, n.stage);
+        if (n.kind === 'called' && f.event.runsOf > 1 && f.event.runs === f.event.runsOf - 1)
+          tell('rlastrun', vars(n), 0, f, factsOf(f, n.entryId));
         if (n.kind === 'called') {
           const next = at(n)?.next.find(x => x !== n.entryId);
           if (next && enabled('rnext')) tell('rnext', { ...stageVars(at(n)), ...car(f, next) }, n.stage, f, factsOf(f, next));
@@ -226,15 +264,17 @@ const RallyCallsLib = (function (root: any) {
         const same = (k: string) => notices.some(x => x.kind === k && x.stage === n.stage && x.entryId === n.entryId),
           s = at(n),
           r = s?.run?.entryId === n.entryId ? s?.run?.result : s?.last?.entryId === n.entryId ? s?.last : null;
-        const true_: Record<string, boolean> = { rrecord: !!r?.record, rstagebest: same('fastestOnStage'), rclassbest: same('fastestInClass'), rpb: !!r?.pb, rtime: true }; // prettier-ignore
+        const true_: Record<string, boolean> = { rrecord: !!r?.record, rstagebest: same('fastestOnStage'), rclassbest: same('fastestInClass'), rpb: !!r?.pb, rtime: true, rfirsttime: r?.of === 1 && same('fastestOnStage'), rclassrecord: !!r?.classRecord, rclose: (n.gapUs ?? 0) > 0 && n.gapUs! <= cfg.closeSec * 1e6 }; // prettier-ignore
         if (r?.record && !same('fastestOnStage')) sound('best', f, n.entryId, n.stage);
         const id = NEWS.find(x => true_[x] && enabled(x));
         if (!id) continue;
-        tell(id, { ...vars(n), time: spokenTime(n.us, dp()), ...(n.pos ? { position: n.pos } : {}), ...(n.classPos ? { classposition: n.classPos } : {}), ...(n.gapUs !== undefined ? { gap: spokenGap(n.gapUs) } : {}) }, n.stage, f, factsOf(f, n.entryId, n.us)); // prettier-ignore
+        tell(id, { ...vars(n), time: spokenTime(n.us, dp()), ...(n.pos ? { position: n.pos } : {}), ...(n.classPos ? { classposition: n.classPos } : {}), ...(n.gapUs !== undefined ? { gap: id === 'rclose' ? Ann().speakGap(n.gapUs / 1000) : spokenGap(n.gapUs) } : {}) }, n.stage, f, factsOf(f, n.entryId, n.us)); // prettier-ignore
       }
       const moves = notices.filter(n => n.kind === 'slotStarted' && n.group);
       if (moves.length) sound('slot', f);
       if (moves.length) tell('rslot', { slot: moves[0].slot ?? f.slot?.n ?? '', groups: moves.map(n => `Group ${n.group} to stage ${n.stage}, ${at(n)?.name || ''}`).join('. ') }, 0, f); // prettier-ignore
+      if (moves.length && f.slot && f.slot.of > 1 && (moves[0].slot ?? f.slot.n) === f.slot.of)
+        tell('rlastslot', { slot: f.slot.of }, 0, f);
     }
 
     // the game systems (they are said when they are shown only, too: nothing here is about the time)
@@ -254,6 +294,9 @@ const RallyCallsLib = (function (root: any) {
           say('rpuncture', c.puncture.stage);
           sound('puncture', f, id);
         }
+        if (c.fuel?.dry && p.fuel && !p.fuel.dry && c.fuel.l > 0) say('rfuellow', 0);
+        if (c.tyres?.worn && p.tyres && !p.tyres.worn) say('rtyresworn', 0);
+        if (p.damage?.out && !c.damage?.out) say('rback', 0);
         if (c.fuel && p.fuel?.dry && p.fuel.l > 0 && c.fuel.l === 0) {
           say('rdry', c.fuel.used?.stage ?? now);
           sound('dry', f, id);
@@ -282,7 +325,8 @@ const RallyCallsLib = (function (root: any) {
           if (done.repairs.length) sound('repaired', f, id);
           sound('serviceend', f, id);
         }
-        if (s && !s.open && s.lateMin && was?.open && was.loop === s.loop) say('rservicelate', 0, { minutes: s.lateMin });
+        if (s && !s.open && was?.open && was.loop === s.loop)
+          s.lateMin ? say('rservicelate', 0, { minutes: s.lateMin }) : say('rserviceout', 0);
       }
       const slotOf = (x: Frame) => x.slot?.n || 1,
         at = (x: Frame, stage: number, slot: number) => x.game!.weather.find(w => w.stage === stage)?.slots[slot - 1];
@@ -297,6 +341,83 @@ const RallyCallsLib = (function (root: any) {
         // (what comes next is said once: at the start of a slot, or when the Director changes it)
         if (now && next && next.text !== now.text && (slotOf(old) !== slotOf(f) || then?.text !== next.text))
           tell('rforecast', { ...v, weather: weatherWord(next) }, s.stage, f);
+      }
+    }
+
+    // the plan and the desk: the clock of the rally, stages that are done or open again, and what the Director changed
+    function planned(old: Frame, f: Frame) {
+      const wall = f.at.wall,
+        // (the moment came by between the two looks)
+        passed = (at: number | null | undefined, min: number) => min > 0 && at != null && old.at.wall < at - min * 60000 && wall >= at - min * 60000 && wall < at, // prettier-ignore
+        slot = f.slot,
+        idle = desksOf(f).every(s => ['Idle', 'Closed'].includes(s.state) && !s.next.length);
+      if (slot && f.event.startWall === null && slot.n === 1 && passed(slot.startWall, cfg.startMin))
+        tell('rsoon', { minutes: cfg.startMin }, 0, f);
+      if (slot && f.event.startWall !== null) {
+        if (!idle && passed(slot.endWall, cfg.soonMin)) tell('rslotsoon', { minutes: cfg.soonMin }, 0, f);
+        if (slot.pause && slot.nextWall && idle && f.event.runs > 0 && pausing !== slot.n && wall < slot.nextWall) {
+          pausing = slot.n;
+          tell('rbreak', { clock: clockOf(slot.nextWall) }, 0, f);
+        } else if (slot.pause && pausing === slot.n && passed(slot.nextWall, cfg.soonMin))
+          tell('rbreakover', { minutes: cfg.soonMin }, 0, f);
+      }
+      for (const s of f.stages) {
+        const b = old.stages.find(x => x.stage === s.stage);
+        if (!b) continue;
+        if (b.state === 'Closed' && s.state !== 'Closed') tell('rreopened', stageVars(s), s.stage, f);
+        if (s.best && s.of > 0 && s.runs >= s.of && b.runs < b.of && f.event.runs < f.event.runsOf)
+          tell(
+            'rstagedone',
+            { ...stageVars(s), ...car(f, s.best.entryId), time: spokenTime(s.best.us, dp()) },
+            s.stage,
+            f,
+            factsOf(f, s.best.entryId)
+          );
+      }
+      for (const s of desksOf(f)) {
+        const b = desksOf(old).find(x => x.stage === s.stage && x.lane === s.lane),
+          who = s.run?.entryId;
+        if (!who || b?.run?.entryId !== who) continue;
+        const v = { ...stageVars(s), ...car(f, who) },
+          key = `${s.stage}/${who}/${s.run!.attempt}`;
+        if (b.held && !s.held && s.state === 'Running') tell('rmarshalgo', v, s.stage, f, factsOf(f, who));
+        const from = s.run!.clock.startUs;
+        if (s.run!.waits && !s.held && from !== null && f.at.us - from >= cfg.stillSec * 1e6 && !still.includes(` ${key} `)) {
+          still = still.replace(new RegExp(` ${s.stage}/[^ ]* `, 'g'), '') + ` ${key} `;
+          tell('rnodepart', v, s.stage, f, factsOf(f, who));
+        }
+      }
+      // (what the Director did: the newest lines of the feed. One that came back in it because others went is not new)
+      const known = new Set(old.feed.map(x => x.id));
+      for (const x of f.feed.filter(x => !known.has(x.id) && x.wall >= old.at.wall - 5000).reverse()) {
+        const s = f.stages.find(y => y.stage === x.stage),
+          v = { ...stageVars(s), ...car(f, x.entryId) },
+          say = (id: string, more: Vars = {}) => tell(id, { ...v, ...more }, x.stage || 0, f, factsOf(f, x.entryId));
+        if (x.kind === 'penalty' && x.cost) say('rpenalty', { seconds: Math.round(x.cost.us / 1e4) / 100, reason: x.cost.why });
+        if (x.kind === 'penaltyOff') say('rpenaltyoff');
+        const cell = x.entryId && s ? f.cells[x.entryId]?.[f.stages.indexOf(s)] : null;
+        if (x.kind === 'edit' && cell?.us != null)
+          say('rcorrected', { time: spokenTime(cell.us, dp()), ...(cell.pos ? { position: cell.pos } : {}) });
+      }
+    }
+    const clockOf = (wall: number) => {
+      const d = new Date(wall);
+      return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+    };
+    // the results are final: the Power Stage, the awards and the championship
+    function honours(f: Frame) {
+      const names = (ids: string[]) => list(ids.map(id => String(car(f, id).driver ?? '')).filter(Boolean)),
+        power = f.stages.find(s => s.stage === f.event.powerStage)?.best,
+        ch = f.champ;
+      if (power) tell('rpowerstage', car(f, power.entryId), 0, f, factsOf(f, power.entryId));
+      for (const a of f.awards) {
+        const ids = a.winners.map(w => w.entryId);
+        if (ids.length) tell('raward', { ...(ids.length === 1 ? car(f, ids[0]) : {}), driver: names(ids), award: a.label }, 0, f, ids.length === 1 ? factsOf(f, ids[0]) : {}); // prettier-ignore
+      }
+      const top = ch?.drivers.filter(r => r.pos === 1) || [];
+      if (ch && top.length === 1 && top[0].total > 0) {
+        const own = top[0].cars?.[0];
+        tell(ch.round >= ch.rounds ? 'rchampwinner' : 'rchamp', { ...(own ? car(f, own) : { driver: top[0].name, name: top[0].name }), round: ch.round, points: top[0].total }, 0, f, own ? factsOf(f, own) : {}); // prettier-ignore
       }
     }
 
@@ -331,11 +452,15 @@ const RallyCallsLib = (function (root: any) {
           const p = s.run.points.filter(x => x.state === 'done').pop();
           const last = s.type !== 'pointToPoint' && s.run.laps > 1 && p?.kind === 'lap' && s.run.lap === s.run.laps;
           sound(last ? 'lastlap' : 'split', f, who, s.stage);
-          if (last && enabled('rlastlap')) tell('rlastlap', v, s.stage, f, facts);
-          else if (p?.gapUs != null) tell('rsplit', { ...v, split: p.label, gap: spokenGap(p.gapUs) }, s.stage, f, facts);
+          // (faster than the best run, with only the finish to come)
+          const pace = !!p && s.run.projected?.pos === 1 && !!s.best && s.best.entryId !== who && s.run.points.filter(x => x.state !== 'done').length === 1; // prettier-ignore
+          if (pace && enabled('ronpace')) tell('ronpace', { ...v, split: spokenPoint(p!.label) }, s.stage, f, facts);
+          else if (last && enabled('rlastlap')) tell('rlastlap', v, s.stage, f, facts);
+          else if (p?.gapUs != null) tell('rsplit', { ...v, split: spokenPoint(p.label), gap: spokenGap(p.gapUs) }, s.stage, f, facts);
         }
       }
       played(old, f);
+      if (f.event.stamp !== 'final') planned(old, f);
       const lead = (x: Frame, cls?: string) => {
         const rows = (cls ? x.standings.classes[cls] : x.standings.overall) || [];
         return rows.find(r => r.pos === 1 && !r.block)?.entryId || null;
@@ -357,6 +482,13 @@ const RallyCallsLib = (function (root: any) {
         tell('rleader', leaderVars(b), 0, f, factsOf(f, b));
         sound('leader', f, b);
       }
+      // (up into the first three: not the one who now leads)
+      if (!final)
+        for (const r of f.standings.overall) {
+          const from = old.standings.overall.find(x => x.entryId === r.entryId);
+          if (!r.block && !from?.block && r.pos && r.pos > 1 && r.pos <= 3 && from?.pos && from.pos > 3) tell('rtopthree', { ...car(f, r.entryId), position: NTH[r.pos] }, 0, f, factsOf(f, r.entryId)); // prettier-ignore
+        }
+      if (!final && b && f.event.runsOf >= 8 && f.event.runs < f.event.runsOf && old.event.runs * 2 < old.event.runsOf && f.event.runs * 2 >= f.event.runsOf) tell('rhalf', leaderVars(b), 0, f, factsOf(f, b)); // prettier-ignore
       if (!final)
         for (const k of f.classes) {
           const x = lead(old, k.id),
@@ -373,10 +505,13 @@ const RallyCallsLib = (function (root: any) {
         if (b) sound('winner', f, b);
         if (top.length === 3) sound('podium', f);
         if (top.length === 3) tell('rpodium', { first: top[0], second: top[1], third: top[2] }, 0, f);
-        for (const k of f.classes) {
-          const w = lead(f, k.id);
-          if (w) tell('rclasswinner', leaderVars(w, k.id), 0, f, factsOf(f, w));
-        }
+        // (with one class its winner has just been named)
+        if (f.classes.length > 1)
+          for (const k of f.classes) {
+            const w = lead(f, k.id);
+            if (w) tell('rclasswinner', leaderVars(w, k.id), 0, f, factsOf(f, w));
+          }
+        honours(f);
       }
     }
     return {
@@ -441,6 +576,12 @@ const RallyCallsLib = (function (root: any) {
 
   // ---- the settings in the Commentary Booth ----
   const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, x => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[x]); // prettier-ignore
+  const NUMS = [
+    ['soonMin', 'Say it before a slot or a break ends (0: never)', 'minutes', 1],
+    ['startMin', 'Say it before the rally starts (0: never)', 'minutes', 1],
+    ['closeSec', '"So close": within', 'seconds of the best time', 0.05],
+    ['stillSec', '"The light is green": when the car still stands after', 'seconds', 1]
+  ] as const;
   function settingsHtml(set: unknown, outs: { id: string; label: string }[], stages = 8): string {
     const r = clean((set as { rally?: unknown })?.rally),
       opt = (v: string, t: string, on: boolean) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(t)}</option>`;
@@ -452,6 +593,8 @@ const RallyCallsLib = (function (root: any) {
     return `<div class="ab-h"><h3>Several stages</h3><span>So five stages never talk over each other</span></div>
       <div class="rl-calls"><label>Say the stage<select data-rally-prefix>${opt('auto', 'When more than one stage is at work', r.prefix === 'auto')}${opt('always', 'Always', r.prefix === 'always')}${opt('never', 'Never', r.prefix === 'never')}</select></label>
       <label class="inline"><input type="checkbox" data-rally-quiet${r.quiet ? ' checked' : ''}> Silent while the start lights of any stage count down (calls wait)</label>
+      <label class="inline"><input type="checkbox" data-rally-interrupt${r.interrupt ? ' checked' : ''}> An urgent call interrupts news and extras (never a call that must be heard)</label>
+      ${NUMS.map(([k, t, u, step]) => `<label>${t}<input type="number" data-rally-num="${k}" min="${NUMBERS[k][1]}" max="${NUMBERS[k][2]}" step="${step}" value="${r[k]}"> ${u}</label>`).join('')}
       <details${Object.keys(r.speakers).length ? ' open' : ''}><summary>A speaker for each stage</summary><p class="muted">Everything that is said about a stage plays on its own speaker: sounds, recorded sentences and the computer voice. When Windows cannot make a sound of a voice, that voice plays on the speaker Windows uses.</p><div class="rl-spks">${Array.from({ length: stages }, (_, i) => speaker(i + 1)).join('')}</div></details></div>`;
   }
   /** a change in those settings; true when it was one */
@@ -461,6 +604,9 @@ const RallyCallsLib = (function (root: any) {
       r = clean(set.rally);
     if ('rallyPrefix' in d) r.prefix = t.value;
     else if ('rallyQuiet' in d) r.quiet = !!t.checked;
+    else if ('rallyInterrupt' in d) r.interrupt = !!t.checked;
+    else if (d.rallyNum)
+      (r as unknown as Record<string, unknown>)[d.rallyNum] = t.value; // (clean below keeps it within its limits)
     else if (d.rallySpeaker) {
       if (t.value) r.speakers[d.rallySpeaker] = t.value;
       else delete r.speakers[d.rallySpeaker];
@@ -469,7 +615,7 @@ const RallyCallsLib = (function (root: any) {
     return true;
   }
 
-  const api = { CALLS, IDS, IMPORTANT, isOn, applyPreset, clean, defaultSet, create, sample, settingsHtml, change };
+  const api = { CALLS, IDS, rank, lasting, isOn, applyPreset, clean, defaultSet, create, sample, settingsHtml, change };
   root.RallyCalls = api;
   if (node) module!.exports = api;
   return api;

@@ -449,6 +449,7 @@ const HallRunLib = (function (root: any) {
     }
     function told(n: SF.DeviceNotice) {
       if (n.kind === 'back') ready(n.stage);
+      if (n.noisy) for (const f of listeners) f([{ kind: 'noisySensor', stage: n.stage }]);
       const s = n.kind === 'lost' ? timing?.of(n.stage) : null;
       say(n.stage, s?.keyNow && s.key ? `${n.text} ${s.key} times this stage until it is back.` : n.text, ({ lost: 'bad', missed: 'warn' } as const)[n.kind as 'lost'] || 'info', n.kind === 'lost' ? 20e6 : SAY_US); // prettier-ignore
     }

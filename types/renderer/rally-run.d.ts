@@ -772,7 +772,8 @@ declare namespace SF {
       | 'againAfterEarly'
       | 'lateStart'
       | 'startMissed'
-      | 'marshalStop';
+      | 'marshalStop'
+      | 'noisySensor';
     stage: number;
     lane?: RallyLane;
     entryId?: string;
@@ -782,6 +783,8 @@ declare namespace SF {
     gapUs?: number;
     nth?: number;
     ledTo?: 'restart' | 'penalty' | 'note';
+    /** jumpStart: the seconds it costs */
+    sec?: number;
     lateOffer?: boolean;
     why?: string;
     by?: string;
