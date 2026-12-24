@@ -640,8 +640,7 @@ const WidgetStudio = (() => {
       )
         return;
       if (wbEd !== ed || ed.draft !== d) return; // (the widget was left or changed while the question was open)
-      template === 'race' && (d.type = 'textrace');
-      template !== 'race' && (d.type = 'textlane');
+      d.type = typeFrom(template, d.type);
       d.composition = template.startsWith('standard:')
         ? C.clean({
             root: {
@@ -657,7 +656,6 @@ const WidgetStudio = (() => {
             }
           })
         : C.freeTemplate(template);
-      if (template.startsWith('standard:')) d.type = Widgets.def(template.slice(9)).perLane ? 'textlane' : 'textrace';
       ui.selected = d.composition.root.id;
       ui.multi = [ui.selected];
       changed(true);
@@ -1078,6 +1076,9 @@ const WidgetStudio = (() => {
         .catch(err => message('Could not load saved designs: ' + err.message));
     }
   }
+  /** what a widget is about after "Start from": a standard widget brings its own, the ready ones are about one car, a blank one stays what it was */
+  const typeFrom = (template: string, now: string) =>
+    template === 'blank' ? now : template.startsWith('standard:') && !Widgets.def(template.slice(9)).perLane ? 'textrace' : 'textlane';
   function allNodes(n: any) {
     // any: a block of the composition (widgetcompose.ts gives it untyped)
     return [n, ...(n.children || []).flatMap(allNodes)];
@@ -1114,5 +1115,6 @@ const WidgetStudio = (() => {
     }
     return [...new Set(errors)];
   }
-  return { edit, validate, allNodes };
+  return { edit, validate, allNodes, typeFrom };
 })();
+if (typeof module !== 'undefined') module.exports = WidgetStudio;

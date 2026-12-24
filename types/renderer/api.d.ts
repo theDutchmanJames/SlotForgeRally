@@ -52,6 +52,8 @@ declare namespace SF {
     /** the rally pages: which are switched on, and whether the playlists stand still (null before the timing computer answered) */
     rallyInfo?(): { pages: LivePages | null; paused: boolean };
     onRallyInfo?(f: () => void): () => boolean;
+    /** a layout, a design or the look of the app was saved on the timing computer */
+    onLayouts?(f: () => void): () => boolean;
     /** tells the timing computer which page this device is on; a browser screen also what it shows */
     rallyHere?(view: LiveViewer['view'], of?: string, shown?: LiveShown): void;
     /** the settings of a browser screen */

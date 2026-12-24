@@ -49,13 +49,25 @@
   const rally = {
     lists: new Set<(m: SF.RallyMessage) => void>(),
     infoLists: new Set<() => void>(),
+    layoutLists: new Set<() => void>(),
     info: { pages: null as SF.LivePages | null, paused: false },
     id: '',
     here: { view: 'desk', of: '', shown: undefined as unknown }
   };
-  const tellHere = () => {
-    if (rally.id)
-      postJson('/api/here', { id: rally.id, ...rally.here, ...(rally.here.view === 'director' && token ? { token } : {}) }).catch(() => {});
+  // (one at a time, and then only what counts by then: of two that are under way at once the first can arrive last, and the timing computer would
+  // go on with a page or a car that this device has left. Another connection does not wait for the one before it)
+  let telling = '',
+    more = false;
+  const tellHere = async () => {
+    const id = rally.id;
+    more = true;
+    if (!id || telling === id) return;
+    telling = id;
+    while (more && rally.id === id) {
+      more = false;
+      await postJson('/api/here', { id, ...rally.here, ...(rally.here.view === 'director' && token ? { token } : {}) }).catch(() => {});
+    }
+    if (telling === id) telling = '';
   };
   let es: EventSource | null = null,
     retryT: ReturnType<typeof setTimeout> | null = null,
@@ -89,13 +101,16 @@
       rally.infoLists.forEach(f => f());
     };
     hear('hello', d => {
+      const again = !!rally.id;
       rally.id = String(d.id || '');
       tellHere();
       info(d.info || {});
+      if (again) rally.layoutLists.forEach(f => f()); // (what was saved while this device was away)
     });
     hear('rally', m => rally.lists.forEach(f => f(m)));
     hear('pages', pages => info({ pages }));
     hear('screens', d => info({ paused: !!d.paused }));
+    hear('layouts', () => rally.layoutLists.forEach(f => f()));
     // (after the stream reconnects, for instance when the wifi dropped or Timing let go of a device that fell behind, the whole state is fetched again:
     // a new picture snapshot of the same race may have been missed. Audit 2026-11: the moving part goes along, so the next message fits and is not
     // fetched a second time)
@@ -174,6 +189,11 @@
     onRallyInfo: (f: () => void) => {
       rally.infoLists.add(f);
       return () => rally.infoLists.delete(f);
+    },
+    // (a layout, a design or the look of the app was saved on the timing computer: a browser screen reads them again)
+    onLayouts: (f: () => void) => {
+      rally.layoutLists.add(f);
+      return () => rally.layoutLists.delete(f);
     },
     // (which page this device is on, for the list on the timing computer; a browser screen also says what it shows)
     rallyHere: (view: string, of = '', shown?: unknown) => {

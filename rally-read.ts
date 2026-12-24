@@ -326,7 +326,7 @@ function request(kind: unknown, args: unknown[]): { kind: string; id?: string; r
     case 'records':
       return { kind, o: filters(args[0], ['stageId', 'classId', 'history']) };
     case 'bests':
-      return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId', 'crews', 'top', 'kept']) };
+      return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId', 'crews', 'top', 'kept', 'except']) };
     case 'progress':
       return { kind, o: { driverId: one((args[0] as Obj | undefined)?.driverId) } };
     case 'counts':

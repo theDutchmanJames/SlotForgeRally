@@ -406,3 +406,31 @@ test('Who Marshals: for the car on the stage and for the one after it, on a free
   has(at(4, {}, none(undefined)), 'No marshals are known');
   has(at(4, {}, none({ now: null, next: null })), 'Nobody of this group can do it');
 });
+
+test('what is kept while the clocks move is what would be drawn new: every widget, all through the countdown and the lights', () => {
+  const S = state('countdown', 5),
+    from = (S.nowUs ?? S.rally.at.us) - 2 * SEC,
+    // (running times, bars and rings are moved by tick() in the drawing that is there)
+    still = (html: string) => html.replace(/<[^>]*data-lv="[^>]*>[^<]*/g, x => x.replace(/ (style|data-z|data-zone)="[^"]*"/g, '').replace(/>.*/, '>')); // prettier-ignore
+  for (const k of R.KINDS) {
+    const w = { type: k.type, opt: {} };
+    for (let i = 0; i <= 24; i++) {
+      const now = { ...S, nowUs: from + (i * SEC) / 4 };
+      assert.equal(still(R.content(w, now).html), still(R.content({ ...w }, now).html), `${k.type} after ${i / 4} s`);
+    }
+  }
+});
+
+test('a loop with beams on the way: the Split Board heads its columns with the points of the run', () => {
+  const stages = Sample.moment('now').hall.event().stages.map((s: Any) => (s.stage === 4 ? { ...s, laps: 3, splits: 1, overrides: { ...s.overrides, timing: { splits: 'beamsAndLaps' } } } : s)), // prettier-ignore
+    m = Sample.moment('called', { stages }),
+    f = require('../renderer/rallyframe.js').create({ hall: m.hall }).frame(m.nowUs),
+    html = draw('rasplitboard', {}, { rally: f, nowUs: m.nowUs, rallyScreen: B.screen(4) });
+  const heads = [...html.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map(x => text(x[1]));
+  assert.deepEqual(f.stages[3].points, ['L1 S1', 'L1', 'L2 S1', 'L2', 'L3 S1']);
+  assert.deepEqual(
+    heads.slice(heads.indexOf('L1 S1'), heads.indexOf('L1 S1') + 6),
+    ['L1 S1', 'L1', 'L2 S1', 'L2', 'L3 S1', 'Finish'],
+    heads.join(' / ')
+  );
+});

@@ -712,12 +712,11 @@ const RallyWidgetsLib = (function (root: any) {
       let rows = s.rows.slice(0, n);
       const mine = s.rows.filter((r, i) => i >= n - both.length && both.includes(r.entryId));
       if (mine.some(r => !rows.includes(r))) rows = [...s.rows.slice(0, n - mine.length), ...mine];
-      const cols = isLap(s) ? s.laps - 1 : s.splits,
-        labels = Array.from({ length: s.rows[0]?.at.length ?? cols }, (_, i) => (isLap(s) ? `L${i + 1}` : `Split ${i + 1}`));
+      const labels = s.points || [];
       if (!rows.length) return { html: quiet(d, 'No run on this stage yet.', `${esc(s.name)} · split board`), stage: s };
       const cell = (us: number | null, pos: number | null, me: boolean) => `<td${pos === 1 ? ' class="best"' : ''}>${us === null ? '–' : T(d, us)}${me && pos && pos > 1 ? `<small>P${pos}</small>` : ''}</td>`; // prettier-ignore
       return {
-        html: `${head(d, `${esc(s.name)} · split board`, `ranked at the finish · ${s.runs} of ${s.of}`, s)}<table class="spb"><thead><tr><th>#</th><th>No</th><th>Driver</th>${labels.map(l => `<th>${l}</th>`).join('')}<th>Finish</th><th>Gap</th></tr></thead><tbody>${rows
+        html: `${head(d, `${esc(s.name)} · split board`, `ranked at the finish · ${s.runs} of ${s.of}`, s)}<table class="spb"><thead><tr><th>#</th><th>No</th><th>Driver</th>${labels.map(l => `<th>${esc(l)}</th>`).join('')}<th>Finish</th><th>Gap</th></tr></thead><tbody>${rows
           .map(r => {
             const me = both.includes(r.entryId);
             return `<tr class="${r.pos === 1 ? 'p1' : ''}${me ? ' now' : ''}"><td class="pos">${r.pos ?? '–'}</td><td>${plate(car(d, r.entryId).no)}</td><td class="nm">${esc(car(d, r.entryId).name)}</td>${r.at.map(a => cell(a.us, a.pos, me)).join('')}<td class="${r.pos === 1 ? 'best' : r.status === 'MT' ? 'mt' : ''}">${r.us === null ? r.status : T(d, r.us)}${r.M ? ' M' : ''}${me && r.pos && r.pos > 1 ? `<small>P${r.pos}</small>` : ''}</td><td class="mut">${r.pos === 1 || r.gapUs === null ? '–' : G(d, r.gapUs)}</td></tr>`;
@@ -1354,10 +1353,12 @@ const RallyWidgetsLib = (function (root: any) {
       const c = d.f.champ,
         k = classFor(d);
       if (!c) return { html: quiet(d, 'This rally is not a round of a championship.', 'Championship') };
-      const own = k && c.classes[k.id] ? c.classes[k.id] : null,
-        rows = (own || (c.drivers.length ? c.drivers : Object.values(c.classes)[0] || [])).slice(0, Number(d.o.rows) || 5);
+      // (points per class: the class of the widget, else the first one that has points, by its name)
+      const first = c.drivers.length ? undefined : d.f.classes.find(x => c.classes[x.id]?.length),
+        of = k && c.classes[k.id] ? k : first,
+        rows = (of ? c.classes[of.id] : c.drivers).slice(0, Number(d.o.rows) || 5);
       return {
-        html: `${head(d, `${esc(c.name)}${own ? ` · ${esc(k!.name)}` : ''}`, `round ${c.round} of ${c.rounds}${c.bestN ? ` · best ${c.bestN} of ${c.rounds}` : ''}`)}<div>${rows
+        html: `${head(d, `${esc(c.name)}${of ? ` · ${esc(of.name)}` : ''}`, `round ${c.round} of ${c.rounds}${c.bestN ? ` · best ${c.bestN} of ${c.rounds}` : ''}`)}<div>${rows
           .map(
             r =>
               `<div class="chr${r.pos === 1 ? ' p1' : ''}"><span class="ps">${r.pos}</span><span class="mv ${r.move === null || !r.move ? 'eq' : r.move > 0 ? 'up' : 'dn'}">${r.move === null ? 'new' : !r.move ? '=' : (r.move > 0 ? '▲' : '▼') + Math.abs(r.move)}</span><span class="nm">${esc(r.name)}</span><span class="td">+${r.add}</span><span class="pt">${r.total}</span></div>`
@@ -1514,6 +1515,7 @@ const RallyWidgetsLib = (function (root: any) {
         return lit(d.o.show === 'one' ? [d.s] : d.f.stages);
       case 'rahardware':
         return lit(d.f.stages);
+      case 'rastagecard':
       case 'raclock':
       case 'ralights':
       case 'rarow':

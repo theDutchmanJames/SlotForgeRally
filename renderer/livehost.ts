@@ -39,19 +39,6 @@ const LiveHostLib = (function (root: any) {
   const settings = () => (typeof state !== 'undefined' ? state.settings : {}) as SF.Settings;
 
   // ---- the frame of the running hall ----
-  let recordsOf: SF.HallRecords | null = null,
-    records: SF.RallyRecordIn[] = [];
-  function recordsNow(): SF.RallyRecordIn[] {
-    const now = HallControl.scene()?.records || null;
-    if (now === recordsOf || !session) return records;
-    recordsOf = now;
-    const event = session.hall.event();
-    records = Object.entries(now || {}).flatMap(([n, list]) => {
-      const stageId = event.stages.find(s => s.stage === Number(n))?.id;
-      return stageId ? list.map(r => ({ stageId, us: r.us, name: r.name, car: r.car || '', classId: r.classId || event.entries.find(e => e.no === r.no)?.classId || '', ...(r.date ? { date: r.date } : {}) })) : []; // prettier-ignore
-    });
-    return records;
-  }
   // the timing source of every stage, as the screens show it
   function devicesNow(): Record<number, SF.RallyFrameDevice> {
     if (!session) return {};
@@ -112,13 +99,10 @@ const LiveHostLib = (function (root: any) {
       frames = null;
       frame = null;
       version = -1;
-      recordsOf = null;
-      records = [];
       if (s) {
         sid = s.hall.event().id + '|' + Math.random().toString(36).slice(2, 8);
         frames = RallyFrame.create({
           hall: s.hall,
-          records: recordsNow,
           devices: devicesNow,
           phone: phoneNow,
           effects: effectsNow,
@@ -126,6 +110,7 @@ const LiveHostLib = (function (root: any) {
           desk: () => HallChoices.forPhones(settings()),
           plugins: pluginsNow,
           ...HallPeople.source(s.hall.event),
+          ...HallBook.source(s.hall),
           zoneMin: -new Date().getTimezoneOffset()
         });
         opened(s.hall.event().id);

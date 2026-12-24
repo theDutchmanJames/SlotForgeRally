@@ -558,8 +558,12 @@ const LiveShowLib = (function (root: any) {
     (document.querySelector('header') as HTMLElement).hidden = true;
     const [mine] = await Promise.all([read(), load()]);
     if (!mine?.screen) {
+      // (the page is loaded again when the timing computer says that the screen is there. Without an answer it stays: a browser that loads a page of a
+      // computer that is off shows its own error, and nothing of the app is left there to try again.)
+      const wait = () => void setTimeout(() => read().then(m => (m?.screen ? location.reload() : wait()), wait), 5000);
+      wait();
       view.innerHTML = '<section class="card ls-none"><h3>This screen is not on</h3><p class="muted">Switch it on in Live Screens on the timing computer. This page opens by itself then.</p></section>'; // prettier-ignore
-      return void setTimeout(() => location.reload(), 5000);
+      return;
     }
     const feed = follow(),
       host = document.createElement('div');
@@ -593,7 +597,10 @@ const LiveShowLib = (function (root: any) {
       title();
       pointer();
       show.set(screen, paused);
+      // (a layout that was made after this page was loaded)
+      if (![screen.layout, ...(screen.playlist ? screen.items.map(x => x.layout) : [])].every(known)) void load().then(() => show.again());
     };
+    const known = (x: string) => x === ScreenSet.HOME || !!layout(x);
     // (Show the QR code on this screen: for half a minute, over what it shows)
     function showQr(q: { url: string; svg: string }) {
       view.querySelector('.ls-qr')?.remove();
@@ -603,17 +610,36 @@ const LiveShowLib = (function (root: any) {
       view.appendChild(el);
       setTimeout(() => el.remove(), 30000);
     }
+    // the layouts and the designs once more; true: what is on this screen is drawn from other ones now
+    async function reread(): Promise<boolean> {
+      const v = show.view(),
+        was = JSON.stringify(v && layout(v.layout)),
+        had = designs;
+      await load();
+      return v?.what === 'idle' || designs !== had || JSON.stringify(v && layout(v.layout)) !== was;
+    }
     if (web) {
-      const again = () => read().then(m => (m ? set(m) : location.reload()));
+      // (switched off: the page is loaded again, and says so. When there is no answer the live updates bring this back later.)
+      const gone = () => api.screenNext!().then(() => location.reload(), () => {}); // prettier-ignore
+      const again = () => read().then(m => (m ? set(m) : gone()));
       api.onRallyInfo!(again);
+      // (a layout, a design or the look of the app was changed: a screen on which nothing is different is left alone)
+      api.onLayouts!(async () => {
+        const now = await api.getSettings().catch(() => state.settings),
+          look = JSON.stringify(now) !== JSON.stringify(state.settings);
+        if (look) {
+          state.settings = now;
+          applyTheme();
+          applyDepth();
+          applyLayers();
+        }
+        if ((await reread()) || look) show.again();
+      });
     } else {
       api.onScreenSet(set);
       // (Home was drawn again, or a layout or a design was saved)
       api.onHomeChanged(async () => {
-        const v = show.view(),
-          was = JSON.stringify(v && layout(v.layout));
-        await load();
-        if (v?.what === 'idle' || JSON.stringify(v && layout(v.layout)) !== was) show.again();
+        if (await reread()) show.again();
       });
       api.onSettingsChanged(async () => {
         state.settings = await api.getSettings();

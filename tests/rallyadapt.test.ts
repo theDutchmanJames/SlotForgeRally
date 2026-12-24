@@ -534,3 +534,13 @@ test('an avatar set gives a picture to drivers without one, by the number of the
   assert.ok(!html({}).includes('data:image'), 'without a set: the first letter, as before');
   assert.ok(P.some(p => html({ imageSet: 'a' }).includes(p)));
 });
+
+test('a loop with beams on the way: the list of laps counts laps, not beams', () => {
+  const s = structuredClone(S('now')) as Any,
+    sec = 1000000,
+    at = (key: string, kind: string, us: number, lapUs: number | null) => ({ key, label: key, kind, us: us * sec, legUs: null, lapUs: lapUs === null ? null : lapUs * sec, gapUs: null, state: 'done' }); // prettier-ignore
+  const run = s.rally.stages[3].run;
+  run.points = [at('L1S1', 'split', 4, null), at('L1', 'lap', 10, 10), at('L2S1', 'split', 14, null), at('L2', 'lap', 21, 11), at('L3S1', 'split', 26, null), at('F', 'finish', 33, 12)]; // prettier-ignore
+  const text = words('lastlap', {}, s);
+  assert.deepEqual([...text.matchAll(/(\d+)\D+?(1[012]\.00)/g)].map(m => [m[1], m[2]]), [['3', '12.00'], ['2', '11.00'], ['1', '10.00']], text); // prettier-ignore
+});

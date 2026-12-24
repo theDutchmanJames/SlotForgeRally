@@ -281,7 +281,8 @@ const RallyFrameLib = (function (root: any) {
       const list = (opts: { classId?: string }): SF.RallyFrameChampRow[] => {
         const old = before.length ? Ch.standings(c.champ, before, rules, opts).rows : [];
         return Ch.standings(c.champ, now, rules, opts).rows.map(r => {
-          const was = old.find(x => x.id === r.id);
+          const was = old.find(x => x.id === r.id),
+            own = event.entries.filter(e => e.driverId === r.id);
           return {
             id: r.id,
             name: nameOf(r.id),
@@ -289,7 +290,8 @@ const RallyFrameLib = (function (root: any) {
             move: was ? was.pos - r.pos : null,
             add: r.cells.find(x => x.n === n)?.pts ?? 0,
             total: r.total,
-            gap: r.gap
+            gap: r.gap,
+            ...(own.length ? { cars: own.map(e => e.entryId) } : {})
           };
         });
       };
@@ -370,6 +372,10 @@ const RallyFrameLib = (function (root: any) {
         real = ok && !Ev.imaginary(event, hall.results());
       const records = recordsOf(info.id),
         pb = pbOf(entryId, info.id);
+      // (the book has times as they were measured: a bonus of the game systems breaks no record)
+      const raceUs = Math.max(row.us ?? 0, r.measuredUs ?? 0),
+        // (the same driver was faster tonight with another car)
+        beaten = pb !== undefined && others.some(x => x.us! < row.us! && driverOf(x.entryId) === driverOf(entryId));
       const endUs = r.wall === undefined ? null : Math.round((r.wall - base) * 1000),
         key = `${r.runId}|${rec?.counting ?? 0}`;
       if (r.accepted === false) accepted.delete(key);
@@ -395,9 +401,9 @@ const RallyFrameLib = (function (root: any) {
         edited: row.marks.edited,
         stageBest: ok && row.pos === 1,
         classBest: ok && row.classPos === 1,
-        record: real && !!records.overall && row.us! < records.overall.us,
-        classRecord: real && !!records.classes[row.classId] && row.us! < records.classes[row.classId].us,
-        pb: pb === undefined ? null : real && row.us! < pb,
+        record: real && row.pos === 1 && !!records.overall && raceUs < records.overall.us, // (not when another car was faster still tonight)
+        classRecord: real && row.classPos === 1 && !!records.classes[row.classId] && raceUs < records.classes[row.classId].us,
+        pb: pb === undefined ? null : real && raceUs < pb && !beaten,
         pbUs: pb ?? null,
         reason: r.reason ?? null,
         stoppedUs: a?.cut && a.cut.why !== 'maxTime' && a.timing?.startUs != null ? Math.max(0, a.cut.us - a.timing.startUs) : null,
@@ -406,7 +412,8 @@ const RallyFrameLib = (function (root: any) {
         acceptedUs: accepted.get(key) ?? null
       };
     }
-    const pbOf = (entryId: string, stageId: string) => src.pbs?.()[`${hall.event().entries.find(e => e.entryId === entryId)?.driverId}|${stageId}`]; // prettier-ignore
+    const driverOf = (entryId: string) => hall.event().entries.find(e => e.entryId === entryId)?.driverId;
+    const pbOf = (entryId: string, stageId: string) => src.pbs?.()[`${driverOf(entryId)}|${stageId}`];
     function recordsOf(stageId: string) {
       const list = (src.records?.() || []).filter(r => r.stageId === stageId),
         plain = ({ us, name, car, classId, date }: SF.RallyRecordIn): SF.RallyFrameRecord => ({ us, name, car, classId, ...(date ? { date } : {}) }); // prettier-ignore
@@ -599,6 +606,7 @@ const RallyFrameLib = (function (root: any) {
         type: s.type,
         laps: rc.laps,
         splits: rc.splitsUsed ? rc.splits : 0,
+        points: plan.map(p => p.label),
         lengthM: s.lengthM,
         scale: s.scale,
         surface: s.surface,
@@ -793,6 +801,11 @@ const RallyFrameLib = (function (root: any) {
   const bothOf = (s: Stage | null): Stage[] | null => (s?.lanes && s.lanes.filter(x => x.run).length > 1 ? s.lanes : null);
   /** the desk a car is on */
   const deskOfCar = (f: Pick<Frame, 'stages'>, id: string | null | undefined): Stage | null => (id && desksOf(f).find(s => s.run?.entryId === id)) || null; // prettier-ignore
+  /** the championship points of a car's driver as they stand now; per class when the championship counts per class; null: not in it */
+  function champPoints(f: Pick<Frame, 'champ' | 'cars'>, id: string): number | null {
+    const rows = f.champ && (f.champ.classes[f.cars[id]?.classId] || f.champ.drivers);
+    return rows?.find(r => r.cars?.includes(id))?.total ?? null;
+  }
   // the time on the clock: running, held, or 0; never over the max time
   function clockUs(s: Stage, nowUs: number): number {
     const c = s.run?.clock;
@@ -825,6 +838,7 @@ const RallyFrameLib = (function (root: any) {
     deskAt,
     bothOf,
     deskOfCar,
+    champPoints,
     clockUs,
     leftUs,
     lights,

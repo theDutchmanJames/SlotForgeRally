@@ -383,6 +383,7 @@ const SetupWizardLib = (function (root: any) {
       if (find(lists.audiosets, setId)) await api.update('audiosets', setId, set);
       else setId = (await api.add('audiosets', set)).id;
       await save({ hallAudioSet: setId });
+      if (typeof HallControl !== 'undefined') HallControl.audioSet?.();
     }
     await keep({ audio: { preset, setId } });
     await read();

@@ -155,7 +155,8 @@ const RallyAdaptLib = (function (root: any) {
   }
   function lapList(w: any, S: Shared, s: SF.RallyFrameStage | null): Out {
     const esc = RW().esc,
-      laps = (s?.run?.points || []).map((p, i) => ({ n: i + 1, p })).filter(x => x.p.lapUs !== null);
+      // (the beams on the way are no laps: they get no number)
+      laps = (s?.run?.points || []).filter(p => p.kind !== 'split').map((p, i) => ({ n: i + 1, p })).filter(x => x.p.lapUs !== null); // prettier-ignore
     const how = { timing: { ...S.rally!.timing, ...(w.opt?.dp ? { dp: Number(w.opt.dp) } : {}) } };
     return {
       html: laps.length

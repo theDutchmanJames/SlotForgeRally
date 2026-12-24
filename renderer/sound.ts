@@ -3,6 +3,7 @@
 const SoundLib = (function (root: any) {
   // any: the page's window or Node's globalThis, given its global by name
   const A = typeof module !== 'undefined' ? require!('./announcer.js') : root.Announcer;
+  const STALL_MS = 10000; // a recording that gives no sign of life for so long is over: the calls behind it go on
   const MAX_FILE = 10000000; // bytes of a sound file (10 MB: about ten minutes of MP3). Sound files are saved inside the database, so there has to be some limit (it was 1.5 MB before 1.1.0)
   const RC = (): typeof RallyCallsLib => (typeof module !== 'undefined' ? require!('./rallycalls.js') : root.RallyCalls);
   const num = (v: string | number | null | undefined, d: number, lo: number, hi: number) => {
@@ -198,8 +199,24 @@ const SoundLib = (function (root: any) {
           const a = new root.Audio(url);
           a.volume = o.volume;
           toSink(a);
-          const c = { a, done, t: null };
+          const c: any = { a, done, t: null }; // any: see cur
           cur = c;
+          const alive = () => {
+            if (cur !== c) return;
+            clearTimeout(c.t);
+            c.t = setTimeout(() => {
+              note('file', 'A recording stopped playing');
+              a.onended = a.onerror = a.ontimeupdate = null;
+              try {
+                a.pause();
+              } catch (e) {
+                /* it is gone */
+              }
+              end(c);
+            }, STALL_MS);
+          };
+          alive();
+          a.ontimeupdate = alive;
           a.onended = a.onerror = () => end(c);
           const p = a.play();
           if (p && p.catch) p.catch(() => end(c));
@@ -260,7 +277,7 @@ const SoundLib = (function (root: any) {
       volume: num(it.set.volume, 1, 0, 1),
       voice: it.set.voice || ''
     };
-    if (it.set.sink !== undefined) sink(it.set.sink);
+    sink(it.set.sink); // (always: a call without a speaker of its own does not stay on the one of the call before)
     // the words, with a recorded name played where the announcer marked it
     const speakText = (text: string | undefined, then: () => void) => {
       if (!MARK.test(String(text || ''))) return be().speak(text, o, then);
@@ -310,14 +327,15 @@ const SoundLib = (function (root: any) {
     const o = ambOf(set);
     return Math.max(0, Math.min(1, ((o.volume * num(call && call.vol, 100, 0, 100)) / 100) * (ducked && o.duck ? o.level : 1)));
   };
-  // the browser's own player (replaced in tests): play(url, volume, ended, { loop }) returns { stop(), volume(v) }
+  // the browser's own player (replaced in tests): play(url, volume, ended, { loop, sink }) returns { stop(), volume(v) }
   function ambientBrowser() {
     return {
-      play(url: string, vol: number, ended: () => void, o: { loop?: boolean }) {
+      play(url: string, vol: number, ended: () => void, o: { loop?: boolean; sink?: string }) {
         try {
           const a = new root.Audio(url);
           a.volume = vol;
-          toSink(a);
+          // (the speaker of its own set: the one of the call that is being said can be another)
+          if (o?.sink && typeof a.setSinkId === 'function') a.setSinkId(o.sink).catch(() => {});
           a.loop = !!(o && o.loop);
           a.onended = a.onerror = ended;
           const p = a.play();
@@ -422,7 +440,10 @@ const SoundLib = (function (root: any) {
     S.amb.log.push({ id, file: file.slice(0, 40), volume: ambVol(set, call, S.amb.duck) * it.fade, loop: !!loop });
     if (S.amb.log.length > 200) S.amb.log.splice(0, S.amb.log.length - 200);
     try {
-      it.h = abe().play(file, ambVol(set, call, S.amb.duck) * it.fade, () => ambEnd(it), { loop: !!loop });
+      it.h = abe().play(file, ambVol(set, call, S.amb.duck) * it.fade, () => ambEnd(it), {
+        loop: !!loop,
+        sink: typeof set.sink === 'string' ? set.sink : ''
+      });
     } catch (e) {
       ambEnd(it);
     } // (a player that cannot play leaves nothing behind that would take the place of another sound)

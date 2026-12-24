@@ -468,6 +468,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     hintFt?: string;
   }
   interface EchoRowDraft extends SF.WidgetLayout {
+    rowTheme?: string;
     gap?: number;
     header?: boolean;
     leaderBg?: string;
@@ -5699,9 +5700,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       'no group of the track form is ever hidden',
-      ['basics', 'length', 'extras'].every(
-        g => !reg['[data-fg="' + g + '"]'] || reg['[data-fg="' + g + '"]'].hidden === false
-      )
+      ['basics', 'length', 'extras'].every(g => !reg['[data-fg="' + g + '"]'] || reg['[data-fg="' + g + '"]'].hidden === false)
     );
     pick('none'); // (the stand-in for the window keeps the value of a field, so put it back)
     E('dlg').querySelector = () => mk();
@@ -5740,11 +5739,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const saved = calls.slice(nb).find(c => c[0] === 'add' && c[1] === 'tracks');
     say(
       'fields in closed groups are saved with the rest',
-      saved &&
-        saved[2].name === 'Grouped track' &&
-        saved[2].lanes === 4 &&
-        Number(saved[2].length) === 12.5 &&
-        saved[2].notes === 'Fast'
+      saved && saved[2].name === 'Grouped track' && saved[2].lanes === 4 && Number(saved[2].length) === 12.5 && saved[2].notes === 'Fast'
     );
     run('delete formOpen.tracks');
   }
@@ -6651,8 +6646,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       'the tables sit in a folder without a box of their own (in a narrow window they scroll sideways, their cells do not wrap)',
-      rule(/\.dbfolder \.fields\{border:0/) &&
-        rule(/\.dbfolder>\.wrap td,\.dbfolder>\.wrap th\{white-space:nowrap\}/)
+      rule(/\.dbfolder \.fields\{border:0/) && rule(/\.dbfolder>\.wrap td,\.dbfolder>\.wrap th\{white-space:nowrap\}/)
     );
   }
   run("state.setupSub='setups'");
@@ -8493,6 +8487,43 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       E('view').innerHTML.includes('Edit row design') &&
       E('view').innerHTML.includes('value="100"')
   );
+  // what is chosen is there again when the design is opened, and can be taken off again (a save only changes the fields it names)
+  const editRow = async () => {
+    run('editorLeave(); state.editing=null');
+    await run('render()');
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { edit: id0 } }) } });
+    await new Promise(r => setTimeout(r, 20));
+  };
+  E('e-rowtheme').onchange({ target: { value: 'classic' } });
+  await run('editorSave()');
+  await editRow();
+  say('a row design that keeps to Classic says so when it is opened', rd().rowTheme === 'classic');
+  E('e-rowtheme').onchange({ target: { value: '' } });
+  await run('editorSave()');
+  await editRow();
+  say("...and follows the leaderboard's theme again when that is chosen", !rd().rowTheme && !store.rowdesigns[0].rowTheme);
+  // the same for a layout: its widget theme and its picture sets
+  store.layouts.push({ id: 'themed', name: 'Themed', scope: 'hall', ratioW: 16, ratioH: 9, widgets: [], widgetTheme: 'endurance', classSet: 'badges', stageSet: 'maps' }); // prettier-ignore
+  const layoutAct = async (dataset: Record<string, string>) => {
+    run("editorLeave(); state.editing=null; state.customSub='layouts'");
+    await run('render()');
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset }) } });
+    await new Promise(r => setTimeout(r, 20));
+  };
+  const themed = () => store.layouts.find(l => l.id === 'themed')!;
+  await layoutAct({ dup: 'themed' });
+  const twin = store.layouts.find(l => l.name === 'Themed (copy)');
+  say('a copy of a layout keeps its widget theme and picture sets', twin && twin.widgetTheme === 'endurance' && twin.classSet === 'badges');
+  await layoutAct({ edit: 'themed' });
+  say('a layout opens with its widget theme', run('state.editing.draft.widgetTheme') === 'endurance');
+  run("state.editing.draft.widgetTheme='heritage'");
+  await run('editorSave()');
+  say('a widget theme that is chosen is saved', themed().widgetTheme === 'heritage');
+  run('delete state.editing.draft.widgetTheme; delete state.editing.draft.classSet; delete state.editing.draft.stageSet');
+  await run('editorSave()');
+  say('...and Classic, and no picture sets, are saved too', !themed().widgetTheme && !themed().classSet && !themed().stageSet);
+  store.layouts = store.layouts.filter(l => !/^Themed/.test(String(l.name)));
+  run("editorLeave(); state.editing=null; state.customSub='rows'");
   // choosing a design in the leaderboard widget
   run("editorLeave(); state.editing=null; state.customSub='layouts'");
   await openEditor();

@@ -281,23 +281,19 @@ const HallControlLib = (function (root: any) {
   }
 
   // ---- the voice ----
-  // The commentary (rallycalls.ts): the Audio Set chosen for the hall says the notices, each stage in its turn. One frame serves it.
-  let calls: ReturnType<typeof RallyCalls.create> | null = null;
+  // (hallvoice.ts: the commentary, in the words of the Audio Set that is chosen for the hall)
+  let calls: ReturnType<typeof HallVoice.create> | null = null;
   function commentary() {
-    const s = session!,
-      frames = RallyFrame.create({ hall: s.hall, ...HallPeople.source(s.hall.event) });
-    calls = RallyCalls.create({
-      frame: () => (session ? frames.frame(s.clock.nowUs()) : null),
-      on: () => voice,
-      driverOf: id => s.hall.event().entries.find(e => e.entryId === id)?.driverId
-    });
+    const s = session!;
+    calls = HallVoice.create({ hall: s.hall, nowUs: s.clock.nowUs, on: () => voice, source: n => s.timing?.of(n) });
     calls.look();
-    if (typeof api !== 'undefined')
-      RallyRecords.audioSet(s.hall.cfg(), state.settings?.hallAudioSet, id => api.getRecord!('audiosets', id))
-        .then(r => r && session === s && calls?.use(Sound.normalize(r)))
-        .catch(e => console.error('The Audio Set of the hall:', e));
+    void calls.read();
   }
-  const speak = (text: string) => calls?.free(text);
+  // the car is called to the line once more, by hand
+  function callAgain(stage: number, entryId?: string | null) {
+    const id = entryId ?? session?.desk(stage)?.data.entryId;
+    return !!session && !!calls?.again(stage, id, callText(stage, id));
+  }
   const callText = (stage: number, id: string | null | undefined) => {
     const e = session!.hall.event().entries.find(x => x.entryId === id),
       s = session!.hall.event().stages.find(x => x.stage === stage);
@@ -391,7 +387,7 @@ const HallControlLib = (function (root: any) {
       case 'call':
         return pickCar(stage);
       case 'callAgain':
-        return speak(callText(stage, session.desk(stage)!.data.entryId));
+        return void callAgain(stage);
       case 'review':
         return review(session.scene(focus).view.desks.find(x => x.stage === stage)!.runId!);
       case 'type':
@@ -710,7 +706,7 @@ const HallControlLib = (function (root: any) {
       news = final && finalSeen === false;
     finalSeen = final;
     if (!news || !page || typeof RallyOver === 'undefined') return;
-    const frames = RallyFrame.create({ hall: s.hall, ...HallPeople.source(s.hall.event) }),
+    const frames = RallyFrame.create({ hall: s.hall, ...HallPeople.source(s.hall.event), ...HallBook.source(s.hall) }),
       saved = new Date(s.clock.wall()).toISOString().slice(11, 16);
     RallyOver.show({
       frame: () => frames.frame(s.clock.nowUs()),
@@ -948,7 +944,9 @@ const HallControlLib = (function (root: any) {
     store: theStore,
     scene: () => scene,
     /** calls the car on a desk aloud once more (a Director page on a phone) */
-    callAgain: (stage: number, entryId?: string | null) => session && speak(callText(stage, entryId ?? session.desk(stage)?.data.entryId)),
+    callAgain,
+    /** another Audio Set was chosen for the hall, or one was saved or deleted: the voice reads it again */
+    audioSet: () => void calls?.read(),
     screens: () => screens(),
     /** a page of Hall Control, opened by Find (RallyFind.pages) */
     async page(id: string) {
