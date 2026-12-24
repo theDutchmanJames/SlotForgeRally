@@ -148,6 +148,8 @@ const LiveShowLib = (function (root: any) {
     at: number;
     /** the size of its box; whether the box may have another one now; whether it was drawn for another one */
     size: string;
+    /** its width as Frame.present wants it (0: it reads that itself) */
+    width: number;
     moved: boolean;
     resized: boolean;
     /** how often in a row its size was not known when it was drawn (its box had just changed): it is got ready again, and in the end drawn whatever that takes */
@@ -308,6 +310,7 @@ const LiveShowLib = (function (root: any) {
           drawn: false,
           at: 0,
           size: '',
+          width: 0,
           moved: true,
           resized: false,
           missed: 0
@@ -373,7 +376,13 @@ const LiveShowLib = (function (root: any) {
         n.hold = hold;
         const paintIt = () => {
           const t = performance.now();
-          LiveCanvas.paint(one.list, S);
+          // (known already: reading it here would lay the new drawing out, and present() then changes the style of all of it)
+          if (one.width && RallyWidgets.TYPES.has(n.w.type)) n.el._sfBox = { width: one.width };
+          try {
+            LiveCanvas.paint(one.list, S);
+          } finally {
+            n.el._sfBox = null;
+          }
           o.meter?.widget(n.w.type, performance.now() - t);
         };
         if (one.missed < MISSES) one.resized = RallyWidgets.quickly(paintIt);
@@ -391,7 +400,9 @@ const LiveShowLib = (function (root: any) {
           const size = sizeOf(one);
           one.moved = false;
           if (size !== one.size) {
-            Object.assign(one, { size, resized: one.drawn });
+            // (the whole page was laid out for the new size just now: that is a piece of work by itself)
+            if (one.drawn) did = true;
+            Object.assign(one, { size, resized: one.drawn, width: o.base ? 0 : one.list[0].el.getBoundingClientRect().width });
           }
         }
         const n = one.list[0],

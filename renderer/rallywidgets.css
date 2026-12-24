@@ -23,6 +23,18 @@
 .lw.rally-widget.wt:not([data-wt-own])::after {
   content: none !important;
 }
+/* where the copies of the widgets are got ready (RallyWidgets.prepare) */
+.canvas > .canvas.rw-bench {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  border: 0 !important;
+  contain: strict !important;
+  visibility: hidden !important;
+  pointer-events: none;
+}
 /* the Run Result comes and goes: between two results a live screen shows what is under it */
 .canvas.live > .lw.rally-widget:has(> .lw-val:empty) {
   visibility: hidden;

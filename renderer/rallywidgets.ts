@@ -1691,19 +1691,25 @@ const RallyWidgetsLib = (function (root: any) {
    *  without a size it would do so at the size of the page around it, for nothing. */
   function expect(host: HTMLElement | null | undefined) {
     const box = host?.querySelector?.(':scope > .rw') as HTMLElement | null,
-      size = host && (hints.get(host) || sized.get(host)?.size);
-    if (box?.style && size && !box.style.fontSize) box.style.fontSize = size + 'px';
+      hint = host && hints.get(host),
+      size = hint || (host && sized.get(host)?.size);
+    if (!host || !box?.style || !size) return;
+    // (its box has another size, and the letters for that are ready: laid out as it was, it would be laid out twice)
+    if (hint) unstretch(host, box);
+    if (hint || !box.style.fontSize) box.style.fontSize = size + 'px';
+  }
+  /** a new drawing is no picture of another size any more: see stretch */
+  function unstretch(host: HTMLElement, box: HTMLElement) {
+    if (!host.style?.containerType) return;
+    host.style.containerType = '';
+    if (box.style.transform) Object.assign(box.style, { width: '', maxWidth: '', height: '', transform: '', transformOrigin: '' });
   }
   /** fit() one try at a time: gives the size it is about to lay the widget out at, and measures when it is asked to go on */
   function* fitting(host: HTMLElement | null | undefined, w: any): Generator<number, boolean, void> {
     // any: as above
     const box = host?.querySelector?.(':scope > .rw') as HTMLElement | null;
     if (!host || !box) return true;
-    // (a new drawing is no picture of another size any more: see stretch)
-    if (host.style?.containerType) {
-      host.style.containerType = '';
-      if (box.style.transform) Object.assign(box.style, { width: '', maxWidth: '', height: '', transform: '', transformOrigin: '' });
-    }
+    unstretch(host, box);
     const el = host.closest('.lw') as HTMLElement | null,
       cw = host.clientWidth,
       ch = host.clientHeight,
@@ -1838,7 +1844,7 @@ const RallyWidgetsLib = (function (root: any) {
       if (small) return;
       const probe = probeOf();
       try {
-        n.el.parentElement.append(probe);
+        benchOf(n.el.parentElement).append(probe);
         yield* drawLetters(probe, was.styles, was.size);
       } finally {
         probe.remove();
@@ -1858,7 +1864,7 @@ const RallyWidgetsLib = (function (root: any) {
       // (not laid out before its fonts are there; its styles can be read)
       box.style.display = 'none';
       box.style.fontSize = '100px';
-      n.el.parentElement.append(el, probe);
+      benchOf(n.el.parentElement).append(el, probe);
       const styles = stylesOf(box);
       yield;
       for (const size of fitting(val, n.w)) {
@@ -1890,7 +1896,7 @@ const RallyWidgetsLib = (function (root: any) {
     try {
       box.style.display = 'none';
       val.style.fontSize = '100px';
-      n.el.parentElement.append(el, probe);
+      benchOf(n.el.parentElement).append(el, probe);
       const styles = stylesOf(box),
         copy = { ...n, el, val, tit: el.querySelector(':scope > .lw-title') };
       yield true;
@@ -1904,6 +1910,23 @@ const RallyWidgetsLib = (function (root: any) {
       el.remove();
       probe.remove();
     }
+  }
+  /** Where the copies are fitted: a box over the page, out of sight, with the size and the look of the page, and with a layout of its own. (With the copies
+   *  among the widgets, each copy that went away had the whole page laid out again: 10 ms, in the frame that draws the widget.) */
+  const benches = new WeakMap<HTMLElement, HTMLElement>();
+  function benchOf(page: HTMLElement): HTMLElement {
+    let bench = benches.get(page);
+    if (!bench?.isConnected) {
+      bench = page.cloneNode(false) as HTMLElement;
+      bench.removeAttribute('id');
+      bench.setAttribute('aria-hidden', 'true');
+      benches.set(page, bench);
+      page.append(bench);
+    }
+    const look = page.className + ' rw-bench';
+    if (bench.className !== look) bench.className = look;
+    if (bench.style.cssText !== page.style.cssText) bench.style.cssText = page.style.cssText;
+    return bench;
   }
   function probeOf() {
     const probe = document.createElement('div');
