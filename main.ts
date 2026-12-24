@@ -669,6 +669,12 @@ function createLiveScreens() {
     (id: number, c: SF.RallyPhoneCommand | SF.RallyPhoneCard) => !!rallyHub.eventId() && tellMain('rally:phone', id, c)
   );
 }
+// what the live screens draw with was changed (a layout, a design, a driver or a car): the windows and the browser screens read it again
+function screensAgain() {
+  liveWindows.send('home:changed');
+  net.server?.rallyRefresh(); // (a layout may draw other things now)
+  net.server?.broadcast('layouts', {});
+}
 // the live screens and the rally on them: the Live Screens page of the main window, and what a live window may ask
 function registerLiveScreenHandlers() {
   const own = (e: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent) => {
@@ -894,7 +900,7 @@ function registerDatabaseHandlers() {
     // (a live window draws with these: it reads them again)
     if (['layouts', 'chartdesigns', 'rowdesigns', 'imagesets'].includes(String(q?.args?.[0])))
       void Promise.resolve(saved).then(
-        () => liveWindows.send('home:changed'),
+        () => screensAgain(),
         () => {}
       );
     return saved;
@@ -1441,8 +1447,7 @@ function registerWindowHandlers() {
     'home:changed',
     safe('home:changed', (e: Electron.IpcMainEvent) => {
       if (!mainWin || e.sender !== mainWin.webContents) return;
-      liveWindows.send('home:changed');
-      net.server?.rallyRefresh(); // (a layout may draw other things now)
+      screensAgain();
     })
   );
   // The window that asks (the main window with the race screen, for the fullscreen widget view) goes full screen or back; the answer is how it is now and how it was
@@ -1469,6 +1474,8 @@ function registerSettingsAndNetHandlers() {
     if (patch && 'rallyAwake' in patch) rallyGuard.awake();
     // (audit 2026-11) the second screen follows the theme, the depth and the layers without being reopened
     liveWindows.send('settings:changed', undefined, _e.sender);
+    // (a browser screen as well; what is only about this computer, its network or the pages is no look)
+    if (Object.keys(patch || {}).some(k => !/^(net|live|phone|rally)/.test(k))) net.server?.broadcast('layouts', {});
     if (Object.keys(patch || {}).some(k => k.startsWith('net'))) await applyNet();
     if (patch && 'livePages' in patch) {
       net.server?.broadcast('pages', require('./renderer/screenset').pages(s.livePages));

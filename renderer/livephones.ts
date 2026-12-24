@@ -436,11 +436,17 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       const mine = me(f);
       return { f, now: feed.nowUs(), me: mine, tab: tabs[page] || 'all', pages: pages(), buzz: keep('sf-rally-buzz') !== 'off', card: draft && draft.of === stopKey(f, mine) ? draft.card : null, error: cardError, askError }; // prettier-ignore
     };
+    // The timing computer sends this device what its page needs (the service card of the car it follows), so it has to know. Asked with every change of the
+    // rally: at the start of the page there is no rally yet, and so no car.
+    let toldHere = '';
     function here() {
       const v = viewOf(),
         tab = tabs[page] || '';
       const of = !v ? '' : page === 'mycar' ? (v.me ? String(v.f.cars[v.me].no) : '') : page === 'stage' ? String(stageFor(v).stage) : page === 'director' ? String(deskFor(v).stage) : tab.startsWith('c:') ? v.f.classes.find(c => c.id === tab.slice(2))?.name || '' : tab.startsWith('g:') ? 'Group ' + tab.slice(2) : ''; // prettier-ignore
-      api.rallyHere!(page, of.replace(/[^\p{L}\p{N} &'._-]/gu, '').slice(0, 40));
+      const now = of.replace(/[^\p{L}\p{N} &'._-]/gu, '').slice(0, 40);
+      if (toldHere === page + '|' + now) return;
+      toldHere = page + '|' + now;
+      api.rallyHere!(page, now);
     }
     function go(p: Page, push = true) {
       page = p;
@@ -789,6 +795,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
     addEventListener('popstate', () => go(fromHash(), false));
     feed.onChange(() => {
       draw();
+      here();
       buzz();
     });
     api.onRallyInfo!(draw);

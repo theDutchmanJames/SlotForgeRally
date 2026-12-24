@@ -374,3 +374,55 @@ test('the choice behind the preset cards of the Commentary Booth has every prese
   assert.deepEqual(names, ['Quiet club night', 'Full commentary', 'Stage-side only']);
   assert.match(require('./source.cjs').code('renderer/audiostudio.js'), /id="au-profile">\$\{AudioBooth\.presetOptionsHtml\(\)\}</);
 });
+
+test('silent for the lights: calls about two cars or two classes both wait; the newest about the same one stays', () => {
+  const { c, box, said, words } = desk('countdown');
+  c.look();
+  for (const cls of ['Group B', '80s & 90s', 'Group B']) c.say('rclassleader', { class: cls, driver: 'X', no: 1 });
+  c.say('rlate', { no: 4, driver: 'A' });
+  c.say('rlate', { no: 9, driver: 'B' });
+  c.say('rleader', { driver: 'First', no: 1 });
+  c.say('rleader', { driver: 'Second', no: 2 });
+  assert.equal(said.length, 0);
+  const waits = c.waiting().map((x: Any) => x.id).sort(); // prettier-ignore
+  assert.deepEqual(waits, ['rclassleader', 'rclassleader', 'rlate', 'rlate', 'rleader']);
+  box.frame = { ...box.frame, at: { ...box.frame.at, us: box.frame.at.us + 3e6 } };
+  calm(box);
+  c.look();
+  assert.ok(words().some((x: string) => x.includes('Second')) && !words().some((x: string) => x.includes('First')), words().join(' / '));
+});
+
+test('Call again by hand: the sentence and the recording of the set, on the speaker of the stage, also when the call is off or was just said', () => {
+  const set = Sound.profile(Sound.defaultSet(), 'Full commentary');
+  set.sink = 'hall';
+  set.rally = { speakers: { 4: 'beside-4' }, prefix: 'never' };
+  set.calls.rcallagain = { on: false, cooldown: 600, lines: [{ text: 'Hurry up, car {no}', file: '' }] };
+  const { c, box, said } = desk('called', set);
+  calm(box);
+  const on = box.frame.stages[3].run.entryId;
+  assert.ok(c.again(4, on, 'fallback'));
+  assert.ok(c.again(4, on, 'fallback'));
+  assert.deepEqual(said, Array(2).fill(['rcallagain', 'Hurry up, car 12', 'beside-4']));
+  assert.equal(set.calls.rcallagain.on, false, 'the set itself is not changed');
+  // (a car that is not on the desk any more, and a set without a sentence: the words of the desk)
+  c.again(4, 'e1', 'Car 1 to stage 4');
+  assert.deepEqual(said.at(-1)!.slice(1), ['Car 1 to stage 4', 'beside-4']);
+  set.calls.rcallagain.lines = [];
+  c.again(4, on, 'Car 12 to stage 4');
+  assert.deepEqual(said.at(-1)!.slice(1), ['Car 12 to stage 4', 'beside-4']);
+});
+
+test('Call again waits for the lights of another stage and is said after them, though that call is off', () => {
+  const set = Sound.profile(Sound.defaultSet(), 'Full commentary');
+  set.calls.rcallagain = { on: false, lines: [{ text: 'Again, car {no}', file: '' }] };
+  set.rally = { prefix: 'never' };
+  const { c, box, words } = desk('countdown', set),
+    s = box.frame.stages.find((x: Any) => x.run && x.state !== 'Countdown');
+  c.look();
+  c.again(s.stage, s.run.entryId, 'fallback');
+  assert.deepEqual(words(), []);
+  box.frame = { ...box.frame, at: { ...box.frame.at, us: box.frame.at.us + 3e6 } };
+  calm(box);
+  c.look();
+  assert.ok(words().includes('Again, car ' + box.frame.cars[s.run.entryId].no), words().join(' / '));
+});

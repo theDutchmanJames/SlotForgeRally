@@ -166,3 +166,18 @@ test('no page reads all best times', () => {
   for (const f of files) assert.doesNotMatch(fs.readFileSync(path.join(dir, f), 'utf8'), /rallyBests(\?\.)?\(\s*(\{\s*\})?\s*\)/, f);
 });
 export type {};
+
+test('the best times from before a rally: its own runs are left out, also when they are faster (the personal bests of a live screen)', async () => {
+  await club('final', async (api: Any) => {
+    const event = night('n1'),
+      { driverId } = event.entries.find((e: Any) => e.entryId === 'e1'),
+      HallBook = require('../renderer/hall/hallbook.js'),
+      best = async (except?: string) => HallBook.bestsOf(event, await api.rallyBests({ driverId, ...(except ? { except } : {}) }))[`${driverId}|${STAGE}`]; // prettier-ignore
+    await api.command('rallyEventSave', { event: { ...event, id: 'n0' }, saveKey: 'n0' });
+    await api.command('rallyRunSave', { eventId: 'n0', run: runOf('e1', 21, DAY - 864e5), saveKey: 'a' });
+    await api.command('rallyEventSave', { event, saveKey: 'n1' });
+    await api.command('rallyRunSave', { eventId: 'n1', run: runOf('e1', 20.5, DAY), saveKey: 'b' });
+    assert.equal(await best(), 20.5e6);
+    assert.equal(await best('n1'), 21e6);
+  });
+});

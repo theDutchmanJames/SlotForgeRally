@@ -909,16 +909,17 @@ function bests(s: Store, o: SF.RallyBestsRequest): SF.RallyBestRow[] {
     // (the index on driver and car finds their runs: the others are not read)
     crews = o.crews ? " AND (driverId,carId) IN (SELECT value->>'driverId',value->>'carId' FROM json_each(?))" : '',
     kept = o.kept ? " AND eventId NOT IN (SELECT id FROM rally_events WHERE context='practice' AND json_extract(rulebook,'$.timing.practiceRecords')='notKept')" : '', // prettier-ignore
+    except = o.except ? ' AND eventId<>?' : '',
     lap = lapLengths(s),
     out = new Map<string, SF.RallyBestRow>();
   const rows = s
     .statement(
       `SELECT context,driverId,driverName,carId,carName,stageId,stageName,variant,lapM,stage,bestUs us,coalesce(wall,acceptedAt,0) wall,eventId,runId,setupName,runs FROM (
         SELECT *,row_number() OVER part place,count(*) OVER (PARTITION BY context,driverId,carId,stageId,variant,lapM) runs FROM (SELECT *,${LAP_M} lapM FROM rally_runs)
-        WHERE bestUs IS NOT NULL${w.sql}${crews}${kept} WINDOW part AS (PARTITION BY context,driverId,carId,stageId,variant,lapM ORDER BY bestUs,wall,id)
+        WHERE bestUs IS NOT NULL${w.sql}${crews}${kept}${except} WINDOW part AS (PARTITION BY context,driverId,carId,stageId,variant,lapM ORDER BY bestUs,wall,id)
        ) WHERE place=1 ORDER BY stageId,variant,us`
     )
-    .all(...w.args, ...(o.crews ? [JSON.stringify(o.crews)] : []));
+    .all(...w.args, ...(o.crews ? [JSON.stringify(o.crews)] : []), ...(o.except ? [o.except] : []));
   // (a typed time has no laps: its stage says how long a lap was, and it joins the others of that length)
   for (const { stage, ...r } of rows) {
     r.lapM ??= lap(r.eventId, stage);

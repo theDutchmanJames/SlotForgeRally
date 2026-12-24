@@ -29,6 +29,8 @@ const condWords = (o: any, drivers: SF.Driver[]) => {
 
 // the set that speaks in Hall Control (rallycalls.ts); none: the quiet standard set
 const hallSet = (id: string) => !!id && state.settings?.hallAudioSet === id;
+// (a rally that is open speaks with the new choice, or the saved set, from the next call on)
+const hallHears = () => typeof HallControl !== 'undefined' && HallControl.audioSet();
 async function renderAudioSets(box: HTMLElement) {
   if (audEd) return renderAudioSetEditor(box);
   box.classList?.remove('audio-editor');
@@ -69,6 +71,7 @@ async function renderAudioSets(box: HTMLElement) {
     try {
       if (b.dataset.hallSet) {
         state.settings = await api.setSettings({ hallAudioSet: hallSet(b.dataset.hallSet) ? '' : b.dataset.hallSet });
+        hallHears();
         if (box.isConnected !== false && box.onclick === onSetClick) return await renderAudioSets(box);
       }
       if (b.id === 'newaud') {
@@ -111,6 +114,7 @@ async function renderAudioSets(box: HTMLElement) {
         ))
       ) {
         await api.remove('audiosets', r.id);
+        hallHears();
         if (box.isConnected !== false && box.onclick === onSetClick) await renderAudioSets(box);
       }
     } catch (error: unknown) {
@@ -416,6 +420,7 @@ function drawAudioSetEditor(box: HTMLElement) {
         const row = await api.add('audiosets', data);
         audEd.id = row.id;
       }
+      hallHears();
       U.hist.markSaved(token);
       audEd.dirty = !U.hist.isClean();
       msg('Saved.'); // (a change made while it was being written is not saved yet)

@@ -312,7 +312,7 @@ declare namespace SF {
   }
   /** what plays the ambient sounds (sound.ts ambientBrowser; a test puts its own in Sound.state.ambBackend) */
   interface AmbientBackend {
-    play(url: string, vol: number, ended: () => void, o: { loop?: boolean }): AmbientHandle | null;
+    play(url: string, vol: number, ended: () => void, o: { loop?: boolean; sink?: string }): AmbientHandle | null;
   }
   /** an ambient sound of the set that plays (sound.ts ambStart): for which car (key), its fade and whether it is fading out */
   interface AmbientItem {

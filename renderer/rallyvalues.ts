@@ -203,7 +203,7 @@ const RallyValuesLib = (function (root: any) {
       stagesdone: r?.done ?? 0,
       stagewins: cells.filter(x => x.win).length,
       penalties: cells.length ? sec(cells.reduce((n, x) => n + x.penaltyUs, 0)) : null,
-      points: f.champ?.drivers.find(d => d.name === c.name)?.total ?? null
+      points: F.champPoints(f, id)
     });
     cells.forEach((x, i) => (out['stage' + (i + 1)] = x.status ? (x.us === null ? x.status : U.fmtStage(x.us, f.timing) + (x.status === 'MT' ? ' MT' : '')) : null)); // prettier-ignore
   }
@@ -370,8 +370,8 @@ const RallyValuesLib = (function (root: any) {
       if (key === 'carno') return c.no;
       if (key === 'class') return classes.indexOf(c.classId);
       if (key === 'group') return (c.group ? c.group.charCodeAt(0) : 999) * 1000 + turn(r.entryId);
-      const p = f.champ?.drivers.find(d => d.name === c.name)?.total;
-      return p === undefined ? null : -p;
+      const p = F.champPoints(f, r.entryId);
+      return p === null ? null : -p;
     };
     return [...rows].sort((a, b) => {
       const x = value(a),

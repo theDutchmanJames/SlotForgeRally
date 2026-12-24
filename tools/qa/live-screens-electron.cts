@@ -240,6 +240,11 @@ async function go(win: Electron.BrowserWindow) {
     await js(p7, `document.documentElement.dataset.theme='dark';`);
   }
   await js(p7, `document.querySelector('.lp-bar [data-go]')?.click();document.querySelector('.lp-tile[data-go=mycar]').click();`);
+  // (a refresh: the timing computer knows again which car it follows, so that its service card and its runs come)
+  await reload(p7);
+  await until('the car of a phone that was refreshed', () =>
+    run(`await LiveHost.readNetwork();return LiveHost.network().viewers.some(v=>v.view==='mycar'&&v.of==='7');`)
+  );
 
   // ---- the page ----
   at('the page');
@@ -315,6 +320,25 @@ async function go(win: Electron.BrowserWindow) {
   await until('its page (drawn over a few frames)', async () => (await textOf(tvPage)).includes('34.17'));
   await wait(800);
   await shot(tvPage, '4-browser-screen');
+  // a layout that is made and changed after the page was loaded; and a screen that is off waits without an answer, and comes back
+  const fresh = await run(
+    `return (await api.add('layouts',{name:'Made later',scope:'stage',ratioW:16,ratioH:9,widgets:[{...Widgets.newWidget('text',null,40,40),w:600,h:120,text:'First words'}],laneColors:[],guides:{v:[],h:[]}})).id;`
+  );
+  await run(`await LiveShow.load();await LiveHost.change(x=>{x.screens[2].layout='${fresh}'});`);
+  await until('a layout made later on the browser screen', async () => (await textOf(tvPage)).includes('First words'));
+  await run(
+    `const l=await api.getRecord('layouts','${fresh}');l.widgets[0].text='Other words';await api.update('layouts','${fresh}',{widgets:l.widgets});`
+  );
+  await until('a layout changed later on the browser screen', async () => (await textOf(tvPage)).includes('Other words'));
+  await run(`await LiveHost.change(x=>{x.screens[2].on=false});`);
+  await until('the browser screen says it is off', async () => (await textOf(tvPage)).includes('This screen is not on'));
+  tvPage.webContents.session.enableNetworkEmulation({ offline: true });
+  await wait(6000);
+  assert.ok((await textOf(tvPage)).includes('This screen is not on'), 'it waits while the timing computer does not answer');
+  await run(`await LiveHost.change(x=>{x.screens[2].on=true});`);
+  tvPage.webContents.session.disableNetworkEmulation();
+  await until('it is back by itself', async () => (await textOf(tvPage)).includes('Other words'), 60000);
+  await run(`await LiveHost.change(x=>{x.screens[2].layout='rally-stage-side'});`);
   // the widgets at the size of a phone: every ready-made layout, and a layout of the club with Timing's widgets and the ones they left out
   const club =
     await run(`const t=['rastagecard','ratimecard','raoverview','racontrol','raline','rabattle','rawall','name','avatar','driverflag','teamname','teampicture','makelogo','carpicture','rallyvalue','leaderboard','racechart','position'];

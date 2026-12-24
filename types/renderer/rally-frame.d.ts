@@ -184,6 +184,8 @@ declare namespace SF {
     type: RallyStageType;
     laps: number;
     splits: number;
+    /** the names of the points before the finish, in the order of `rows[].at`: 'Split 1', or 'L1 S1', 'L1' … */
+    points?: string[];
     lengthM: number;
     /** 32 = 1/32 */
     scale: number;
@@ -275,6 +277,8 @@ declare namespace SF {
     add: number;
     total: number;
     gap: number;
+    /** the cars of this driver in this rally (left out: none) */
+    cars?: string[];
   }
   interface RallyFrame {
     v: 1;
@@ -431,7 +435,7 @@ declare namespace SF {
     hall: RallyFrameHall;
     /** each of these gives the same object as long as nothing in it changed */
     records?: () => readonly RallyRecordIn[];
-    /** personal bests, µs, by `${driverId}|${stageId}` */
+    /** personal bests from before this rally, µs, by `${driverId}|${stageId}` */
     pbs?: () => Record<string, number>;
     championship?: () => { champ: RallyChampionship; rounds: readonly RallyRound[]; cfg?: RallyCfg; names?: Record<string, string> } | null;
     devices?: () => Record<number, RallyFrameDevice>;

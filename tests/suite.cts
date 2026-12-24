@@ -265,6 +265,8 @@ module.exports = [
   ['livehome.test.js', 'node-test'],
   ['livehost.test.js', 'node-test'],
   ['hallpeople.test.js', 'node-test'],
+  ['hallvoice.test.js', 'node-test'],
+  ['livewindow.test.js', 'node-test'],
   ['rallyart.test.js', 'node-test'],
   ['auditfixes.test.js', 'node-test'],
   ['qol.test.js', 'node-test'],

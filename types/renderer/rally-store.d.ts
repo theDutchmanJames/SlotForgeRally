@@ -208,6 +208,8 @@ declare namespace SF {
     /** only these drivers, each in this car (the entries of a rally) */
     crews?: { driverId: string; carId: string }[];
     top?: boolean;
+    /** without the runs of this event: what a driver had before it */
+    except?: string;
     /** without the practice that was driven with "Practice records: not kept" (for the Record Book; personal bests take every run) */
     kept?: boolean;
   }

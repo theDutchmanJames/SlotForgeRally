@@ -344,6 +344,28 @@ const tell = (set: unknown, moment: string, vars: Record<string, unknown>, rnd: 
     ok('...and Stop pauses them', made.every(a => a.paused === true));
     (globalThis as { Audio?: unknown }).Audio = saved; S.ambBackend = keep;
   }
+  { // the speaker: every call and every sound has the one of its own set, whatever played before it; and a recording that stops half-way ends by itself
+    type Played = { url: string; sink?: string; paused?: boolean; onended?: () => void };
+    const made: Played[] = [], G = globalThis as { Audio?: unknown }, saved = G.Audio, keep = S.ambBackend, voice = S.backend, late = globalThis.setTimeout, waits: { fn: () => void; ms: number; off?: boolean }[] = [];
+    G.Audio = class { declare url: string; declare sink: string; declare paused: boolean; constructor(url: string) { this.url = url; made.push(this); } play() { return Promise.resolve(); } pause() { this.paused = true; } setSinkId(id: string) { this.sink = id; return Promise.resolve(); } };
+    S.ambBackend = null; S.backend = null; S.amb.items = []; S.amb.pending = []; S.amb.duck = false;
+    const file = (sink: string) => ({ ...setOf({ rleader: { on: true, lines: [{ text: '', file: FILE, mode: 'file' }] }, ambpass: snd(FILE2) }), ...(sink ? { sink } : {}) });
+    (globalThis as { setTimeout: unknown }).setTimeout = (fn: () => void, ms: number) => (waits.push({ fn, ms }), waits.length);
+    try {
+      Sound.say(file('beside-2'), 'rleader', { driver: 'A' });
+      Sound.say(file(''), 'rleader', { driver: 'B' });
+      Sound.ambientFor(file('hall'), 'split', { driver: 'A' }, {}, rnd0);
+      const calls = () => made.filter(x => x.url === FILE);
+      ok('an ambient sound plays on the speaker of its own set, not on the one of the call before it', made.find(x => x.url === FILE2)?.sink === 'hall');
+      ok('the second call waits for the recording of the first', calls().length === 1 && calls()[0].sink === 'beside-2');
+      const guard = waits.filter(x => x.ms >= 5000).at(-1);
+      ok('a recording that gives no sign of life has a limit', !!guard);
+      guard?.fn();
+      waits.filter(x => x.ms < 5000).forEach(x => x.fn());
+      ok('...then the next call goes on, on the speaker of its own set (none: the one of Windows)', calls().length === 2 && calls()[0].paused === true && !calls()[1].sink);
+    } finally { (globalThis as { setTimeout: unknown }).setTimeout = late; }
+    Sound.stop(); G.Audio = saved; S.ambBackend = keep; S.backend = voice;
+  }
   { // Test plays a loop once
     const f = fake(), set = lset({ ambcrowd: snd(FILE) });
     Sound.ambientTest(set, 'ambcrowd', FILE);
