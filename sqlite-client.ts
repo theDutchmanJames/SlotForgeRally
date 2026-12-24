@@ -217,23 +217,8 @@ class SqliteClient {
   referenceDetails(entity: unknown, ids: unknown, revision: unknown) {
     return this.request('referenceDetails', entity, ids, revision);
   }
-  historyReferences(rows: unknown) {
-    return this.request('historyReferences', rows);
-  }
-  historyKnown(ids: unknown) {
-    return this.request('historyKnown', ids);
-  }
-  historyPage(pool: string, options: unknown) {
-    return this.request('historyPage', pool, options);
-  }
-  historySession(pool: string, id: string, options: unknown) {
-    return this.request('historySession', pool, id, options);
-  }
   carStatistics(id: string) {
     return this.request('carStatistics', id);
-  }
-  driverProgress(id: unknown) {
-    return this.request('driverProgress', id);
   }
   catalogue(entity: string, options: unknown) {
     return this.request('catalogue', entity, options);
@@ -252,9 +237,6 @@ class SqliteClient {
   }
   page(entity: string, after: unknown, limit: unknown) {
     return this.request('page', entity, after, limit);
-  }
-  sessionLaps(id: string, after: unknown, limit: unknown) {
-    return this.request('sessionLaps', id, after, limit);
   }
   asset(entity: string, id: string, parts: string[]) {
     return this.request('asset', entity, id, parts);

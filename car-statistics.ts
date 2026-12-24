@@ -1,66 +1,44 @@
 'use strict';
-// Mergeable numeric contributions; names and wins are resolved from current
-// metadata. Keep the same eligibility and service rules as history-read.
-const Stats = require('./renderer/stats'),
+// What a car drove: the laps of the lap races that are still in an older database, as parts that add up, with the rallies and practice on top (sqlite-rally.ts
+// carDriven). Nothing writes a lap any more; the ones that are there count for the mileage of their car for good.
+const LapFacts = require('./renderer/lapfacts'),
   CarStats = require('./renderer/carstats');
 const empty = (): SF.CarContribution => ({
   mileage: { laps: 0, distance: null },
   since: { laps: 0, distance: null },
   last: null,
-  sessions: [],
-  deslots: 0,
-  tracks: []
+  sessions: []
 });
 function contribution(
   car: SF.Slotcar,
-  entries: { lap: SF.Lap | null; ordinal: number }[],
-  trackOf: (trackId: string | undefined) => Partial<SF.Track> | undefined,
+  laps: Iterable<SF.LapFields | null>,
+  trackOf: (trackId: string | undefined) => Partial<SF.Track> | null | undefined,
   dateOf: (sessionId: string | undefined) => any // any: the date of the race (text), or nothing for an unknown race: Date.parse takes it as it is
 ) {
   const out: SF.CarContribution = empty(),
-    tracks = new Map<string | undefined, SF.CarTrackPart>(),
     sessions = new Set<string>();
-  function distance(target: { laps: number; distance: number | null }, l: SF.Lap, track: Partial<SF.Track>) {
+  function distance(target: { laps: number; distance: number | null }, l: SF.LapFields, track: Partial<SF.Track>) {
     target.laps++;
-    const len = Stats.lapLength(track, l);
+    const len = LapFacts.lapLength(track, l);
     if (len > 0) target.distance = (target.distance || 0) + len;
   }
-  for (const { lap: l, ordinal } of entries) {
+  for (const l of laps) {
     if (!l || l.carId !== car.id) continue;
     const date = dateOf(l.sessionId),
       at = Date.parse(l.date || date),
-      track: Partial<SF.Track> = trackOf(l.trackId) || {},
       time = Number(l.time);
     if (Number.isFinite(at) && (out.last === null || at > out.last)) out.last = at;
     if (l.sessionId) sessions.add(l.sessionId);
-    const valid = Number.isFinite(time) && time > 0,
-      clean = !(l.invalid || l.tooSlow || l.late);
-    if (valid && clean) {
-      distance(out.mileage, l, track);
-      if (CarStats.afterService(car, l, date)) distance(out.since, l, track);
-    }
-    if (time > 0 && !l.pit && Number(track.deslotTime) > 0 && time > Number(track.deslotTime) * 1000) out.deslots++;
-    if (time > 0 && clean && !l.pit) {
-      let row = tracks.get(l.trackId);
-      if (!row) {
-        row = { trackId: l.trackId, first: ordinal, laps: 0, best: Infinity, total: 0, count: 0 };
-        tracks.set(l.trackId, row);
-      }
-      row.laps++;
-      row.best = Math.min(row.best, time);
-      if (valid) {
-        row.total += time;
-        row.count++;
-      }
-    }
+    if (!Number.isFinite(time) || time <= 0 || l.invalid || l.tooSlow || l.late) continue;
+    const track: Partial<SF.Track> = trackOf(l.trackId) || {};
+    distance(out.mileage, l, track);
+    if (CarStats.afterService(car, l, date)) distance(out.since, l, track);
   }
   out.sessions = [...sessions];
-  out.tracks = [...tracks.values()];
   return out;
 }
-function merge(parts: SF.CarContribution[]) {
+function merge(parts: Iterable<SF.CarContribution>) {
   const out: SF.CarContribution = empty(),
-    tracks = new Map<string | undefined, SF.CarTrackPart>(),
     sessions = new Set<string>();
   for (const p of parts) {
     for (const k of ['mileage', 'since'] as const) {
@@ -69,21 +47,8 @@ function merge(parts: SF.CarContribution[]) {
     }
     if (p.last !== null && (out.last === null || p.last > out.last)) out.last = p.last;
     for (const id of p.sessions) sessions.add(id);
-    out.deslots += p.deslots;
-    for (const r of p.tracks) {
-      const old = tracks.get(r.trackId);
-      if (!old) tracks.set(r.trackId, { ...r });
-      else {
-        old.first = Math.min(old.first, r.first);
-        old.laps += r.laps;
-        old.best = Math.min(old.best, r.best);
-        old.total += r.total;
-        old.count += r.count;
-      }
-    }
   }
   out.sessionCount = sessions.size;
-  out.tracks = [...tracks.values()].sort((a, b) => a.first - b.first);
   return out;
 }
 // the laps and metres of rallies and practice (sqlite-rally.ts carDriven) on top of what the lap races say; every event is a session
@@ -101,45 +66,30 @@ function withRally(
     sessionCount: (value.sessionCount ?? value.sessions.length) + r.events
   };
 }
-function details(value: SF.CarContribution, nameOf: (trackId: string | undefined) => string | undefined, wins: number) {
-  const rows = value.tracks
-    .map((r: SF.CarTrackPart) => ({
-      trackId: r.trackId,
-      name: nameOf(r.trackId) || '',
-      laps: r.laps,
-      best: r.best,
-      avg: r.count ? r.total / r.count : null
-    }))
-    .sort(
-      (
-        a: { trackId: string | undefined; name: string; laps: number; best: number; avg: number | null },
-        b: { trackId: string | undefined; name: string; laps: number; best: number; avg: number | null }
-      ) => b.laps - a.laps || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
-    );
-  const fast = rows.reduce(
-    (
-      a: { trackId: string | undefined; name: string; laps: number; best: number; avg: number | null } | null,
-      b: { trackId: string | undefined; name: string; laps: number; best: number; avg: number | null }
-    ) => (!a || b.best < a.best ? b : a),
-    null
-  );
+function details(value: SF.CarContribution): SF.CarDriven {
   const mileage = (v: { laps: number; distance: number | null }) => ({ laps: v.laps, distance: v.laps ? v.distance : 0 });
   return {
     mileage: mileage(value.mileage),
     mileageSince: mileage(value.since),
     lastDriven: value.last === null ? '' : new Date(value.last).toISOString(),
-    sessions: value.sessionCount ?? value.sessions.length,
-    wins,
-    deslots: value.deslots,
-    fastest: fast ? { time: fast.best, trackId: fast.trackId, trackName: fast.name } : null,
-    tracks: rows
+    sessions: value.sessionCount ?? value.sessions.length
   };
 }
-// Older JSON imports can contain the string "Infinity" as a lap time.
-// Preserve its existing best-lap behavior through the derived JSON cache.
-const encode = (value: unknown) =>
-  JSON.stringify(value, (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? { nonfinite: String(v) } : v));
-const decode = (value: string) =>
-  JSON.parse(value, (_k, v) => (v && typeof v === 'object' && Object.keys(v).length === 1 && v.nonfinite ? Number(v.nonfinite) : v));
-module.exports = { empty, contribution, merge, withRally, details, encode, decode };
+// the same from a JSON database (it has no rallies)
+function jsonCar(db: SF.JsonDatabaseHandle, id: string) {
+  const d = db.data,
+    car = d.slotcars.find((c: SF.Slotcar) => c.id === id);
+  if (!car) return null;
+  const dates = new Map<string | undefined, unknown>((d.sessions || []).map((s: { id: string; date?: string }) => [s.id, s.date])),
+    tracks = new Map<string | undefined, SF.Track>(d.tracks.map((t: SF.Track) => [t.id, t]));
+  return details(
+    contribution(
+      car,
+      d.laps || [],
+      t => tracks.get(t),
+      s => dates.get(s)
+    )
+  );
+}
+module.exports = { empty, contribution, merge, withRally, details, jsonCar };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

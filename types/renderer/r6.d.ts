@@ -236,10 +236,9 @@ declare namespace SF {
     /** what the file holds and this version does not use: how many of each kind (transfer.ts leftOut) */
     left?: Record<string, number>;
   }
-  /** a thing a ticked item uses (export:deps): its id, and whether a session needs it */
+  /** a thing a ticked item uses (export:deps): its id */
   interface TransferDep {
     id: string;
-    required?: boolean;
   }
   /** what App Settings > Import and Export keeps between its redraws (transferui.ts trState): picks, skip and choices by "entity:id" */
   interface TransferState {

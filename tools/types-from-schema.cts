@@ -9,7 +9,7 @@ const fs = require('node:fs'),
 const root = path.join(__dirname, '..'),
   file = path.join(root, 'types', 'shared', 'records.d.ts');
 
-// the name of each kind of record in TypeScript (sessions and laps are written by hand in results.d.ts)
+// the name of each kind of record in TypeScript
 const NAMES = {
   tracks: 'Track',
   slotcars: 'Slotcar',
@@ -27,7 +27,6 @@ const NAMES = {
   rowdesigns: 'RowDesign',
   carmakers: 'CarMaker'
 };
-const BY_HAND = ['sessions', 'laps'];
 const quote = (v: unknown) => JSON.stringify(String(v));
 // the type of a field as it is stored
 function typeOf(f: SF.SchemaFieldDef) {
@@ -91,7 +90,7 @@ function render(schema: Record<string, SF.SchemaKindDef>) {
   out.push('    /** fields that schema.js does not list (statistics, looks, data of a later version): read them with a check */');
   out.push('    [extra: string]: unknown;');
   out.push('  }');
-  const missing = Object.keys(schema).filter(k => !(NAMES as Record<string, string>)[k] && !BY_HAND.includes(k));
+  const missing = Object.keys(schema).filter(k => !(NAMES as Record<string, string>)[k]);
   if (missing.length)
     throw new Error('schema.js has kinds of record without a type name in tools/types-from-schema.cts: ' + missing.join(', '));
   for (const [key, name] of Object.entries(NAMES)) {
@@ -115,8 +114,6 @@ function render(schema: Record<string, SF.SchemaKindDef>) {
   out.push("  /** the kinds of record by the name the database uses (api.list('slotcars') gives SF.Records['slotcars'][]) */");
   out.push('  interface Records {');
   for (const [key, name] of Object.entries(NAMES)) out.push(`    ${key}: ${name};`);
-  out.push('    sessions: Session;');
-  out.push('    laps: Lap;');
   out.push('  }');
   out.push('  type Entity = keyof Records;');
   out.push('}');

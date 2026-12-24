@@ -47,7 +47,7 @@ test('verified recovery copies and original format-one workspaces still open and
 });
 const canonical=(rows: HardRow[])=>rows.map(row=>JSON.stringify(row)).sort();
 const dump=(s: HardStore)=>Object.fromEntries(s.statement("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(({name})=>[name,canonical(s.statement('SELECT * FROM '+name).all())]));
-const repairs=[['home_totals','home-totals-repaired'],['car_stat_totals','car-totals-repaired'],['history_details','history-details-repaired']];
+const repairs=[['car_stat_totals','car-totals-repaired']];
 function protect(s: HardStore,except: string[]){for(const {name}of s.statement("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all())if(!except.includes(name as string))for(const action of ['INSERT','UPDATE','DELETE'])s.db.exec(`CREATE TRIGGER guard_${name}_${action} BEFORE ${action} ON ${name} BEGIN SELECT RAISE(ABORT,'Healthy table changed: ${name}'); END;`);}
 function guards(s: HardStore){return s.statement("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'guard_%' ORDER BY name").all().map(r=>r.name);}
 function unprotect(s: HardStore){for(const name of guards(s))s.db.exec('DROP TRIGGER '+name);}
@@ -55,14 +55,11 @@ for(const [table,_phase]of repairs)test('targeted '+table+' recovery preserves h
  const f=fixture(t);let s=f.open(),before=dump(s);protect(s,[table]);const expectedGuards=guards(s);s.db.exec('DROP TABLE '+table);s.close();
  // Totals repair must not decode source lap or media bodies.
  const statement=SqliteStore.prototype.statement;
- if(table!=='history_details'){SqliteStore.prototype.statement=function(sql: string){if(/SELECT.*(?:f\.json|shape).*FROM/i.test(sql))throw Error('Source record decoded during totals repair');return statement.call(this,sql);};}
+ {SqliteStore.prototype.statement=function(sql: string){if(/SELECT.*(?:f\.json|shape).*FROM/i.test(sql))throw Error('Source record decoded during totals repair');return statement.call(this,sql);};}
  try{s=f.open();}finally{SqliteStore.prototype.statement=statement;}
  assert.deepEqual(guards(s),expectedGuards);assert.deepEqual(dump(s),before);unprotect(s);
- s.command({id:'track-edit',type:'updateRecord',entity:'tracks',recordId:'t',expectedRevision:s.revision('tracks','t'),patch:{length:40}});
- s.command({id:'eligibility',type:'setLapEligibility',lapId:'l',expectedRevision:s.revision('laps','l'),flags:{noPersonalBest:true}});
- const totals=dump(s);s.db.exec("DELETE FROM info WHERE key IN ('homeIndexVersion','carStatisticsVersion','historyDetailVersion')");s.close();s=f.open();
- for(const name of ['home_totals','car_stat_totals','history_details'])assert.deepEqual(dump(s)[name],totals[name]);
- s.command({id:'delete-session',type:'deleteSession',sessionId:'s',expectedRevision:s.revision('sessions','s')});assert.equal(s.statement('SELECT count(*) n FROM '+table).get().n,0);assert.equal(s.statement('PRAGMA integrity_check').get().integrity_check,'ok');assert.deepEqual(s.statement('PRAGMA foreign_key_check').all(),[]);
+ const totals=dump(s);s.db.exec("DELETE FROM info WHERE key='carStatisticsVersion'");s.close();s=f.open();assert.deepEqual(dump(s)[table],totals[table]);
+ s.command({id:'delete-driver',type:'removeRecord',entity:'drivers',recordId:'d',expectedRevision:s.revision('drivers','d')});assert.deepEqual(dump(s)[table],totals[table]);assert.equal(s.statement('PRAGMA integrity_check').get().integrity_check,'ok');assert.deepEqual(s.statement('PRAGMA foreign_key_check').all(),[]);
 });
 for(const [table,phase]of repairs)test('failed targeted '+table+' repair rolls back then succeeds on retry',(t: import('node:test').TestContext)=>{
  const f=fixture(t);let s=f.open();const before=dump(s);s.db.exec('DROP TABLE '+table);s.close();
@@ -70,7 +67,6 @@ for(const [table,phase]of repairs)test('failed targeted '+table+' repair rolls b
  const db=new DatabaseSync(f.file,{readOnly:true});try{assert.equal(db.prepare('SELECT 1 FROM sqlite_master WHERE name=?').get(table),undefined);}finally{db.close();}
  s=f.open();assert.deepEqual(dump(s),before);
 });
-test('multiple missing totals repair independently; stale bases still take full recovery',(t: import('node:test').TestContext)=>{
- const f=fixture(t);let s=f.open();const before=dump(s);s.db.exec('DROP TABLE home_totals; DROP TABLE car_stat_totals; DROP TABLE history_details');s.close();s=f.open();assert.deepEqual(dump(s),before);
- s.db.exec("DROP TABLE home_totals; UPDATE home_laps SET time=9999; UPDATE info SET value='old' WHERE key='homeIndexSequence'; DROP TABLE car_stat_parts;");s.close();s=f.open();assert.deepEqual(dump(s),before);
+test('missing totals on a stale base take full recovery',(t: import('node:test').TestContext)=>{
+ const f=fixture(t);let s=f.open();const before=dump(s);s.db.exec("DROP TABLE car_stat_totals; UPDATE info SET value='old' WHERE key='carStatisticsSequence'; DROP TABLE car_stat_parts;");s.close();s=f.open();assert.deepEqual(dump(s),before);
 });

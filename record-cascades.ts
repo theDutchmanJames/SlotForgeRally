@@ -1,14 +1,14 @@
 'use strict';
-// Shared domain deletion rules; each backend supplies its transaction and lap/counter removal.
+// Shared domain deletion rules; each backend supplies its transaction. The races and laps of a lap race in an older database are not
+// touched: nothing shows them any more, and what a car drove in them stays in its mileage.
 const schema = require('./schema');
 function dependencies(entity: string) {
   const special: Record<string, string[]> = {
-    tracks: ['sessions', 'championships', 'events'],
-    drivers: ['sessions', 'teams', 'championships', 'events'],
-    slotcars: ['sessions', 'championships', 'events'],
+    tracks: ['championships', 'events'],
+    drivers: ['teams', 'championships', 'events'],
+    slotcars: ['championships', 'events'],
     rulebooks: ['events', 'championships'],
     events: ['championships'],
-    laps: ['sessions'],
     teams: ['championships'],
     raceclasses: ['championships', 'events', 'rulebooks']
   };
@@ -22,7 +22,7 @@ function dependencies(entity: string) {
     ])
   ];
 }
-function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeLapsWhere: (pred: (l: SF.Lap) => boolean) => void) {
+function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string) {
   // (a rally that still has to be driven, a championship, a rulebook: what they use is not taken away from under them)
   const used = require('./renderer/rallyrecords.js').inUse(d, entity, id);
   if (used) throw Error(used);
@@ -38,13 +38,6 @@ function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeL
       d[table].forEach((row: { raceClass?: string }) => {
         if (row.raceClass === id) row.raceClass = '';
       });
-  }
-  if (entity === 'tracks') {
-    const removedSessions = new Set<string | undefined>(
-      d.sessions.filter((s: SF.Session) => s.trackId === id).map((s: SF.Session) => s.id)
-    );
-    removeLapsWhere((l: SF.Lap) => l.trackId === id || removedSessions.has(l.sessionId));
-    d.sessions = d.sessions.filter((s: SF.Session) => s.trackId !== id);
   }
   if (entity === 'tracks')
     d.championships.forEach((c: { rounds?: { track?: string }[] }) =>
@@ -74,32 +67,16 @@ function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeL
     d.teams.forEach((t: SF.Team) => {
       if (Array.isArray(t.drivers)) t.drivers = t.drivers.filter((x: string) => x !== id);
     });
-    removeLapsWhere((l: SF.Lap) => l.driverId === id);
-    d.sessions.forEach((s: SF.Session) => {
-      if (Array.isArray(s.standings)) s.standings = s.standings.filter(x => x.driverId !== id);
-    });
   }
-  if (entity === 'slotcars') {
-    removeLapsWhere((l: SF.Lap) => l.carId === id);
-    d.sessions.forEach((s: SF.Session) => {
-      if (Array.isArray(s.standings)) s.standings = s.standings.filter(x => x.carId !== id);
-    });
-  }
-  if (entity === 'laps') removeLapsWhere((l: SF.Lap | SF.LapFields) => l.id === id);
   for (const [table, definition] of Object.entries<any>(schema))
     // any: schema.ts's entities (its module.exports is an unnamed object literal, so no type of it can be exported without changing the code)
     for (const field of definition.fields || [])
       if (field.type === 'ref' && field.ref === entity) for (const row of d[table] || []) if (row[field.key] === id) row[field.key] = '';
   d[entity] = d[entity].filter((r: { id: string }) => r.id !== id);
 }
-// (2.4) One driver merged into another: the kept driver takes over every lap, result, team place, roster place and class of the duplicate,
-// then the duplicate is removed. relabelLapsWhere(pred, patch) lets the backend change the laps so its own caches stay right.
-function merge(
-  d: Partial<SF.DatabaseFile>,
-  fromId: unknown,
-  intoId: unknown,
-  relabelLapsWhere: (pred: (l: SF.Lap) => boolean, patch: { driverId: string; driverName?: unknown }) => void
-) {
+// (2.4) One driver merged into another: the kept driver takes over every team place, roster place, rally and class of the duplicate, then the duplicate is
+// removed. (The runs follow in sqlite-rally.ts.)
+function merge(d: Partial<SF.DatabaseFile>, fromId: unknown, intoId: unknown) {
   if (typeof fromId !== 'string' || !fromId || typeof intoId !== 'string' || !intoId) throw new Error('Choose two drivers to merge.');
   if (fromId === intoId) throw new Error('A driver cannot be merged into itself.');
   const from = (d.drivers || []).find((r: SF.Driver) => r.id === fromId),
@@ -107,34 +84,6 @@ function merge(
   if (!from) throw new Error('The driver to merge was not found.');
   if (!into) throw new Error('The driver to keep was not found.');
   const name = into.name;
-  // (a session row is put back field by field when a merge fails: its standings get new objects, never changed in place)
-  const relabel = (row: any) => {
-    // any: a standings row, as stored (given back as it is)
-    if (!row || row.driverId !== fromId) return row;
-    const next = { ...row, driverId: intoId };
-    if (Object.hasOwn(row, 'driverName') && name !== undefined) next.driverName = name;
-    return next;
-  };
-  // (2.4.0 review) every driver link of a result (team members, stints, best lap by, class and heat rows, virtual rivals), as an export follows them
-  const T = require('./transfer'),
-    linked = (entity: string, row: unknown) =>
-      T.refsOf(entity, row).filter((r: { entity: string; get(): unknown }) => r.entity === 'drivers' && r.get() === fromId);
-  relabelLapsWhere(
-    (l: SF.Lap) => l.driverId === fromId,
-    Object.assign({ driverId: intoId }, name !== undefined ? { driverName: name } : {})
-  );
-  for (const s of d.sessions || []) {
-    if (Array.isArray(s.standings) && s.standings.some((row: SF.Standing) => row.driverId === fromId))
-      s.standings = s.standings.map(relabel);
-    if (linked('sessions', s).length) {
-      // (2.4.0 review) copies, never changed in place (a failed merge puts the session's own fields back)
-      const copy: Record<string, unknown> = {};
-      for (const k of ['standings', 'classStandings', 'heatResults', 'virtualRivals', 'rivalClassification', 'multiclass'])
-        if (s[k] !== undefined) copy[k] = structuredClone(s[k]);
-      linked('sessions', copy).forEach((r: { set(v: unknown): void }) => r.set(intoId));
-      Object.assign(s, copy);
-    }
-  }
   (d.teams || []).forEach((t: SF.Team) => {
     if (!Array.isArray(t.drivers) || !t.drivers.includes(fromId)) return;
     const out: string[] = [];

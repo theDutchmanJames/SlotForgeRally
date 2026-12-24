@@ -7,8 +7,7 @@ const { test } = require('node:test'),
   os = require('node:os'),
   path = require('node:path');
 const AB = require('../auto-backup.js'),
-  BK = require('../backup.js'),
-  DP = require('../driver-progress.js');
+  BK = require('../backup.js');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sf-autobackup-'));
 
@@ -107,54 +106,3 @@ test('a run makes the backup, keeps the newest, says what happened; a failure le
 
 
 // ---- driver progress ----
-test('driver progress: per track and month, the best, the average of the real pace, the consistency and the change', () => {
-  const L = (time: number, date: string, more: Partial<SF.Lap> = {}) => ({ trackId: 't1', time, date, sessionId: date.slice(0, 10), ...more });
-  const laps = [
-    L(5400, '2026-09-05T19:00:00Z'),
-    L(5500, '2026-09-05T19:01:00Z'),
-    L(5600, '2026-09-05T19:02:00Z'),
-    L(9000, '2026-09-05T19:03:00Z'), // (a crash: more than 130% of the best, not pace)
-    L(5100, '2026-10-03T19:00:00Z'),
-    L(5150, '2026-10-03T19:01:00Z'),
-    L(5200, '2026-10-03T19:02:00Z'),
-    L(4000, '2026-10-03T19:03:00Z', { invalid: true }),
-    L(5000, '2026-10-03T19:04:00Z', { pit: true }),
-    { trackId: 't2', time: 7000, sessionId: 'x' } // (the date comes from the session)
-  ];
-  const p = DP.progress(laps, {
-    dateOf: (sid: string) => (sid === 'x' ? '2026-10-10T18:00:00Z' : ''),
-    trackName: (id: string) => ({ t1: 'Club oval', t2: 'Garage' } as Record<string, string>)[id]
-  });
-  assert.equal(p.laps, 8);
-  assert.equal(p.sessions, 3);
-  const t1 = p.tracks[0];
-  assert.equal(t1.name, 'Club oval');
-  assert.deepEqual(
-    t1.months.map((m: { month: string; laps: number; best: number; avg: number; median: number }) => [m.month, m.laps, m.best, m.avg, m.median]),
-    [
-      ['2026-09', 4, 5400, 5500, 5500],
-      ['2026-10', 3, 5100, 5150, 5150]
-    ]
-  );
-  assert(t1.months[1].consistency > t1.months[0].consistency, 'steadier in October');
-  assert.deepEqual({ best: t1.change.best, avg: t1.change.avg }, { best: 300, avg: 350 });
-  assert.equal(p.tracks[1].change, null, 'one month: no trend yet');
-});
-
-test('driver progress from JSON storage reads the laps of that driver only', () => {
-  const db = {
-    data: {
-      drivers: [{ id: 'a' }, { id: 'b' }],
-      tracks: [{ id: 't1', name: 'Club oval' }],
-      sessions: [{ id: 's', date: '2026-11-01T19:00:00Z' }],
-      laps: [
-        { driverId: 'a', trackId: 't1', sessionId: 's', time: 5000 },
-        { driverId: 'b', trackId: 't1', sessionId: 's', time: 4000 }
-      ]
-    }
-  };
-  const p = DP.jsonDriver(db, 'a');
-  assert.equal(p.laps, 1);
-  assert.equal(p.tracks[0].best, 5000);
-  assert.equal(DP.jsonDriver(db, 'nobody'), null);
-});

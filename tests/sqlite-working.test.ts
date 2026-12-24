@@ -6,7 +6,6 @@ const { SqliteStore, hash } = require('../sqlite-store');
 const { migrateCopy, openCopy } = require('../sqlite-migration');
 const { WorkingStore, forkCopy } = require('../sqlite-working');
 const Client = require('../sqlite-client');
-const Database = require('../db');
 const image = 'data:image/png;base64,YWJjZA==';
 /** the JSON database the tests migrate (data() below); some tests add a field of their own */
 interface WorkingSource {
@@ -40,33 +39,13 @@ function fixture(t: import('node:test').TestContext, sourceData = data()) {
     store(options?: unknown) { const s = new WorkingStore(work, options); stores.push(s); return s; },
     client() { const c = new Client(); clients.push(c); return c; } };
 }
-/** a finalizeSession command of the working store (finalize below) */
-interface WorkingFinalize {
-  id: string;
-  type: string;
-  session: {
-    date: string;
-    setupName: string;
-    sessionType: string;
-    standings: unknown[];
-    [field: string]: unknown;
-  };
-  laps: (Partial<SF.Lap> | null)[]; // (null: a test of a malformed command)
-}
-function finalize(id = 'save', extra: Partial<WorkingFinalize> = {}): WorkingFinalize {
-  return { id, type: 'finalizeSession', session: { date: '2026-11-03', setupName: 'Race', sessionType: 'race', standings: [] },
-    laps: [{ carId: 'c', driverId: 'd', trackId: 't', time: 10000, valid: true, lane: 1, lapNumber: 1 },
-      { carId: 'c', time: 11000, pit: true, date: '2026-10-29' }, { carId: 'guest', time: 12000, invalid: true }], ...extra };
-}
+/** a command of several steps: the driver goes, and leaves its team */
+const removal = (id = 'save') => ({ id, type: 'removeRecord', entity: 'drivers', recordId: 'd', expectedRevision: 0 });
+const withTeam = () => ({ ...data(), teams: [{ id: 'team', drivers: ['d', 'other'] }] });
 function custom(id: string, fieldId: string, value: unknown, expectedVersion = 0) { return { id, type: 'setCustomValue', entity: 'drivers', recordId: 'd', fieldId, value, expectedVersion }; }
-function raceSession() {
-  return { date: '2026-11-03', setupName: 'Club race', sessionType: 'race', trackId: 't', trackName: 'Club',
-    standings: [{ carId: 'c', pos: 1, laps: 1, total: 10000 }] };
-}
-
 test('working writes leave source and verified recovery bundle unchanged', (t: import('node:test').TestContext) => {
   const f = fixture(t), s = f.store(), before = hash(fs.readFileSync(path.join(f.copy, 'timing.sqlite')));
-  s.command(custom('edit', 'club', 'B')); s.command(finalize()); s.close();
+  s.command(custom('edit', 'club', 'B')); s.close();
   assert.equal(hash(fs.readFileSync(path.join(f.copy, 'timing.sqlite'))), before);
   const copy = openCopy(f.copy); try { copy.verify(f.sourceData); } finally { copy.close(); }
   assert.deepEqual(JSON.parse(fs.readFileSync(f.source)), f.sourceData);
@@ -75,40 +54,21 @@ test('working writes leave source and verified recovery bundle unchanged', (t: i
   assert.throws(() => new SqliteStore(path.join(f.copy, 'timing.sqlite'), { writable: true }), /working database/);
 });
 
-test('finalization and removal preserve JSON session, lap and service-counter behaviour', async (t: import('node:test').TestContext) => {
-  const f = fixture(t), sql = f.store(), legacy = new Database(path.join(f.dir, 'legacy.json'));
-  legacy.replaceAll(f.sourceData);
-  const command = finalize(), result = sql.command(command), legacyId = await legacy.saveSessionAsync(command.session, command.laps);
-  const actual = sql.get('sessions', result.sessionId, true).value;
-  assert.deepEqual({ ...actual, id: legacyId }, legacy.getRecord('sessions', legacyId));
-  const laps = sql.sessionLaps(result.sessionId).map((r: { id: string }) => sql.get('laps', r.id, true).value);
-  assert.deepEqual(laps.map(({ id, sessionId, ...rest }: SF.Lap) => rest), legacy.list('laps').map(({ id, sessionId, ...rest }: SF.Lap) => rest));
-  for (const key of ['lapsDriven', 'lapsSinceService']) assert.equal(sql.field('slotcars', 'c', [key]).value, legacy.getRecord('slotcars', 'c')[key]);
-  assert.equal(sql.asset('slotcars', 'c', ['picture']).digest, hash(Buffer.from('abcd')));
-  sql.command({ id: 'delete', type: 'deleteSession', sessionId: result.sessionId, expectedRevision: 1 });
-  legacy.removeSession(legacyId); await legacy.saved();
-  for (const key of ['lapsDriven', 'lapsSinceService']) assert.equal(sql.field('slotcars', 'c', [key]).value, legacy.getRecord('slotcars', 'c')[key]);
-  assert.equal(sql.get('sessions', result.sessionId), null); assert.equal(sql.sessionLaps(result.sessionId).length, 0);
-  await legacy.writesIdle();
-});
-
 test('receipt survives close/reopen and lost acknowledgement; changed retry is refused', (t: import('node:test').TestContext) => {
-  const f = fixture(t), s = f.store(), command = finalize(), result = s.command(command); s.close();
+  const f = fixture(t, withTeam()), s = f.store(), command = removal(), result = s.command(command); s.close();
   const reopened = f.store(); assert.deepEqual(reopened.receipt(command.id), result);
-  assert.deepEqual(reopened.command(command), result); assert.equal(reopened.page('sessions').length, 1);
-  assert.equal(reopened.field('slotcars', 'c', ['lapsDriven']).value, 7);
-  assert.throws(() => reopened.command({ ...command, laps: [] }), /different content/);
+  assert.deepEqual(reopened.command(command), result); assert.equal(reopened.get('drivers', 'd'), null);
+  assert.throws(() => reopened.command({ ...command, recordId: 'other' }), /different content/);
   assert.equal(reopened.changes().length, 1);
 });
 
-for (const stage of ['session-written', 'laps-written', 'counters-written', 'domain-written', 'before-commit']) {
-  test(`failure at ${stage} rolls back session, laps, counters, receipt and journal`, (t: import('node:test').TestContext) => {
-    const f = fixture(t), s = f.store({ checkpoint: (at: string) => { if (at === stage) throw Error('injected disk failure'); } });
-    assert.throws(() => s.command(finalize('failure', { session: raceSession() })), /injected/);
-    assert.equal(s.page('sessions').length, 0); assert.equal(s.page('laps').length, 0);
-    assert.equal(s.field('slotcars', 'c', ['lapsDriven']).value, 5);
-    assert.equal(s.revision('slotcars', 'c'), 0); assert.equal(s.receipt('failure'), null); assert.equal(s.changes().length, 0);
-    s.checkpoint = () => {}; assert.ok(s.command(finalize('failure', { session: raceSession() })).sessionId);
+for (const stage of ['cascade-written', 'domain-written', 'before-commit']) {
+  test(`failure at ${stage} rolls back the record, its references, receipt and journal`, (t: import('node:test').TestContext) => {
+    const f = fixture(t, withTeam()), s = f.store({ checkpoint: (at: string) => { if (at === stage) throw Error('injected disk failure'); } });
+    assert.throws(() => s.command(removal('failure')), /injected/);
+    assert.ok(s.get('drivers', 'd')); assert.deepEqual(s.get('teams', 'team').value.drivers, ['d', 'other']);
+    assert.equal(s.revision('teams', 'team'), 0); assert.equal(s.receipt('failure'), null); assert.equal(s.changes().length, 0);
+    s.checkpoint = () => {}; s.command(removal('failure')); assert.deepEqual(s.get('teams', 'team').value.drivers, ['other']);
   });
 }
 
@@ -137,11 +97,11 @@ test('custom edits reject missing definitions and object paths', (t: import('nod
 
 
 test('monotonic ordinals survive deleting the last record', (t: import('node:test').TestContext) => {
-  const s = fixture(t).store(), one = s.command(finalize());
-  const cursor = s.page('sessions')[0].ordinal;
-  s.command({ id: 'remove', type: 'deleteSession', sessionId: one.sessionId, expectedRevision: 1 });
-  const two = s.command(finalize('two'));
-  assert.equal(s.page('sessions', cursor)[0].id, two.sessionId);
+  const s = fixture(t).store(), add = (id: string) => s.command({ id, type: 'addRecord', entity: 'teams', item: { name: id } }).recordId;
+  const one = add('one'), cursor = s.page('teams').at(-1).ordinal;
+  s.command({ id: 'remove', type: 'removeRecord', entity: 'teams', recordId: one, expectedRevision: 1 });
+  const two = add('two');
+  assert.equal(s.page('teams', cursor)[0].id, two);
 });
 
 test('worker serializes concurrent commands and only exposes writes on working forks', async (t: import('node:test').TestContext) => {
@@ -151,13 +111,13 @@ test('worker serializes concurrent commands and only exposes writes on working f
   assert.equal(await c.fieldVersion('drivers', 'd', ['custom', 'club']), 1);
   assert.equal((await c.changes()).length, 1); await c.close();
   const readOnly = f.client(); await readOnly.open(f.copy);
-  await assert.rejects(readOnly.command(finalize()), /Unsupported/);
+  await assert.rejects(readOnly.command(removal()), /Unsupported/);
   await assert.rejects(readOnly.request('exec', 'DELETE FROM records'), /Unsupported/);
 });
 
 test('malformed and nonfinite commands fail without writes', (t: import('node:test').TestContext) => {
   const s = fixture(t).store();
-  for (const input of [null, {}, { id: 'unknown', type: 'exec' }, custom('nan', 'club', NaN), custom('undefined', 'club', undefined), finalize('bad', { laps: [null] })]) assert.throws(() => s.command(input));
+  for (const input of [null, {}, { id: 'unknown', type: 'exec' }, custom('nan', 'club', NaN), custom('undefined', 'club', undefined), { ...removal(), recordId: null }]) assert.throws(() => s.command(input));
   assert.equal(s.changes().length, 0);
 });
 
@@ -179,33 +139,17 @@ test('database full rolls back data, receipts and change journal', (t: import('n
 
 
 test('unknown metadata, original media and signatures survive correction and failure', (t: import('node:test').TestContext) => {
-  const source = data(); source.unknown = { nested: { __data: ['unchanged'] } };
-  const s = fixture(t, source).store(), command = finalize('race', { session: raceSession() });
-  const { sessionId } = s.command(command), before = s.get('sessions', sessionId, true).value;
+  const source: any = withTeam(); source.unknown = { nested: { __data: ['unchanged'] } }; // any: the legacy database as JSON
+  const s = fixture(t, source).store(), before = s.get('drivers', 'd', true).value;
   s.checkpoint = (stage: string) => { if (stage === 'before-commit') throw Error('fail'); };
-  assert.throws(() => s.command({ id: 'delete', type: 'deleteSession', sessionId, expectedRevision: 1 }), /fail/);
-  assert.deepEqual(s.get('sessions', sessionId, true).value, before);
+  assert.throws(() => s.command(removal()), /fail/);
+  assert.deepEqual(s.get('drivers', 'd', true).value, before);
   assert.deepEqual(s.get('@meta', 'unknown').value, source.unknown);
-});
-
-test('legacy service-counter fallback follows saved lap order when removing history', async (t: import('node:test').TestContext) => {
-  const source = data(); delete source.slotcars[0].lapsSinceService;
-  source.sessions = [{ id: 'old', date: '2026-11-03' }];
-  source.laps = [ { id: 'z', sessionId: 'old', carId: 'c', date: '2026-10-29', time: 10000 },
-    { id: 'a', sessionId: 'old', carId: 'c', date: '2026-11-03', time: 11000 } ];
-  const f = fixture(t, source), s = f.store(), legacy = new Database(path.join(f.dir, 'legacy-order.json'));
-  legacy.replaceAll(source);
-  // Database.ensure backfills missing counters; remove that value to exercise the actual legacy fallback.
-  delete legacy.data.slotcars[0].lapsSinceService;
-  legacy.removeSession('old'); await legacy.saved();
-  s.command({ id: 'delete', type: 'deleteSession', sessionId: 'old', expectedRevision: 0 });
-  for (const key of ['lapsDriven', 'lapsSinceService']) assert.equal(s.field('slotcars', 'c', [key]).value, legacy.data.slotcars[0][key]);
-  await legacy.writesIdle();
 });
 
 test('terminating a writer inside a transaction recovers all-or-nothing on reopen', async (t: import('node:test').TestContext) => {
   const { Worker } = require('node:worker_threads'), { once } = require('node:events');
-  const f = fixture(t), command = finalize('interrupted', { session: raceSession() });
+  const f = fixture(t, withTeam()), command = removal('interrupted');
   const worker = new Worker(`
     const { parentPort, workerData } = require('node:worker_threads');
     const { WorkingStore } = require(workerData.module);
@@ -218,9 +162,8 @@ test('terminating a writer inside a transaction recovers all-or-nothing on reope
   finally { await worker.terminate(); }
   const s = f.store();
   assert.equal(s.receipt(command.id), null); assert.equal(s.changes().length, 0);
-  assert.equal(s.page('sessions').length, 0); assert.equal(s.page('laps').length, 0);
-  assert.equal(s.field('slotcars', 'c', ['lapsDriven']).value, 5);
-  const result = s.command(command); assert.ok(result.sessionId);
+  assert.ok(s.get('drivers', 'd')); assert.deepEqual(s.get('teams', 'team').value.drivers, ['d', 'other']);
+  const result = s.command(command); assert.equal(s.get('drivers', 'd'), null);
   assert.deepEqual(s.command(command), result);
 });
 
@@ -248,10 +191,10 @@ test('custom values validate their definition and preserve missing, empty and nu
   s.command(custom('date', 'date', '2026-11-03')); s.command(custom('list', 'list', 'GT3'));
 });
 
-test('large finalizations have bounded journal entries with explicit refresh semantics', (t: import('node:test').TestContext) => {
-  const s = fixture(t).store();
-  s.command(finalize('many', { laps: Array.from({ length: 300 }, (_, i) => ({ carId: 'c', time: 10000, lapNumber: i + 1 })) }));
+test('large changes have bounded journal entries with explicit refresh semantics', (t: import('node:test').TestContext) => {
+  const source: any = data(); source.teams = Array.from({ length: 300 }, (_, i) => ({ id: 'team' + i, drivers: ['d'] })); // any: the legacy database as JSON
+  const s = fixture(t, source).store(); s.command(removal('many'));
   const change = s.changes()[0].changed;
-  assert.equal(change.records.length, 128); assert.equal(change.counts.laps, 300);
-  assert.equal(change.requiresRefresh, true); assert.equal(change.counts.slotcars, 1);
+  assert.equal(change.records.length, 128); assert.equal(change.counts.teams, 300);
+  assert.equal(change.requiresRefresh, true); assert.equal(change.counts.drivers, 1);
 });

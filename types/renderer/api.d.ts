@@ -9,8 +9,6 @@ declare namespace SF {
     | 'add'
     | 'update'
     | 'remove'
-    | 'saveSession'
-    | 'removeSession'
     | 'cataloguePicture'
     | 'shareSave'
     | 'writeEpoch'
@@ -72,9 +70,6 @@ declare namespace SF {
     update<E extends Entity>(entity: E, id: string, patch: Partial<Records[E]>): Promise<unknown>;
     /** removes a record (and what depends on it, record-cascades.js) */
     remove(entity: Entity, id: string): Promise<unknown>;
-    /** saves the results of a session with its laps; gives the id of the session */
-    saveSession(session: NewSession, laps: NewLap[]): Promise<string>;
-    removeSession(id: string): Promise<unknown>;
     /** the picture of a record of the catalogue (a slotcar's photo), as a data: URL, read with the revision of its list; null when it has none (not on a phone) */
     cataloguePicture?(entity: Entity, id: string, revision: unknown): Promise<string | null>;
     /** saves a text where the user chooses (a web page, a CSV file, a text or a calendar) */

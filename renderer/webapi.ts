@@ -160,7 +160,6 @@
     ownSettings: () => local(), // what this device chose itself (the Driver stats page tells a layout of its own from the computer's)
     list: (e: string) => getJson('/api/list/' + encodeURIComponent(e)),
     customFields: (e: string) => getJson('/api/custom/' + encodeURIComponent(e)),
-    linkedLaps: async () => 0,
     dbPath: async () => '',
     perfStats: async () => null, // (a browser on another device has no link to the core of the app)
     // the rally pages (livephones.ts, liveshow.ts)
@@ -244,8 +243,6 @@
     add: no,
     update: no,
     remove: no,
-    saveSession: no,
-    removeSession: no,
     addCustomField: no,
     removeCustomField: no,
     setCustomFieldGroup: no,

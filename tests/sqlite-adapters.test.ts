@@ -19,15 +19,11 @@ function fixture(t: import('node:test').TestContext,source = data()) {
   fs.writeFileSync(file,JSON.stringify(source));migrateCopy({source:file,destination:copy});forkCopy(copy,work);
   return {dir,copy,work,file,store(options?: unknown){const s=new WorkingStore(work,options);stores.push(s);return s;},client(){const c=new Client();clients.push(c);return c;}};
 }
-function final(id='save') {
-  return {id,type:'finalizeSession',session:{setupName:'Test',sessionType:'race',date:'2026-11-03',trackId:'t',trackName:'Track',standings:[{carId:'c',driverId:'d',pos:1,laps:1,total:10000}]},
-    laps:[{carId:'c',driverId:'d',trackId:'t',lane:1,lapNumber:1,time:10000,valid:true}]};
-}
 function all(s: any,table: string) {return s.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(table).map((r: { id: string })=>s.get(table,r.id,true).value);} // any: a WorkingStore of sqlite-working.js (required untyped)
 
 test('all editable schema collections support add, patch, delete and durable retry', (t: import('node:test').TestContext)=>{
   const s=fixture(t).store();
-  for(const entity of Object.keys(schema).filter(k=>!['sessions','laps'].includes(k))) {
+  for(const entity of Object.keys(schema)) {
     const add={id:'add-'+entity,type:'addRecord',entity,item:{name:'New',unknown:{future:[1,null]},picture:image}};
     const result=s.command(add);assert.deepEqual(s.command(add),result);
     s.command({id:'update-'+entity,type:'updateRecord',entity,recordId:result.recordId,expectedRevision:1,patch:{name:'Changed'}});
@@ -64,44 +60,38 @@ test('custom definitions, groups and deletion preserve IDs, other fields and ima
   assert.throws(()=>s.command({id:'stale-definition',type:'setCustomGroup',entity:'drivers',fieldId:'club',group:'avatar',expectedRevision:0}),/revision conflict/);
 });
 
-test('service reset, settings and championship awards are versioned and transactional', (t: import('node:test').TestContext)=>{
+test('service reset and settings are versioned and transactional', (t: import('node:test').TestContext)=>{
   const s=fixture(t).store({clock:()=>Date.parse('2026-11-03T12:00:00Z')});
   s.command({id:'reset',type:'resetService',carId:'c',expectedRevision:0});const car=s.get('slotcars','c').value;
   assert.equal(car.servicesDone,1);assert.equal(car.lapsSinceService,0);assert.equal(car.serviceDate,'2026-11-03T12:00:00.000Z');
   s.command({id:'settings',type:'setSettings',patch:{theme:'light'},expectedRevision:0});assert.deepEqual(s.get('@meta','settings').value,{theme:'light',unknown:{keep:true}});
-  const a=s.command(final('a')).sessionId,b=s.command(final('b')).sessionId;
-  assert.throws(()=>s.command({id:'awards-fail',type:'setChampionshipAwards',edits:[{sessionId:a,expectedRevision:1,champ:{awarded:true}},{sessionId:b,expectedRevision:0,champ:{awarded:true}}]}),/version conflict/);
-  assert.equal(s.get('sessions',a).value.champ,undefined);
-  s.command({id:'awards',type:'setChampionshipAwards',edits:[{sessionId:a,expectedRevision:1,champ:{awarded:true}},{sessionId:b,expectedRevision:1,champ:{awarded:true}}]});
-  assert.equal(s.get('sessions',b).value.champ.awarded,true);
 });
 
-for(const type of ['drivers','slotcars','tracks','laps','raceclasses','rulebooks','layouts']) {
+for(const type of ['drivers','slotcars','tracks','raceclasses','rulebooks','layouts']) {
   test('cascade parity with JSON for '+type,async (t: import('node:test').TestContext)=>{
     const source: any=data();source.raceclasses=[{id:'class',name:'GT3'}];source.slotcars[0].raceClass='class';source.drivers[0].raceClass='class'; // any: the legacy database as JSON (see data)
     source.teams=[{id:'team',drivers:['d'],raceClass:'class'}];source.rulebooks=[{id:'book',name:'Club rules'}];source.layouts=[{id:'layout'}];
+    source.sessions=[{id:'old',trackId:'t',standings:[{carId:'c',driverId:'d'}]}];source.laps=[{id:'lap',sessionId:'old',carId:'c',driverId:'d',trackId:'t',time:10000}];
     source.championships=[{id:'champ',rounds:[{track:'t',picture:image}],roster:[{driver:'d',team:'team'}]}];
     const f=fixture(t,source),legacy=new Database(path.join(f.dir,'legacy.json'));legacy.replaceAll(source);const sql=f.store();
-    const command=final();const sid=sql.command(command).sessionId;await legacy.saveSessionAsync(command.session,command.laps);
-    const lap=sql.sessionLaps(sid)[0].id;
-    const ids={drivers:'d',slotcars:'c',tracks:'t',laps:lap,raceclasses:'class',rulebooks:'book',layouts:'layout'};
-    sql.command({id:'remove',type:'removeRecord',entity:type,recordId:(ids as Record<string, string>)[type],expectedRevision:type==='laps'?1:type==='slotcars'?1:0});
-    legacy.remove(type,type==='laps'?legacy.data.laps[0].id:(ids as Record<string, string>)[type]);await legacy.saved();
+    const ids={drivers:'d',slotcars:'c',tracks:'t',raceclasses:'class',rulebooks:'book',layouts:'layout'};
+    sql.command({id:'remove',type:'removeRecord',entity:type,recordId:(ids as Record<string, string>)[type],expectedRevision:0});
+    legacy.remove(type,(ids as Record<string, string>)[type]);await legacy.saved();
     for(const entity of ['drivers','teams','championships']) {
       const actual=all(sql,entity),expected=legacy.data[entity];
       for(const row of actual) {const other=expected.find((r: Record<string, unknown>)=>r.id===row.id);for(const key of Object.keys(row))assert.deepEqual(row[key],other?.[key],entity+'/'+key);}
       assert.equal(actual.length,expected.length,entity);
     }
-    if(type!=='slotcars'){for(const key of ['lapsDriven','lapsSinceService'])assert.equal(sql.field('slotcars','c',[key]).value,legacy.data.slotcars[0][key]);}
-    assert.equal(sql.page('laps').length,legacy.data.laps.length);assert.equal(sql.page('sessions').length,legacy.data.sessions.length);
+    assert.equal(sql.statement("SELECT count(*) n FROM records WHERE entity IN ('sessions','laps')").get().n,2,'the lap races of an older version stay');
     await legacy.writesIdle();
   });
 }
 
-test('cascade failure rolls back deleted records, counters and references', (t: import('node:test').TestContext)=>{
-  const s=fixture(t).store();s.command(final());s.checkpoint=(stage: string)=>{if(stage==='cascade-written')throw Error('injected failure');};
+test('cascade failure rolls back deleted records and references', (t: import('node:test').TestContext)=>{
+  const source=data();source.teams=[{id:'team',drivers:['d']}];
+  const s=fixture(t,source).store();s.checkpoint=(stage: string)=>{if(stage==='cascade-written')throw Error('injected failure');};
   assert.throws(()=>s.command({id:'delete',type:'removeRecord',entity:'drivers',recordId:'d',expectedRevision:0}),/injected/);
-  assert.ok(s.get('drivers','d'));assert.equal(s.page('laps').length,1);assert.equal(s.field('slotcars','c',['lapsDriven']).value,1);
+  assert.ok(s.get('drivers','d'));assert.deepEqual(s.get('teams','team').value.drivers,['d']);
   assert.equal(s.receipt('delete'),null);
 });
 
@@ -125,28 +115,7 @@ test('custom-definition deletion tolerates legacy null custom containers',(t: im
   assert.equal(s.get('drivers','d').value.custom,null);assert.equal(s.get('drivers','d',true).value.picture,image);
 });
 
-test('track deletion removes all laps of deleted sessions even in inconsistent old history',(t: import('node:test').TestContext)=>{
-  const source=data();source.sessions=[{id:'old',trackId:'t'}];source.slotcars[0].lapsDriven=2;source.slotcars[0].lapsSinceService=2;
-  source.laps=[{id:'a',sessionId:'old',trackId:'t',carId:'c',time:10000},{id:'b',sessionId:'old',trackId:'other',carId:'c',time:10001}];
-  const s=fixture(t,source).store();s.command({id:'remove',type:'removeRecord',entity:'tracks',recordId:'t',expectedRevision:0});
-  assert.equal(s.page('laps').length,0);assert.equal(s.page('sessions').length,0);assert.equal(s.field('slotcars','c',['lapsDriven']).value,0);
-});
-
-
-
-
 test('malformed working format 2 fails closed before accepting writes',(t: import('node:test').TestContext)=>{
   const f=fixture(t),s=f.store();s.close();const db=new DatabaseSync(path.join(f.work,'working.sqlite'));db.exec('DROP TABLE command_receipts');db.close();
   assert.throws(()=>f.store(),(error: NodeJS.ErrnoException)=>error.code==='STORAGE_STRUCTURE_INVALID'&&error.message.includes('command_receipts'));
 });
-
-test('bulk history deletion writes counters once per car rather than once per lap',(t: import('node:test').TestContext)=>{
-  const s=fixture(t).store(),command: any=final();command.laps=Array.from({length:500},(_,i)=>({carId:'c',driverId:'d',trackId:'t',time:10000,lapNumber:i+1}));s.command(command); // any: the command of final(), given 500 laps of another shape
-  s.db.exec(`CREATE TEMP TABLE counter_writes(n INTEGER); INSERT INTO counter_writes VALUES(0);
-    CREATE TEMP TRIGGER count_counters AFTER UPDATE ON fields WHEN NEW.entity='slotcars' AND NEW.path IN ('["lapsDriven"]','["lapsSinceService"]') BEGIN UPDATE counter_writes SET n=n+1; END;`);
-  s.command({id:'delete-driver',type:'removeRecord',entity:'drivers',recordId:'d',expectedRevision:0});
-  assert.equal(s.field('slotcars','c',['lapsDriven']).value,0);assert.equal(s.statement('SELECT n FROM counter_writes').get().n,2);
-});
-
-
-

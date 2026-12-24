@@ -66,8 +66,7 @@ const LAP_RACE: Record<string, string> = {
     'the colours of the fuel widget of a lap race; it fails, because the sample state it starts from is a rally now',
   'tyre-repairs-electron.cts': 'the tyre wear widgets of a lap race',
   'tyre-repairs-fixtures.js': 'the scenes of tyre-repairs',
-  'tyre-styles-electron.cts': 'the styles of the tyre widgets of a lap race',
-  'car-statistics-benchmark.cts': 'the statistics of cars over saved lap races'
+  'tyre-styles-electron.cts': 'the styles of the tyre widgets of a lap race'
 };
 
 /** checks that are kept, but not run by test:electron */

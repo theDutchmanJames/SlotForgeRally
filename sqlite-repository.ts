@@ -20,20 +20,8 @@ class SqliteRepository {
   referenceDetails(entity: unknown, ids: unknown, revision: unknown) {
     return this.client.referenceDetails(entity, ids, revision);
   }
-  historyKnown(ids: unknown) {
-    return this.client.historyKnown(ids);
-  }
-  historyPage(pool: string, options: unknown) {
-    return this.client.historyPage(pool, options);
-  }
-  historySession(pool: string, id: string, options: unknown) {
-    return this.client.historySession(pool, id, options);
-  }
   carStatistics(id: string) {
     return this.client.carStatistics(id);
-  }
-  driverProgress(id: unknown) {
-    return this.client.driverProgress(id);
   }
   catalogue(entity: string, options: unknown) {
     return this.client.catalogue(entity, options);
@@ -75,12 +63,6 @@ class SqliteRepository {
   }
   setCustomFieldGroup(entity: string, fieldId: string, group: string, { commandId, expectedRevision }: SF.SqliteWriteOptions) {
     return this.execute(commandId, 'setCustomGroup', { entity, fieldId, group, expectedRevision });
-  }
-  awards(edits: unknown, { commandId }: SF.SqliteWriteOptions) {
-    return this.execute(commandId, 'setChampionshipAwards', { edits });
-  }
-  saveSession(session: unknown, laps: unknown, { commandId }: { commandId: unknown }) {
-    return this.execute(commandId, 'finalizeSession', { session, laps });
   }
 }
 module.exports = SqliteRepository;

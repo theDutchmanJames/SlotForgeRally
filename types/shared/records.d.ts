@@ -655,8 +655,6 @@ declare namespace SF {
     chartdesigns: ChartDesign;
     rowdesigns: RowDesign;
     carmakers: CarMaker;
-    sessions: Session;
-    laps: Lap;
   }
   type Entity = keyof Records;
 }

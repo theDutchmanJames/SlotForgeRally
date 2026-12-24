@@ -9,7 +9,7 @@ interface PackTestDraft {
   apiVersion: number;
   main?: string;
   manifest: { id: string; version: string; minAppVersion: string; maxAppVersion?: string };
-  items: { layouts: PackTestLayout[]; chartdesigns?: unknown[]; sessions?: unknown[]; fuelrules?: unknown[] };
+  items: { layouts: PackTestLayout[]; chartdesigns?: unknown[]; drivers?: unknown[]; fuelrules?: unknown[] };
   themes: { colors: Record<string, string> }[];
 }
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'sf-packs-')),db=new D(path.join(tmp,'db.json'));
@@ -34,7 +34,7 @@ store.rollback('club.test');assert.equal(store.list().packs[0].manifest.version,
 const reopened=new P.Store(store.file,'1.99.2');assert.equal(reopened.error,'');assert.equal(reopened.list().packs.length,1);reopened.disableAll();assert.equal(reopened.list().packs[0].enabled,false);reopened.remove('club.test');assert.equal(reopened.list().packs.length,0);assert.equal(JSON.stringify(db.data),existing);
 assert(fs.existsSync(store.file+'.bak'));
 const invalid=(change: (p: PackTestDraft)=>unknown)=>{const x=structuredClone(pack);change(x);assert.throws(()=>P.validate(x,'1.99.2'));};
-invalid((p)=>p.apiVersion=2);invalid((p)=>p.manifest.minAppVersion='2.0.0');invalid((p)=>p.manifest.maxAppVersion='1.99.1');invalid((p)=>p.manifest.id='../../escape');invalid((p)=>p.manifest.version='1.0');invalid((p)=>p.main='evil.js');invalid((p)=>p.items.sessions=[]);
+invalid((p)=>p.apiVersion=2);invalid((p)=>p.manifest.minAppVersion='2.0.0');invalid((p)=>p.manifest.maxAppVersion='1.99.1');invalid((p)=>p.manifest.id='../../escape');invalid((p)=>p.manifest.version='1.0');invalid((p)=>p.main='evil.js');invalid((p)=>p.items.drivers=[]);
 invalid((p)=>p.items.layouts[0].name='<img src=x onerror=alert(1)>');invalid((p)=>p.items.layouts[0].bgColor='url(https://example.com)');invalid((p)=>p.items.layouts[0].script='run()');invalid((p)=>p.items.layouts[0].image='file:///secret.png');invalid((p)=>p.items.layouts[0].image='data:image/svg+xml;base64,PHN2Zz4=');invalid((p)=>p.items.layouts[0].image='data:image/png;base64,PHN2Zz4=');
 invalid((p)=>p.items.layouts[0].widgets[0].type='external-code');invalid((p)=>p.items.layouts.push(p.items.layouts[0]));invalid((p)=>delete p.items.chartdesigns);invalid((p)=>p.themes[0].colors.bg='red;display:none');invalid((p)=>p.items.layouts[0].custom={private:1});
 const proto=JSON.parse(JSON.stringify(pack).replace('"ratioW":16','"__proto__":{"polluted":true},"ratioW":16'));assert.throws(()=>P.validate(proto),/unsupported property/);assert.equal(({} as { polluted?: unknown }).polluted,undefined);

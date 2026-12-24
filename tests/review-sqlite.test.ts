@@ -49,21 +49,18 @@ const resume = (s: ReviewSqliteStore) =>
     expectedRevision: s.revision('@meta', 'raceResume')
   });
 
-test('S2: reference and history revisions survive unrelated writes and go stale on their own', async (t: import('node:test').TestContext) => {
+test('S2: a reference revision survives unrelated writes and goes stale on its own', async (t: import('node:test').TestContext) => {
   const f = await fixture(t, (d: SF.TestDbData) => {
     d.tracks = Array.from({ length: 3 }, (_, i) => ({ id: 't' + i, name: 'Track ' + i, custom: {} }));
     d.drivers = Array.from({ length: 3 }, (_, i) => ({ id: 'd' + i, name: 'Driver ' + i, custom: {} }));
   });
   const s = f.open();
   const page = s.referencePage('drivers', { limit: 1 }),
-    history = s.historySession('racing', 'missing', {}),
     rev = page.revision;
   assert.ok(page.next);
   resume(s);
   assert.equal(s.referencePage('drivers', { cursor: page.next, limit: 1 }).items.length, 1);
   assert.equal(s.referenceDetails('tracks', ['t1'], rev)[0].name, 'Track 1');
-  assert.equal(history, null);
-  assert.doesNotThrow(() => s.historySession('racing', 'missing', { revision: rev }));
   s.command({
     id: id(),
     type: 'updateRecord',

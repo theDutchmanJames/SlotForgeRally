@@ -10,6 +10,8 @@
 //   json.json.gz     the same records as a JSON database (the storage of the tests and tools): { "slotforge-rally.json": base64, ... }
 //   backup.json.gz   the backup file that build made of the profile (Back up now)
 //   export.json.gz   the export file that build made of every record and rally
+//   native.json.gz   the backup folder of the database itself that build made of that profile: made apart, from the profile.json.gz that is there:
+//                    node <that folder>/tools/node-ts.cts tools/old-database.cts <that folder> native
 //   answers.json.gz  what that build read from the profile: [{ ask, answer }], and the ids of the lap-race rows
 const fs = require('node:fs'),
   os = require('node:os'),
@@ -267,13 +269,42 @@ async function make(old: string) {
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   }
 }
-const [folder] = process.argv.slice(2);
+/** the backup folder that the older build makes of the profile in profile.json.gz */
+async function makeNative(old: string) {
+  const from = (file: string): Any => require(path.join(old, file)),
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-rally-olddb-')),
+    profile = path.join(dir, 'profile'),
+    target = path.join(dir, 'backup');
+  try {
+    const files: Record<string, string> = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(OUT, 'profile.json.gz'))).toString('utf8'));
+    for (const [file, bytes] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(profile, file)), { recursive: true });
+      fs.writeFileSync(path.join(profile, file), Buffer.from(bytes, 'base64'));
+    }
+    const chosen = await from('storage-rollout.js').startup(profile),
+      app = await from('sqlite-runtime.js').open(chosen.directory, { profileRoot: profile });
+    try {
+      await app.client.backupSnapshot(target, { version: from('package.json').version });
+    } finally {
+      await app.lifecycle.shutdown();
+      await app.client.close();
+    }
+    const all = Object.fromEntries(
+      fs.readdirSync(target).map((n: string) => [n, fs.readFileSync(path.join(target, n)).toString('base64')])
+    );
+    fs.writeFileSync(path.join(OUT, 'native.json.gz'), zlib.gzipSync(JSON.stringify(all), { level: 9 }));
+    console.log('native', Object.keys(all).join(', '));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+const [folder, only] = process.argv.slice(2);
 if (!folder || !fs.existsSync(path.join(folder, 'renderer/race.ts'))) {
   // prettier-ignore
   console.error('Usage: node <folder with the older source>/tools/node-ts.cts tools/old-database.cts <folder with the older source>');
   process.exitCode = 1;
 } else
-  make(path.resolve(folder)).catch((error: Error) => {
+  (only === 'native' ? makeNative : make)(path.resolve(folder)).catch((error: Error) => {
     console.error(error.stack || error.message);
     process.exit(1); // (the database worker of a run that stopped half-way is still there)
   });

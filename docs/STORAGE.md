@@ -40,7 +40,16 @@ answered as saved is on the disk.
 Every write is one command in one transaction with an id of its own (`sqlite-working.ts`). A second try with the same id gets the first answer and saves nothing
 twice.
 
-<!-- after-lap-engine: say here what happens to the rows of the lap race (docs/RALLY-TODO.md, "WP8 step 4", table 5) and check the names of the files above -->
+### A database of the first builds
+
+The first builds of 0.1 came from SlotForge Timing and could time races on laps too. Such a database opens as it is, and nothing is taken out of it: those
+races, their laps and setups stay in the file, in every backup and after a restore. No page shows them and nothing changes them, also not when a driver, a
+car or a stage of them is deleted.
+
+- **They still count for the mileage of their car.** `sqlite-car-statistics.ts` keeps the sum of every car and race. Rallies and practice come on top.
+- An import file with such races is taken in without them; the import says how many it leaves out.
+- The earlier build can still open the file afterwards. It makes its own sums from the laps again. A stage that was deleted in the meantime has no length
+  any more: its laps then count as laps, without their metres.
 
 ## While a rally runs
 

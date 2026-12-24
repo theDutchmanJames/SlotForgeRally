@@ -24,7 +24,7 @@ function handlers(records: unknown, paddock: unknown = null) {
   const all = source.split('\n'), lines: string[] = [];
   // each matching handler, with the lines that follow until its statement is complete (a handler may span several lines)
   all.forEach((line: string, i: number) => {
-    if (!/^\s*ipcMain.handle\('(db:(list|get|add|update|remove|linked)|session:(save|remove)|custom:(list|add|remove|group))'/.test(line)) return;
+    if (!/^\s*ipcMain.handle\('(db:(list|get|add|update|remove)|custom:(list|add|remove|group))'/.test(line)) return;
     for (let end = i; end < all.length; end++) {
       const chunk = all.slice(i, end + 1).join('\n');
       try { new vm.Script(chunk); lines.push(chunk); return; } catch {}
@@ -32,7 +32,7 @@ function handlers(records: unknown, paddock: unknown = null) {
   });
   const registered = new Map();
   vm.runInNewContext(lines.join('\n'), { records, paddock, watch: { sent() {} }, ipcMain: { handle: (name: string, fn: unknown) => registered.set(name, fn) } });
-  assert.equal(registered.size, 12);
+  assert.equal(registered.size, 9);
   return (name: string, ...args: unknown[]) => registered.get(name)(null, ...args);
 }
 
@@ -47,7 +47,6 @@ test('actual IPC handlers preserve CRUD, custom fields, unknown properties and s
   assert.deepEqual(reopened.list('drivers')[0].future, { nested: [1, null, ''] });
   assert.equal(reopened.listCustomFields('drivers')[0].group, 'avatar');
   assert.deepEqual(await call('db:list', 'drivers'), reopened.list('drivers'));
-  assert.equal(call('db:linked', 'drivers', row.id), 0);
   assert.equal(call('custom:list', 'drivers')[0].id, field.id);
   const detached = call('db:get', 'drivers', row.id);
   detached.future.nested.push('changed');
@@ -62,7 +61,7 @@ test('actual IPC handlers preserve CRUD, custom fields, unknown properties and s
 test('every mutation acknowledgement waits for its persistence and propagates rejection', async () => {
   const cases: [string, string, unknown[]][] = [
     ['db:add', 'add', ['drivers', {}]], ['db:update', 'update', ['drivers', 'd', {}]],
-    ['db:remove', 'remove', ['drivers', 'd']], ['session:remove', 'removeSession', ['s']],
+    ['db:remove', 'remove', ['drivers', 'd']],
     ['custom:add', 'addCustomField', ['drivers', {}]], ['custom:remove', 'removeCustomField', ['drivers', 'f']],
     ['custom:group', 'setCustomFieldGroup', ['drivers', 'f', 'personal']]
   ];
@@ -92,28 +91,6 @@ test('targeted reads reject inherited table names and do not read unrelated reco
     assert.throws(() => records.list(entity), /Unknown item type/);
   }
 });
-
-test('a race saved twice with the same save key is one session, also through IPC', async (t: import('node:test').TestContext) => {
-  const { db, records } = fixture(t), call = handlers(records);
-  const session = { name: 'Friday race', saveKey: 'run-1', date: '2026-11-03', standings: [] };
-  const ids = await Promise.all([call('session:save', session, []), call('session:save', session, [])]);
-  assert.equal(ids[0], ids[1]);
-  assert.equal(new Database(db.file).list('sessions').length, 1);
-});
-
-test('failed finalization leaves no session or laps and restores car counters', async (t: import('node:test').TestContext) => {
-  const { db, records } = fixture(t), call = handlers(records);
-  const car = await records.add('slotcars', { model: 'Car', lapsDriven: 3, lapsSinceService: 2 });
-  const save = db.commit;
-  db.commit = () => { throw Error('disk full'); };
-  await assert.rejects(call('session:save', { date: '2026-11-03' }, [{ carId: car.id, time: 5000 }]), /disk full/);
-  db.commit = save;
-  assert.equal(db.list('sessions').length, 0);
-  assert.equal(db.list('laps').length, 0);
-  assert.equal(car.lapsDriven, 3);
-  assert.equal(car.lapsSinceService, 2);
-});
-
 
 test('cascade deletion and opaque widget/layout definitions remain intact', async (t: import('node:test').TestContext) => {
   const { db, records } = fixture(t);

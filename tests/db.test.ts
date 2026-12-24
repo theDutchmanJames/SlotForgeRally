@@ -66,54 +66,6 @@ const ok: (name: string, cond: unknown, info?: string) => void = (name, cond) =>
     err2 && /damaged/.test(err2.message) && fs.readFileSync(f2, 'utf8') === '{"drivers":['
   );
 }
-// 1.39.1: a failed save of a finished race leaves nothing half done (saving it again must not make two copies)
-{
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-fail-')), 'db.json'),
-    d = new Database(f);
-  const car = d.add('slotcars', { name: 'Red' });
-  const lap = { carId: car.id, driverId: 'x', lapNo: 1, time: 5000 },
-    real = d.saveSync;
-  d.saveSync = () => {
-    throw new Error('disk full');
-  }; // (1.61.2: the one place that writes in the program's own time)
-  let err: Error | null = null;
-  try {
-    d.saveSession({ date: '2026-10-18', standings: [] }, [lap, { ...lap, lapNo: 2 }]);
-  } catch (x) {
-    err = x as Error;
-  }
-  d.saveSync = real;
-  ok(
-    'when the disk refuses the session it is taken out again and the error reaches the caller',
-    err && err.message === 'disk full' && d.list('sessions').length === 0 && d.data.laps.length === 0
-  );
-  ok('...and the lap counter of the car is as before', !d.list('slotcars')[0].lapsDriven);
-  d.saveSession({ date: '2026-10-18', standings: [] }, [lap, { ...lap, lapNo: 2 }]);
-  ok(
-    '...so a second try gives one session and two laps',
-    d.list('sessions').length === 1 && d.data.laps.length === 2 && d.list('slotcars')[0].lapsDriven === 2
-  );
-  ok('a save leaves no temporary file behind', !fs.existsSync(f + '.tmp') && JSON.parse(fs.readFileSync(f, 'utf8')).sessions.length === 1);
-}
-// 1.39.1: a session saved without its standings does not stop a driver or a car from being deleted
-{
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-nost-')), 'db.json'),
-    d = new Database(f);
-  const dr = d.add('drivers', { name: 'A' }),
-    car = d.add('slotcars', { name: 'R' });
-  d.data.sessions.push({ id: 's1', date: '2026-01-01' });
-  let err = null;
-  try {
-    d.remove('drivers', dr.id);
-    d.remove('slotcars', car.id);
-  } catch (x) {
-    err = x;
-  }
-  ok(
-    'deleting a driver or a car works when an old session has no standings',
-    !err && d.list('drivers').length === 0 && d.list('slotcars').length === 0
-  );
-}
 // extra fields and the group of the form they are shown in (0.75.0)
 {
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-grp-')), 'db.json'),
@@ -207,102 +159,22 @@ const ok: (name: string, cond: unknown, info?: string) => void = (name, cond) =>
     car('old').lapsSinceService === 40 && car('new0').lapsSinceService === 0 && car('kept').lapsSinceService === 7
   );
   ok('...it is saved in the file by itself', new Database(f).list('slotcars').find((c: SF.Slotcar) => c.id === 'old').lapsSinceService === 40);
-  const lap = (carId: string, date?: string) => ({ carId, time: 5, date });
-  w.saveSession({ date: '2026-02-01T10:00:00.000Z' }, [
-    lap('old', '2026-02-01T10:00:00.000Z'),
-    lap('old', '2026-02-01T10:00:00.000Z'),
-    lap('new0', '2026-02-01T10:00:00.000Z'),
-    lap('', '2026-02-01T10:00:00.000Z'),
-    lap('gone', '2026-02-01T10:00:00.000Z')
-  ]);
-  ok(
-    'a saved session adds its laps to Laps Driven and to the laps since the last service',
-    car('old').lapsDriven === 42 &&
-      car('old').lapsSinceService === 42 &&
-      car('new0').lapsDriven === 1 &&
-      car('new0').lapsSinceService === 1 &&
-      car('kept').lapsSinceService === 7
-  );
   // the car is serviced (what the form does when Reset is pressed and the form is saved)
-  w.update('slotcars', 'old', { lapsSinceService: 0, serviceDate: '2026-03-01T12:00:00.000Z' });
+  w.update('slotcars', 'old', { lapsDriven: 42, lapsSinceService: 0, serviceDate: '2026-03-01T12:00:00.000Z' });
   ok(
-    'after a service the count is 0 and Laps Driven is as it was',
+    'after a service the count is 0 and Laps Driven is as the form gave it',
     car('old').lapsSinceService === 0 && car('old').lapsDriven === 42 && car('old').serviceDate === '2026-03-01T12:00:00.000Z'
   );
-  w.saveSession({ date: '2026-03-02T10:00:00.000Z' }, [
-    lap('old', '2026-03-02T10:00:00.000Z'),
-    lap('old', '2026-03-02T10:00:00.000Z'),
-    lap('old', '2026-03-02T10:00:00.000Z')
-  ]);
-  ok('the laps of the next session count from 0 again', car('old').lapsDriven === 45 && car('old').lapsSinceService === 3);
-  w.saveSession({ date: '2026-02-20T10:00:00.000Z' }, [lap('old', undefined)]);
-  ok(
-    'a lap saved with the date of its session: a session from before the service does not count for the laps since (it counts for Laps Driven)',
-    car('old').lapsDriven === 46 && car('old').lapsSinceService === 3
-  );
-  w.saveSession({ date: '2026-03-05T10:00:00.000Z' }, [lap('old', undefined)]);
-  ok('...and one from after it does', car('old').lapsDriven === 47 && car('old').lapsSinceService === 4);
-  // removing laps: the counts follow, but a lap from before the service was never in the laps since
-  const dateOfSession = new Map<string | undefined, string>(w.data.sessions.map((s: SF.Session) => [s.id, s.date])),
-    when = (l: SF.Lap) => l.date || dateOfSession.get(l.sessionId)!;
-  ok(
-    'the laps are in the file (three from before the service, one of them without a date of its own, and four after it)',
-    w.data.laps.filter((l: SF.Lap) => l.carId === 'old' && when(l) < '2026-03-01').length === 3 &&
-      w.data.laps.filter((l: SF.Lap) => l.carId === 'old' && when(l) > '2026-03-01').length === 4
-  );
-  w.removeLapsWhere((l: SF.Lap) => l.carId === 'old' && when(l) < '2026-03-01');
-  ok(
-    'removing laps from before the service lowers Laps Driven, not the laps since the last service (a lap without a date has the date of its session)',
-    car('old').lapsDriven === 44 && car('old').lapsSinceService === 4
-  );
-  w.removeLapsWhere((l: SF.Lap) => l.carId === 'old' && l.date === '2026-03-02T10:00:00.000Z');
-  ok('removing laps from after it lowers both', car('old').lapsDriven === 41 && car('old').lapsSinceService === 1);
-  w.removeLapsWhere((l: SF.Lap) => l.carId === 'old');
-  ok(
-    '...to the 40 laps it had driven before they were counted, and the laps since the last service back to 0',
-    car('old').lapsDriven === 40 && car('old').lapsSinceService === 0
-  );
-  w.update('slotcars', 'old', { lapsDriven: 0 });
-  w.data.laps.push({ id: 'x1', carId: 'old', time: 5, date: '2026-05-01T00:00:00Z' });
-  w.removeLapsWhere((l: SF.Lap) => l.id === 'x1');
-  ok('...and neither goes below 0', car('old').lapsDriven === 0 && car('old').lapsSinceService === 0);
-  w.removeLapsWhere((l: SF.Lap) => l.carId === 'new0');
-  ok('a car that was never serviced loses laps from both counts', car('new0').lapsDriven === 0 && car('new0').lapsSinceService === 0);
-  const bare = w.add('slotcars', { brand: 'Bare', lapsDriven: 10 }); // (a car that was added without the count, for example from an older backup)
-  w.saveSession({ date: '2026-04-01T10:00:00.000Z' }, [lap(bare.id, '2026-04-01T10:00:00.000Z')]);
-  ok(
-    'a car without a count of its own starts it from all the laps it had driven when a session is saved (10 + 1)',
-    car(bare.id).lapsDriven === 11 && car(bare.id).lapsSinceService === 11
-  );
-  const added = w.add('slotcars', { brand: 'Added', lapsDriven: 0, lapsSinceService: 0 });
-  w.saveSession({ date: '2026-04-01T10:00:00.000Z' }, [{ carId: added.id, time: 5 }]);
-  ok(
-    'a lap without a date counts for the laps since the last service of a car that was never serviced',
-    car(added.id).lapsSinceService === 1
-  );
-  w.saveSession({ date: '2026-04-01T10:00:00.000Z' }, [{ carId: 'kept', time: 5, date: '2026-04-01T10:00:00.000Z' }]);
   ok(
     'the service interval is kept by the database like any other setting',
     (w.update('slotcars', 'kept', { serviceInterval: 300 }),
-    new Database(f).list('slotcars').find((c: SF.Slotcar) => c.id === 'kept').serviceInterval === 300) && car('kept').lapsSinceService === 8
+    new Database(f).list('slotcars').find((c: SF.Slotcar) => c.id === 'kept').serviceInterval === 300) && car('kept').lapsSinceService === 7
   );
-  w.removeSession(w.data.sessions[w.data.sessions.length - 1].id);
-  ok('removing a session takes its laps out of the counts', car('kept').lapsSinceService === 7 && car('kept').lapsDriven === 40);
   // 1.51.0: Laps Driven can be set by hand (an old car that has driven laps already): the count goes on from that number, and the laps since the last service are not touched
   w.update('slotcars', 'kept', { lapsDriven: 5000 });
   ok(
     '1.51.0: a number typed in Laps Driven is kept in the file, and the laps since the last service stay as they were',
     new Database(f).list('slotcars').find((c: SF.Slotcar) => c.id === 'kept').lapsDriven === 5000 && car('kept').lapsSinceService === 7
-  );
-  w.saveSession({ date: '2026-05-01T10:00:00.000Z' }, [lap('kept', '2026-05-01T10:00:00.000Z'), lap('kept', '2026-05-01T10:00:00.000Z')]);
-  ok(
-    '1.51.0: the next laps count on from it (5000 + 2), and the laps since the last service count too (7 + 2)',
-    car('kept').lapsDriven === 5002 && car('kept').lapsSinceService === 9
-  );
-  w.removeSession(w.data.sessions[w.data.sessions.length - 1].id);
-  ok(
-    '1.51.0: removing that session takes the two laps off again (5000), as before',
-    car('kept').lapsDriven === 5000 && car('kept').lapsSinceService === 7
   );
 }
 // 1.61.0: the settings are kept in a file of their own ('name.settings.json' next to 'name.json') and written in the background
@@ -1096,15 +968,6 @@ const asyncTests = async () => {
     d.add('tracks', { name: 'Track 2' });
     d.add('raceclasses', { name: 'Rally2' });
     await check('add a track and a class');
-    const sid = d.saveSession({ date: '2026-10-20', standings: [{ driverId: drv.id, carId: car.id }] }, [
-      { carId: car.id, driverId: drv.id, lapNo: 1, time: 5000 },
-      { carId: 'c1', driverId: drv.id, lapNo: 2, time: 5100 }
-    ]);
-    await check('save a finished race');
-    d.update('slotcars', car.id, { note: 'after the race' });
-    await check('update the car whose counters the race changed');
-    d.removeSession(sid);
-    await check('remove a session (the counters of the cars follow)');
     const f1 = d.addCustomField('drivers', { label: 'Shoe', type: 'text' });
     d.update('drivers', drv.id, { custom: { [f1.id]: '44' } });
     await check('add an extra field and use it');
@@ -1113,9 +976,9 @@ const asyncTests = async () => {
     d.removeCustomField('drivers', f1.id);
     await check('remove an extra field (the items lose their value)');
     d.remove('tracks', 't1');
-    await check('remove a track (its race setups lose it)');
+    await check('remove a track');
     d.remove('drivers', 'd2');
-    await check('remove a driver (teams, laps and races follow)');
+    await check('remove a driver (the teams follow)');
     d.remove('slotcars', car.id);
     await check('remove a slotcar');
     d.setSettings({ zoom: 3 });
@@ -1339,62 +1202,6 @@ const asyncTests = async () => {
       true)
     );
     await d.writesIdle();
-  }
-  // 7. a finished race in the background: written, or taken out again when the write fails
-  {
-    const t = tmpDb('db.json', fixture()),
-      d = new Database(t.f);
-    d.bg = true;
-    const car = d.list('slotcars')[1],
-      good = d.file;
-    const id = await d.saveSessionAsync({ date: '2026-10-21', standings: [] }, [
-      { carId: car.id, driverId: 'd1', lapNo: 1, time: 5000 },
-      { carId: car.id, driverId: 'd1', lapNo: 2, time: 5100 }
-    ]);
-    ok(
-      '1.61.2: saveSessionAsync answers the id when the file has the race',
-      typeof id === 'string' &&
-        d.list('sessions').some((s: SF.Session) => s.id === id) &&
-        JSON.parse(read(t.f)).sessions.some((s: SF.Session) => s.id === id) &&
-        car.lapsDriven === 2 &&
-        d.undo.size === 0
-    );
-    d.file = path.join(t.dir, 'nodir', 'db.json');
-    const logged = console.error;
-    console.error = () => {};
-    let err = null;
-    const sessionsBefore = d.list('sessions').length,
-      lapsBefore = d.data.laps.length;
-    try {
-      await d.saveSessionAsync({ date: '2026-10-22', standings: [] }, [{ carId: car.id, driverId: 'd1', lapNo: 1, time: 4000 }]);
-    } catch (x) {
-      err = x;
-    }
-    console.error = logged;
-    ok(
-      '...when the write fails the race is taken out again, the counters are as before and the error reaches the caller',
-      !!err &&
-        d.list('sessions').length === sessionsBefore &&
-        d.data.laps.length === lapsBefore &&
-        car.lapsDriven === 2 &&
-        d.undo.size === 0
-    );
-    d.file = good;
-    await d.saveSessionAsync({ date: '2026-10-22', standings: [] }, [{ carId: car.id, driverId: 'd1', lapNo: 1, time: 4000 }]);
-    ok(
-      '...and trying again gives one more race and one more lap, not two',
-      d.list('sessions').length === sessionsBefore + 1 &&
-        d.data.laps.length === lapsBefore + 1 &&
-        car.lapsDriven === 3 &&
-        read(t.f) === JS(d)
-    );
-    const s2 = tmpDb('s.json', fixture()),
-      ds = new Database(s2.f);
-    const id2 = await ds.saveSessionAsync({ date: '2026-10-23', standings: [] }, [{ carId: 'c2', driverId: 'd1', lapNo: 1, time: 1 }]);
-    ok(
-      '...with the background off it is the same call (written before it answers)',
-      JSON.parse(read(s2.f)).sessions.some((s: SF.Session) => s.id === id2) && ds.undo.size === 0
-    );
   }
   // 8. the slices of a big text never cut a character that is made of two (an emoji) in half, and the file is right when an emoji sits at the cut
   {
@@ -1681,8 +1488,6 @@ const asyncTests = async () => {
         () => 'broken'
       )) === 'kept' && read(t.f) === JS(d)
     );
-    d.saveSession({ date: '2026-10-24', standings: [] }, [{ carId: 'c2', driverId: 'd1', lapNo: 1, time: 1 }]);
-    ok("...a race saved in the program's own time leaves nothing to take it out again", d.undo.size === 0);
   }
   {
     // a write in the background that a save in the program's own time has replaced is not counted, and starts no second write
@@ -1718,39 +1523,7 @@ const asyncTests = async () => {
     );
   }
   {
-    // the pieces that follow a direct call of removeLapsWhere, the undo of a race that could not be written, and a restore that fails in the background mode
-    const t = tmpDb('db.json', fixture()),
-      d = new Database(t.f);
-    d.update('slotcars', 'c2', { lapsDriven: 7 });
-    d.removeLapsWhere((l: SF.Lap) => l.id === 'l0');
-    d.commit();
-    ok(
-      '1.61.2: removeLapsWhere says by itself that the cars changed (the file has the new counter although nothing else was touched)',
-      d.list('slotcars')[1].lapsDriven === 6 && read(t.f) === JS(d) && read(t.f).includes('"lapsDriven": 6')
-    );
-    const u = tmpDb('u.json', fixture()),
-      du = new Database(u.f);
-    du.bg = true;
-    const good = du.file,
-      car = du.list('slotcars')[1];
-    du.update('slotcars', 'c2', { lapsDriven: 2 });
-    await du.saved();
-    du.file = path.join(u.dir, 'nodir', 'db.json');
-    const logged = console.error;
-    console.error = () => {};
-    try {
-      await du.saveSessionAsync({ date: '2026-10-22', standings: [] }, [{ carId: 'c2', driverId: 'd1', lapNo: 1, time: 4000 }]);
-    } catch {
-      /* taken out again */
-    }
-    console.error = logged;
-    du.file = good;
-    du.add('tracks', { name: 'after the undo' });
-    await du.saved();
-    ok(
-      '...a race that could not be written is taken out again so completely that the next write has the old counters (not the text made for the race)',
-      car.lapsDriven === 2 && read(u.f) === JS(du) && read(u.f).includes('"lapsDriven": 2') && !read(u.f).includes('"lapsDriven": 3')
-    );
+    // a restore that fails in the background mode
     const v = tmpDb('v.json', fixture()),
       dv = new Database(v.f);
     dv.bg = true;
@@ -1786,15 +1559,15 @@ const asyncTests = async () => {
     );
     ok(
       'database mutations use the reviewed repository boundary (durability is exercised in data-repository.test.js)',
-      ['db:add', 'db:update', 'db:remove', 'session:save', 'session:remove', 'custom:add', 'custom:remove', 'custom:group'].every(channel =>
+      ['db:add', 'db:update', 'db:remove', 'custom:add', 'custom:remove', 'custom:group'].every(channel =>
         flat(main)
           .split('ipcMain.handle(')
           .some(
             (line: string) =>
               line.startsWith("'" + channel + "',") &&
-              /records\.(?:add|update|remove|saveSession|removeSession|addCustomField|removeCustomField|setCustomFieldGroup)\(/.test(line)
+              /records\.(?:add|update|remove|addCustomField|removeCustomField|setCustomFieldGroup)\(/.test(line)
           )
-      ) && !/db\.saveSession\(/.test(main)
+      )
     );
     ok(
       'imports and restores use the bulk storage boundary (durability and recovery are exercised in bulk-storage.test.js)',

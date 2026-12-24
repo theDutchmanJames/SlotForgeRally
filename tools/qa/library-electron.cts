@@ -459,11 +459,11 @@ if (!process.versions.electron) {
             open = `openForm('${e}',(await api.list('${e}')).at(5),${e === 'tracks' ? '{plain:true}' : 'undefined'})`,
             before = await record();
           const seen = await run(`const frame=()=>new Promise(r=>requestAnimationFrame(r)),at=()=>[document.querySelector('#dlg'),document.querySelector('${field}'),...document.querySelectorAll('#dlg .rshd,#dlg .rsfoot,#dlg .rsri')].map(x=>{const b=x.getBoundingClientRect();return [b.x,b.y,b.width,b.height].map(Math.round).join()}).join(' ');
-            ${open};const parts=document.querySelectorAll('.fp-wait').length;await frame();await frame();const places=new Set([at()]),f=document.querySelector('${field}');f.focus();f.setSelectionRange(f.value.length,f.value.length);document.execCommand('insertText',false,' x');let left=0;
-            for(let i=0;i<60;i++){await frame();places.add(at());if(document.querySelector('.fp-wait'))left++;}
-            return {parts,left,places:places.size,focus:document.activeElement===f,typed:f.value.endsWith(' x'),waits:document.querySelectorAll('.fp-wait').length};`); // prettier-ignore
-          if (e === 'slotcars') assert.ok(seen.parts > 0 && seen.left > 0, 'the form of a car comes in parts'); // (the others are short)
-          assert.deepEqual({ ...seen, parts: 0, left: 0 }, { parts: 0, left: 0, places: 1, focus: true, typed: true, waits: 0 }, `${e}: nothing moves while the form comes`); // prettier-ignore
+            ${open};const parts=document.querySelectorAll('.fp-wait').length;await frame();await frame();const rest=document.querySelectorAll('.fp-wait').length,places=new Set([at()]),f=document.querySelector('${field}');f.focus();f.setSelectionRange(f.value.length,f.value.length);document.execCommand('insertText',false,' x');
+            for(let i=0;i<60;i++){await frame();places.add(at());}
+            return {parts,rest,places:places.size,focus:document.activeElement===f,typed:f.value.endsWith(' x'),waits:document.querySelectorAll('.fp-wait').length};`); // prettier-ignore
+          if (e === 'slotcars') assert.ok(seen.parts > seen.rest && seen.rest > 0, `the form of a car comes in parts, and is typed in before the last: ${seen.parts}, ${seen.rest}`); // (the others are short)
+          assert.deepEqual({ ...seen, parts: 0, rest: 0 }, { parts: 0, rest: 0, places: 1, focus: true, typed: true, waits: 0 }, `${e}: nothing moves while the form comes`); // prettier-ignore
           await run(shut);
           // Escape: closed at once, without a question
           await run(`${open};window.__waits=document.querySelectorAll('.fp-wait').length;`);

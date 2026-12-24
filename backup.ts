@@ -24,7 +24,8 @@ function check(bundle: any) {
     return { ok: false, error: 'This is not a backup file from this app. (Items exported with Export are added with Import instead.)' };
   const d = bundle.data;
   if (!plain(d)) return { ok: false, error: 'The backup file is damaged: it has no data.' };
-  for (const name of Object.keys(schema)) {
+  for (const name of [...Object.keys(schema), 'sessions', 'laps']) {
+    // (the races and laps of an older version are restored too: they count for the mileage of the cars)
     if (d[name] === undefined) continue;
     if (!Array.isArray(d[name])) return { ok: false, error: `The backup file is damaged: "${name}" is not a list.` };
     if (!d[name].every(plain)) return { ok: false, error: `The backup file is damaged: "${name}" has an item that cannot be read.` };
