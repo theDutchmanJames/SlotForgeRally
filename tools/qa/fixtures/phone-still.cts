@@ -38,9 +38,9 @@ async function still(t: Tools) {
         if(!sent++)s.take(real({...c,role:c.stage===2?'start':'lap',tUs:a.greenUs+3500000}));return real(c);};`); // prettier-ignore
   const is = (n: number, state: string, lane?: number) =>
     until(async () => (await run(`return now(${n},${lane});`)).state === state, `stage ${n} is ${state}`, 60000);
-  const watch = async (stage: string, what: string, name: string) => {
+  const watch = async (stage: string, what: string, name: string, press = true) => {
     await until(() => js(phone, `return !!document.querySelector('.lp-stages [data-tab="${stage}"]');`), 'the stage on the phone: ' + what); // prettier-ignore
-    await click(`.lp-stages [data-tab="${stage}"]`, phone);
+    if (press) await click(`.lp-stages [data-tab="${stage}"]`, phone);
     await js(phone, WATCH);
     return async (words: string[]) => {
       await shot(name, phone);
@@ -64,6 +64,8 @@ async function still(t: Tools) {
     // (the answer is given on the phone itself; a press just after the row came is not taken)
     await new Promise(r => setTimeout(r, 900));
     await shot(`15-phone-360-question-${stage}`, phone);
+    const words: string = await js(phone, `return document.querySelector('.lp-first').innerText.replace(/\\s+/g,' ');`);
+    assert.match(words, stage === 2 ? /crossed the start line again: was that its start\? Yes, time it from there No, time it from green/ : /the start, or a lap\? It was the start It was a lap/); // prettier-ignore
     await click(`.lp-first [data-was="${answer}"]`, phone);
     await until(async () => (await run(`return now(${stage});`)).was === answer, 'the answer');
     await run(`const s=HallControl.session(),d=s.hall.desk(${stage}).data,o=s.hall.correct(d.entryId+"@${stage}",{kind:'penalty',value:{sec:10,label:'Cut the track'},reason:'Cut the track'},s.ctx());if(o.error&&d.state!=='Running')throw Error(o.error);s.take(o);`); // prettier-ignore
@@ -77,7 +79,13 @@ async function still(t: Tools) {
   const WORDS = ['Car called', 'Practice', 'Countdown', 'Running', 'Question', 'Finished'];
   // 1 a lap loop; another stage starts meanwhile: the page stays on its own
   await open('return s;', 1);
-  let end = await watch('1', 'lap loop', '16-phone-360-loop');
+  // (a page that was just opened, and nobody pressed a tab)
+  await js(phone, `setTimeout(()=>location.reload(),50);`);
+  await new Promise(r => setTimeout(r, 1500));
+  await until(() => js(phone, `return !!document.querySelector('.lp-tile[data-go=director],[data-key],.lp-stages');`), 'the phone again');
+  if (await js(phone, `return !!document.querySelector('.lp-tile[data-go=director]');`)) await click('.lp-tile[data-go=director]', phone);
+  if (await js(phone, `return !!document.querySelector('[data-key]');`)) await js(phone, `for(const k of ['2','5','8','0','go'])document.querySelector('[data-key="'+k+'"]').click();`); // prettier-ignore
+  let end = await watch('1', 'lap loop', '16-phone-360-loop', false);
   await run(`does(4,'next');`);
   await night(1, 'start');
   await end(WORDS);
