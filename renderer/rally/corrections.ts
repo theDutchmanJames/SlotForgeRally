@@ -44,13 +44,17 @@ const RallyCorrectionsLib = (function (root: any) {
   }
   const active = (run: Run) => run.corrections.filter(c => c.kind !== 'undo' && isActive(run, c));
 
+  // the attempt the Director put back, unless it was voided again after that (then it is as if nobody put it back)
+  function restoreOf(run: Run): Correction | null {
+    const now = active(run),
+      i = now.map(c => c.kind).lastIndexOf('restore');
+    return i < 0 || now.slice(i + 1).some(c => c.kind === 'void' && c.attempt === now[i].value) ? null : now[i];
+  }
   // the attempt that counts: the last timed one that did not end in a jump, a restart, a void or an abort; or one the Director put back
   function countingOf(run: Run): SF.RallyAttempt | null {
     const good = run.attempts.filter(a => a.kind === 'timed' && !NOT_COUNTING.includes(a.end)),
       last = good[good.length - 1] || null,
-      back = active(run)
-        .filter(c => c.kind === 'restore')
-        .pop();
+      back = restoreOf(run);
     if (!back || (last && last.n > (back.attempts ?? 0))) return last;
     return run.attempts.find(a => a.n === back.value) || last;
   }
@@ -87,11 +91,16 @@ const RallyCorrectionsLib = (function (root: any) {
         delete a.was;
       }
     }
-    // (a restarted attempt that is put back counts as its timing says; without the restore it is a restarted one again)
-    for (const c of run.corrections)
-      if (c.kind === 'restore' && c.restarted) run.attempts.find(a => a.n === c.value)!.end = isActive(run, c) ? c.restarted : 'restarted';
+    // (a restarted attempt that is put back counts as its timing says, and can be voided like any other; without the restore it is a restarted one again)
+    for (const a of run.attempts) {
+      const puts = run.corrections.filter(c => c.kind === 'restore' && c.restarted && c.value === a.n);
+      if (!puts.length) continue;
+      const on = puts.filter(c => isActive(run, c)).pop();
+      if (on && a.end === 'void') a.was = on.restarted;
+      else a.end = on ? on.restarted! : 'restarted';
+    }
     // (an attempt that is put back counts as it ended)
-    const back = now.filter(c => c.kind === 'restore').pop(),
+    const back = restoreOf(run),
       counts = countingOf(run);
     if (back && counts && counts.n === back.value && counts.end === 'void' && counts.was) {
       counts.end = counts.was;
@@ -343,7 +352,13 @@ const RallyCorrectionsLib = (function (root: any) {
       }
       case 'setStatus':
         if (!STATUSES.includes(c.value as string)) return { error: 'This status is not known.' };
-        if (c.value === 'ok' && o.measuredUs === null && a?.timing?.end !== 'finished') return { error: 'This run has no time: type one.' };
+        if (c.value === 'ok') {
+          // (the measured time of a max time is the max time itself: that is no time of the car)
+          const typed = active(old).filter(x => (x.kind === 'editTime' || x.kind === 'typeTime') && x.attempt === attempt).pop(), // prettier-ignore
+            us = typed ? (typed.value as { us: number }).us : a?.timing?.end === 'finished' ? a.timing.measuredUs : null;
+          if (us === null || us === undefined) return { error: 'This run has no time: type one.' };
+          if (us > S.runCfg(cfg).maxUs) return { error: 'Its time is over the max time, so it stays max time.' };
+        }
         break;
       case 'void':
         if (!a) return { error: 'This run has no attempt to void.' };
@@ -421,7 +436,10 @@ const RallyCorrectionsLib = (function (root: any) {
     const same = SAME[c.kind];
     if (same && later.some(x => SAME[x.kind] === same && (same === 'attempt' || x.attempt === c.attempt)))
       return 'A later change builds on this one: undo that first.';
-    if (c.kind === 'void' && run.attempts.some(a => a.kind === 'timed' && a.n > c.attempt! && !NOT_COUNTING.includes(a.end)))
+    // (voided after it was put back: without the void it counts again as it did then, also before a newer attempt)
+    const back = c.kind === 'void' ? restoreOf({ ...run, corrections: run.corrections.filter(x => x !== c && x.kind !== 'undo') }) : null;
+    if (back?.value === c.attempt && !run.attempts.some(a => a.kind === 'timed' && a.n > back!.attempts! && !NOT_COUNTING.includes(a.end))) return null;
+    if ( c.kind === 'void' && run.attempts.some(a => a.kind === 'timed' && a.n > c.attempt! && !NOT_COUNTING.includes(a.end)))
       return 'The re-run already counts: void it first, or make the old attempt count again.';
     return null;
   }

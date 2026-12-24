@@ -288,3 +288,68 @@ test('undo last skips entries already undone', () => {
   assert.equal(hall.audit().filter((a: Any) => a.action === 'undo').length, 3);
   assert.equal(hall.audit().length, 7, 'nothing is deleted');
 });
+
+test('an attempt that was put back can be voided again: the newer one counts, and the undo brings it back', () => {
+  const b = make(record('e7', 5, attempt(1, 20)));
+  b.do('void');
+  b.run = K.refresh({ ...b.run, attempts: [...b.run.attempts, attempt(2, 22)] }, CFG);
+  assert.deepEqual([b.run.counting, b.now().measuredUs], [2, 22000000]);
+  b.do('restore', 1);
+  assert.deepEqual([b.run.counting, b.now().measuredUs], [1, 20000000]);
+  b.do('void');
+  assert.deepEqual([b.run.counting, b.now().status, b.now().measuredUs, b.run.attempts[0].end], [2, 'ok', 22000000, 'void']);
+  assert.notDeepEqual(b.audits[b.audits.length - 1].after, {}, 'the audit trail says what changed');
+  const last = b.run.corrections[b.run.corrections.length - 1].id;
+  assert.equal(b.undo(last).error, undefined);
+  assert.deepEqual([b.run.counting, b.now().measuredUs, b.run.attempts[0].end], [1, 20000000, 'finished']);
+  // voided again, and the re-run voided too: no result at all
+  b.do('void');
+  b.do('void');
+  assert.deepEqual([b.run.counting, b.now().status], [null, null]);
+});
+
+test('the undo of such a void waits for a newer attempt, as with any void', () => {
+  const b = make(record('e7', 5, attempt(1, 20)));
+  b.do('void');
+  b.run = K.refresh({ ...b.run, attempts: [...b.run.attempts, attempt(2, 22)] }, CFG);
+  b.do('restore', 1);
+  b.do('void');
+  const last = b.run.corrections[b.run.corrections.length - 1].id;
+  b.run = K.refresh({ ...b.run, attempts: [...b.run.attempts, attempt(3, 21)] }, CFG);
+  assert.match(b.undo(last).error, /re-run already counts/);
+});
+
+test('a restarted attempt that was put back can be voided', () => {
+  const b = make(record('e7', 5, attempt(1, 20, { end: 'restarted' }), attempt(2, 22)));
+  b.do('restore', 1);
+  assert.deepEqual([b.run.counting, b.now().measuredUs], [1, 20000000]);
+  const v = b.do('void').correction.id;
+  assert.deepEqual([b.run.counting, b.run.attempts[0].end], [2, 'void']);
+  b.undo(v);
+  assert.deepEqual([b.run.counting, b.run.attempts[0].end], [1, 'finished']);
+  b.undo(b.run.corrections[0].id);
+  assert.deepEqual([b.run.counting, b.run.attempts[0].end], [2, 'restarted']);
+});
+
+test('back to its time needs a time of the car, not the max time', () => {
+  const cut = attempt(1, 20, { raw: [cross('start', 0.2)], end: 'maxTime', cut: { kind: 'maxTime', us: G + 90e6, why: 'maxTime' } }),
+    b = make(record('e7', 5, cut));
+  assert.equal(b.now().status, 'MT');
+  assert.equal(b.do('setStatus', 'ok').error, 'This run has no time: type one.');
+  assert.equal(b.run.corrections.length, 0);
+  // the Director made a finished run a max time: that one has its time
+  const f = make(record('e7', 5, attempt(1, 20)));
+  f.do('setStatus', 'MT');
+  f.do('setStatus', 'ok');
+  assert.deepEqual([f.now().status, f.now().measuredUs], ['ok', 20000000]);
+  // a typed time, also without an attempt; and one over the max time stays max time
+  const t = make(record('e7', 5));
+  t.do('typeTime', { us: 30000000 });
+  t.do('setStatus', 'DNS');
+  t.do('setStatus', 'ok');
+  assert.deepEqual([t.now().status, t.now().measuredUs], ['ok', 30000000]);
+  const long = make(record('e7', 5));
+  long.do('typeTime', { us: 900000000 });
+  assert.equal(long.now().status, 'MT');
+  assert.equal(long.do('setStatus', 'ok').error, 'Its time is over the max time, so it stays max time.');
+});
