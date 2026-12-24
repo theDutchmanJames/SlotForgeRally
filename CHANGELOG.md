@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.0 (not released yet)
+## 0.1.0
 
-The first version of SlotForge Rally: slot car rally for a club night or at home. It began as a copy of SlotForge Timing 2.12.2 and is an app of its own now.
+2026-12-24. The first public version of SlotForge Rally: slot car rally for a club night or at home. It began as a copy of SlotForge Timing 2.12.2 and is an app of its own now.
 
 - **Hall Control**: up to five stages side by side, from the call to the result, with keys, start lights, a hall stop and a backup key for every stage.
 - **Stages**: lap loops, point-to-point, two lanes with a crossover (also with two cars at once) and long loops, with splits, jump starts and a max time.
@@ -16,4 +16,4 @@ The first version of SlotForge Rally: slot car rally for a club night or at home
 - **A setup guide**, a demo rally, a Help with an article for every page, and two sheets of paper for the first club night.
 - **Your data** stays on your computer, with a backup by itself every day. A backup or an export of SlotForge Timing is refused; both apps run side by side.
 
-Not tried yet: a real timing board, a Mac, and a Linux computer outside a container. The rest is in [docs/RALLY-TODO.md](docs/RALLY-TODO.md).
+Not tried yet: a real timing board, and the Mac and Linux programs by hand. The rest is in [docs/RALLY-TODO.md](docs/RALLY-TODO.md).

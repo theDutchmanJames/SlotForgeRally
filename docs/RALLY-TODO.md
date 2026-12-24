@@ -10,7 +10,7 @@ What is not done, or was never tried. What is done is not listed here: the histo
 - **DS and Trackmate** in a rally: the code comes from SlotForge Timing, the rally around it was driven with simulated boxes only.
 - **Screens by hand**: three real monitors (one pulled out and put back, with a restart in between), two phones, a smart TV as a browser screen, a hall full of phones on one Wi-Fi.
 - **Recording a name** with a real microphone; on a Mac the system asks the person first.
-- **macOS**: the packages were never built. **Linux**: only started in a container (see [DESKTOP-RELEASES.md](DESKTOP-RELEASES.md)).
+- **macOS**: built and started by the automatic build only, never by hand. **Linux**: the same, and in a container (see [DESKTOP-RELEASES.md](DESKTOP-RELEASES.md)).
 - **The Windows installer** was built, but not run. The icon at 16 pixels should be looked at on a real taskbar.
 - **A save that fails and a power cut** in the middle of a real evening. The app being killed during a run is tried by `npm run test:wrong-night:electron`.
 
@@ -38,11 +38,9 @@ What is not done, or was never tried. What is done is not listed here: the histo
 - **Plugins and content packs of SlotForge Timing** ask for a version of Timing, and Rally refuses them with a clear message. Should it take some of them later?
 - **The licence** (section 5) still uses the words of Timing: "race-screen layouts", "track designs" and drawings of track pieces. Rally does have screen layouts (Layout Editor, Widget Builder, Live Screens); it has no track designer. The section only gives rights, so it does no harm; new words are for the owner of the licence to choose.
   harm; the maker decides whether to change the text.
-- **The old commits** carry an e-mail address of their author. Decide before the source is published.
 
 ## For who builds the app
 
-- **`RELEASES_PUBLISHED`** in `main/main.ts` stays off until there is a first release.
 - **`tools/qa/run-media-reads.cts`** needs a tag of SlotForge Timing that this repository does not have.
 - **Names of documents in comments** (`SlotForgeRestyle.md`, `docs/typescript-plan.md` and some more) mean papers of SlotForge Timing that are not here.
 - **Seen once, cause not found** (`live-screens`, on a very busy computer): a task of 52 ms of work in the main window with almost no script of ours in it, and clocks on a live screen

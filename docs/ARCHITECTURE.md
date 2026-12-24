@@ -21,7 +21,7 @@ It began as a copy of SlotForge Timing 2.12.2. Comments that name `SlotForgeRest
 | `livewindows.ts`, `livenext.ts` | The live screens on other monitors, and what they say before a rally |
 | `print-page.ts`, `voicefile.ts`, `mic-permission.ts` | PDF and pictures, the computer voice as a sound, and the one moment the microphone is let in |
 | `contentpacks.ts`, `packipc.ts`, `plugin*.ts`, `pluginworker.js` | Content packs and plugins |
-| `update-check.cts`, `diagnostics.ts`, `perfstats.ts` | The update check (off), the file for a bug report, how the computer is doing |
+| `update-check.cts`, `diagnostics.ts`, `perfstats.ts` | The update check, the file for a bug report, how the computer is doing |
 
 **The pages** (`renderer/`)
 

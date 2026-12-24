@@ -30,12 +30,12 @@ test('no file of the app carries the name, data folder or file names of SlotForg
   assert.deepEqual(found, []);
 });
 
-test('the wordmark needs no font, and the update check is off while there are no releases', () => {
+test('the wordmark needs no font, the update check is on, and one without an address asks nothing', () => {
   for (const ink of ['dark', 'light']) {
     const svg = fs.readFileSync(path.join(root, 'renderer', 'assets', 'brand', `rally-wordmark-${ink}.svg`), 'utf8');
     assert.ok(!svg.includes('<text') && svg.includes('#e5484d'));
   }
-  assert.match(fs.readFileSync(path.join(root, 'main/main.ts'), 'utf8'), /const RELEASES_PUBLISHED: boolean = false;/);
+  assert.match(fs.readFileSync(path.join(root, 'main/main.ts'), 'utf8'), /const RELEASES_PUBLISHED: boolean = true;/);
   const { UpdateCheck } = require('../main/update-check.cts');
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sf-rally-update-'));
   const check = new UpdateCheck({ profile: dir, current: '0.1.0', homepage: null, fetch: () => assert.fail('nothing is asked') });

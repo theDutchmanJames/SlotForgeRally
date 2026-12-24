@@ -1,16 +1,14 @@
 # Packages and releases
 
-**There is no release yet.** Nothing here runs by itself: the workflows start by hand only, and their jobs do nothing until the repository has a variable
+The first release is 0.1.0. Nothing here runs by itself: the workflows start by hand only, and their jobs do nothing unless the repository has a variable
 `SLOTFORGE_RELEASES` with the value `on`.
-
-The source is not on GitHub either. **Nothing goes there until the maker decides so**, and until then the addresses of SlotForge Rally in `package.json` lead nowhere.
 
 ## The packages
 
 | System | Files | State |
 | --- | --- | --- |
 | Windows x64 | `SlotForgeRally-x.y.z-Setup-x64.exe`, `-Portable-x64.exe` | Built; the packaged app was driven on a temporary profile. The installer was not run |
-| macOS, Intel and Apple Silicon | `-mac-universal.dmg`, `-mac-universal.zip` | Set up, not built |
+| macOS, Intel and Apple Silicon | `-mac-universal.dmg`, `-mac-universal.zip` | Built and started by `desktop-builds.yml`; no person has tried it on a Mac |
 | Linux x64 | `-linux-x86_64.AppImage`, `-linux-amd64.deb` | Both built in a container without network. The AppImage was unpacked and started there once, with `--no-sandbox`: the setup guide was right. The .deb was installed, started (also with `--no-sandbox`) and removed again there; that container has no `xdg-utils`, so that one dependency was passed over. No real Linux computer has run either |
 
 - App id `io.github.thedutchmanjames.slotforgerally`, name SlotForge Rally, data folder `slotforge-rally`. Windows lists it as "SlotForge Rally x.y.z" under Installed apps.
@@ -46,38 +44,33 @@ not say that it is. A certificate for Windows, and an Apple Developer ID with no
 4. Build on each system and look at the packages: `npx electron tools/qa/desktop-package.cts` loads the packed code. Install and remove it on a computer that is not
    the club's.
 5. Write `docs/releases/vX.Y.Z.md` ([how](releases/README.md)).
-6. Publish: the place for the releases exists, the tag `vX.Y.Z` is on the tested commit, and the files have the names above. Never replace a file of a published release: make a
-   new version.
-7. Only after the first release: set `RELEASES_PUBLISHED` in `main/main.ts` to true, so the next version checks for updates.
+6. Push, and run `desktop-builds.yml` on `main` without a tag. All three systems must pass.
+7. Publish: the tag `vX.Y.Z` on the commit of that run, a release with the notes, and then `publish-verified-build.yml` with the tag and the number of the run. It checks every
+   file and adds it. Never replace a file of a published release: make a new version.
 
 ## What changes with the version
 
-It is 0.1.0 while the app is being built; the first release is 1.0.0.
+Not one place holds it, so go through the list.
 
 | Where | What |
 | --- | --- |
-| `package.json`, `package-lock.json` | `npm version 1.0.0 --no-git-tag-version` changes both |
-| `CHANGELOG.md` | Take "(not released yet)" from the heading, write the date |
-| `README.md` | The note "Not released yet", the table of systems, and "There are no downloads yet" |
+| `package.json`, `package-lock.json` | `npm version X.Y.Z --no-git-tag-version` changes both |
+| `CHANGELOG.md` | A heading for the version, with the date under it |
+| `README.md` | The version in the note at the top |
 | `docs/content-packs.md`, `docs/content-packs/example.slotforge-pack`, `docs/PLUGIN-RUNTIME.md` | `minAppVersion` in the examples. 0.1.0 goes on working; raise it only when an example needs something new |
 | `tools/fixtures/rally-display-plugin.cjs`, `tools/fixtures/rally-rules-plugin.cjs` | The same, in the example plugins |
 | `docs/screenshots/README.md` | The version in the pictures, when they are made again |
 | `docs/releases/` | The notes of this version |
-| `docs/DESKTOP-RELEASES.md` | "There is no release yet", and the states of the packages |
+| `docs/DESKTOP-RELEASES.md` | The states of the packages |
 
 `git grep -n "0\.1\.0"` finds the rest: most are tests with a version of their own, which stay.
-
-Once, when the source goes to GitHub:
-
-- `homepage`, `repository` and `bugs` in `package.json`: does the address exist? The app shows it, the update check uses it, and it is the `Homepage` of the .deb.
-- The commits: the old ones carry an e-mail address of their author. Decide what to do with the history before the first push.
-- `RELEASES_PUBLISHED` in `main/main.ts`, after the first release (step 7).
 
 ## The workflows
 
 | File | Does, once it is switched on |
 | --- | --- |
 | `desktop-builds.yml` | Tests, builds and packs on Windows, macOS and Linux. It adds the files to an existing release only when that is asked for with its tag |
+| `publish-verified-build.yml` | Adds the files of a run of `desktop-builds.yml` that passed to an existing release, without building them again |
 | `intel-mac-release.yml` | A Mac package for Intel only, when the universal one cannot be made |
 | `sqlite-qualification.yml` | The storage checks on all three systems |
 

@@ -12,7 +12,7 @@ installed app, the portable program and `npm start`. Only one copy of the app ru
 | `sqlite/restore-input-…` | A backup on its way in |
 | `slotforge-rally.packs.json`, `plugins/` | Content Packs, and plugins with their data. Not in a backup |
 | `backup-index.json`, `auto-backup.json` | What is known of the backups, and when the last automatic one was made |
-| `update-check.json` | The switch of the update check (off in this version) |
+| `update-check.json` | The switch of the update check and its last answer |
 
 Do not copy the database while the app is open; make a backup.
 

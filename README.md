@@ -12,9 +12,9 @@ SlotForge Rally is a desktop app for slot car **rally**: one driver on a stage a
 
 Use it to practise at home or for a full club night, with live displays on a second monitor, TV or phone. What clubs disagree about is a setting, so the rally follows your rules.
 
-> **Not released yet.** The first release will be 1.0.0. Whole rally nights were run with simulated cars, but no club has used the app and no real timing board has been connected to it. Test your wiring, and above all the hall stop and the stage power, before you drive a rally with it.
+> **Before you connect a stage:** version 0.1.0 is tested with simulated cars and hardware. No club has used the app yet, and no real timing board has been connected to it. Test your wiring, and above all the hall stop and the stage power, before you drive a rally with it.
 
-[Downloads](#how-to-install) · [See the app](#pictures-of-the-app) · [Explore the features](#features-and-functionality) · [How to install](#how-to-install) · [Report a problem](#reporting-problems)
+[Download Rally](https://github.com/theDutchmanJames/SlotForgeRally/releases/latest) · [See the app](#pictures-of-the-app) · [Explore the features](#features-and-functionality) · [How to install](#how-to-install) · [Report a problem](#reporting-problems)
 
 ## SlotForge App Collection
 
@@ -131,9 +131,9 @@ Share layouts, widgets, audio and picture sets with other users through **App Se
 
 ## How to install
 
-**There are no downloads yet.** The first release will have them, for these computers. Until then you can [run or build Rally from source](#run-or-build-from-source).
+Open the **[latest release](https://github.com/theDutchmanJames/SlotForgeRally/releases/latest)** and expand **Assets**. Choose the finished app for your computer. **Desktop downloads need no Node.js, coding or terminal commands.** The source ZIP and GitHub's automatic Source code downloads are for building it yourself.
 
-| Your computer | The download |
+| Your computer | Choose this download |
 | --- | --- |
 | **Windows · Intel/AMD 64-bit** | **Portable-x64.exe** to try the app, or **Setup-x64.exe** to install it for regular use. |
 | **macOS · Intel and Apple Silicon** | **mac-universal.dmg**, or the ZIP with the same app. |
@@ -196,7 +196,7 @@ The app keeps its database in its user-data folder, separately from the installe
 | macOS | `~/Library/Application Support/slotforge-rally` |
 | Linux | `~/.config/slotforge-rally` |
 
-Everything stays on your computer: Rally has no account and no cloud service, and sharing the rally is off until you switch it on and stays on your local network. Automatic backups go to `Documents/SlotForge Rally backups`.
+Everything stays on your computer: Rally has no account and no cloud service, and sharing the rally is off until you switch it on and stays on your local network. Rally asks GitHub whether there is a new release and tells you; you can switch that off under **App Settings → Updates and help**. Automatic backups go to `Documents/SlotForge Rally backups`.
 
 Before updating, create a complete backup through **App Settings → Backups and storage**, close Rally, then install or open the new release. Make a backup before moving to another computer or replacing an existing database. The portable program also uses the app's normal user-data folder.
 

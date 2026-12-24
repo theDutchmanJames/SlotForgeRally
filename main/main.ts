@@ -54,8 +54,8 @@ try {
 }
 
 // One place for the data, whether the app is started from the folder, installed or run as the portable .exe
-// SlotForge Rally is not published anywhere yet: no update check until its releases have a place (then set this to true)
-const RELEASES_PUBLISHED: boolean = false;
+// the update check asks the releases of SlotForge Rally on GitHub (since 0.1.0, the first one); false switches it off for everybody
+const RELEASES_PUBLISHED: boolean = true;
 const normalProfile = path.join(app.getPath('appData'), 'slotforge-rally');
 const testProfileArgs = process.argv.filter(a => a.startsWith('--sqlite-test-profile='));
 let sqliteTestProfile: string | null = null,
