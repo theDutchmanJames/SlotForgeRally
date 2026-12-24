@@ -2151,8 +2151,8 @@ function edAddAndSave({
         ...d,
         name: d.name,
         note: (d.note || '').trim(),
-        kind: 'row',
         rowTheme: d.rowTheme || '',
+        kind: 'row',
         widgets: [...d.widgets, ...(ed.unknown || [])]
       }); // (2.4.0 review: the unknown widgets back)
       if (ed.id) await api.update('rowdesigns', ed.id, data);
