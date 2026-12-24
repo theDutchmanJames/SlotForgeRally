@@ -240,9 +240,9 @@ function flushRally(win: Electron.BrowserWindow, ms = 10000) {
         resolve(why);
       },
       reply = (e: Electron.IpcMainEvent, t: unknown, why: unknown) => {
-        if (!win.isDestroyed() && e.sender === win.webContents && t === token) done(String(why || '').slice(0, 300));
+        if (!win.isDestroyed() && e.sender === win.webContents && t === token) done(String(why || '').slice(0, 600));
       },
-      timer = setTimeout(() => done('Hall Control did not answer.'), ms);
+      timer = setTimeout(() => done('Hall Control did not answer, so it is not known what is missing.'), ms);
     ipcMain.on('rally:flushed', reply);
     win.webContents.send('rally:flush', token);
   });
@@ -329,8 +329,7 @@ function closeGuard(win: Electron.BrowserWindow) {
             noLink: true,
             title: 'Not everything is saved',
             message: 'The rally could not save everything.',
-            detail:
-              left + '\nWhat could not be saved is put in a file in Documents, SlotForge Rally rescued results, when that is possible.'
+            detail: left // (it says whether the rest is in a file)
           });
           if (r.response !== 0) return;
         }
@@ -906,10 +905,13 @@ function registerDatabaseHandlers() {
     if (entity === 'events' && rallyGuard.isEvent(id)) rallyGuard.free('before you delete it');
     return records.remove(entity, id);
   });
+  // (the hall that is open has the drivers in memory: its next save would bring the merged one back)
   ipcMain.handle('db:merge-drivers', (_e: Electron.IpcMainInvokeEvent, from: string, into: string) =>
-    typeof records.mergeDrivers === 'function'
-      ? records.mergeDrivers(from, into)
-      : { unsupported: true, reason: 'Merging drivers needs the standard database. It is not available with SQLite storage yet.' }
+    rallyGuard.isOpen()
+      ? { unsupported: true, reason: rallyGuard.refusal('before you merge drivers') }
+      : typeof records.mergeDrivers === 'function'
+        ? records.mergeDrivers(from, into)
+        : { unsupported: true, reason: 'Merging drivers needs the standard database. It is not available with SQLite storage yet.' }
   );
 }
 // the rally results (rally-ipc.ts): on the JSON database every channel says that SQLite is needed

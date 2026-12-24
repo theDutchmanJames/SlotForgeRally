@@ -831,9 +831,14 @@ async function renderTransferSettings(box: any) {
         const choices = {};
         (items || []).forEach((m: SF.TransferImportItem) => ((choices as Record<string, string>)[m.e + ':' + m.id] = choiceOf(m)));
         if (items && !(await safety('Before an import'))) return;
+        // (rallies that are still open on other pages are read again after this)
+        if (typeof EventDesk !== 'undefined') await EventDesk.drop();
+        if (typeof RallyResults !== 'undefined') await RallyResults.drop();
         const counts = await api.importApply(items ? choices : undefined);
         const replaced = counts._replaced || 0,
-          skipped = counts._skipped || 0;
+          skipped = counts._skipped || 0,
+          unfit = counts._left || 0;
+        delete counts._left;
         delete counts._replaced;
         delete counts._skipped;
         const left = trLeftText(pending.left);
@@ -848,6 +853,7 @@ async function renderTransferSettings(box: any) {
           (replaced ? `, replaced ${replaced}` : '') +
           (skipped ? `, skipped ${skipped}` : '') +
           '.' +
+          (unfit ? ` ${runsText(unfit)} left out: this database has another result or another car there.` : '') +
           (left ? ' ' + left : '');
         redraw();
       } catch (x: unknown) {

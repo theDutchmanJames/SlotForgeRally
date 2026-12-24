@@ -67,11 +67,11 @@ declare namespace SF {
     /** a stored event as a hall can be opened from it; null: it is not there */
     loadEvent(eventId: string): Promise<RallyHallSnapshot | null>;
     saveCheckpoint(snapshot: RallyHallSnapshot): Promise<void>;
-    /** the newest one */
-    loadCheckpoint(): Promise<HallCheckpoint | null>;
+    /** of this event, or without one the newest */
+    loadCheckpoint(eventId?: string): Promise<HallCheckpoint | null>;
     clearCheckpoint(eventId: string): Promise<void>;
-    /** results that could not be saved go to a file that can be imported; gives its path */
-    rescue(what: { event: RallyEvent; rulebook: unknown; runs: RallyRunRecord[]; audit: RallyAuditEntry[] }): Promise<string>;
+    /** results that could not be saved go to a file that can be imported; gives its path ('' : it is not in a file). key: the same one writes the same file again */
+    rescue(what: { key?: string; context?: RallyContext; event: RallyEvent; rulebook: unknown; runs: RallyRunRecord[]; audit: RallyAuditEntry[] }): Promise<string>;
     records(event: RallyEvent): Promise<HallRecords>;
   }
 

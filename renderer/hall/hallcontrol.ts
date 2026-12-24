@@ -64,19 +64,25 @@ const HallControlLib = (function (root: any) {
     focus?: number;
     voice?: boolean;
   }
-  async function open(o: OpenOptions, changed: readonly string[] = [], savedAudit?: number): Promise<Session> {
+  async function open(o: OpenOptions, changed: readonly string[] = []): Promise<Session> {
     if (session) throw new Error('A rally is already open in Hall Control.');
     if (o.store) store = o.store;
     const wall = Date.now(),
       clock = o.clock || HallRun.clock({ wall, us: o.snapshot?.wallAt0 ? Math.max(o.snapshot.nowUs, (wall - o.snapshot.wallAt0) * 1000) : 1e6 }),
       hall = o.snapshot ? RallyHall.restore(o.snapshot.wallAt0 ? o.snapshot : { ...o.snapshot, wallAt0: clock.wall() - clock.nowUs() / 1000 }, clock.nowUs()) : RallyHall.create({ event: o.event!, rulebook: o.rulebook, runs: o.runs, nowUs: clock.nowUs(), wall: clock.wall() }); // prettier-ignore
-    return begin(hall, clock, o, changed, savedAudit);
+    return begin(hall, clock, o, changed);
   }
-  function begin(hall: Session['hall'], clock: SF.HallClock, o: OpenOptions, changed: readonly string[], savedAudit?: number): Session {
+  function begin(
+    hall: Session['hall'],
+    clock: SF.HallClock,
+    o: OpenOptions,
+    changed: readonly string[],
+    audit: { savedAudit?: number; unsavedAudit?: readonly string[] } = {}
+  ): Session {
     const event = hall.event(),
       timing: SF.HallTimingOptions = { settings: () => state.settings || {}, press: HallDevices.keyboard.press, ...o.timing };
     StageSources.setProvider(providerOf(hall, event));
-    session = HallRun.create({ hall, clock, store: theStore(), timing, by, photos: HallPeople.photos, ...(typeof ScreenMeter !== 'undefined' ? { meter: ScreenMeter.hall } : {}), ...(o.records ? { records: o.records } : {}), ...(savedAudit !== undefined ? { savedAudit } : {}) }); // prettier-ignore
+    session = HallRun.create({ hall, clock, store: theStore(), timing, by, photos: HallPeople.photos, ...(typeof ScreenMeter !== 'undefined' ? { meter: ScreenMeter.hall } : {}), ...(o.records ? { records: o.records } : {}), ...audit }); // prettier-ignore
     if (o.voice !== undefined) voice = o.voice;
     session.onNotices(heard);
     if (typeof ScreenMeter !== 'undefined') ScreenMeter.opened();
@@ -128,10 +134,9 @@ const HallControlLib = (function (root: any) {
   async function flush(): Promise<string> {
     const s = session;
     if (!s) return '';
-    if (s.unsaved()) await s.retry();
-    await s.saved();
+    const why = await s.secure();
     await s.checkpoint();
-    return s.unsaved() ? s.saveError() || 'Some results are not saved.' : '';
+    return why;
   }
   // ---- the devices ----
   let wasDevices = '', // how the sources were when the page was drawn last
@@ -171,29 +176,63 @@ const HallControlLib = (function (root: any) {
     session.touch();
   }
   // an event of the storage, as far as it has been run
+  // (one that was still open when the app stopped goes on from there: only the checkpoint knows what was not saved)
   async function openStored(eventId: string): Promise<void> {
+    const c = await theStore().loadCheckpoint(eventId).catch(() => null); // prettier-ignore
+    if (c && c.snapshot?.event?.state !== 'final') {
+      pending = c;
+      return resume();
+    }
     const snapshot = await theStore().loadEvent(eventId);
     if (!snapshot) throw new Error('This rally is not in the storage any more.');
     await open({ snapshot });
   }
   // the hall that was open when the app stopped
   async function resume(): Promise<void> {
-    const c = pending || (await theStore().loadCheckpoint());
-    if (!c || session) return;
+    if (session) return;
+    const known = !!pending,
+      c = await lastCheckpoint();
+    if (!c && known) throw new Error('This rally is not in the storage any more.');
+    if (!c) return;
+    const stored = await storedOf(c);
+    if (session) return;
     const wall = Date.now(),
       clock = HallRun.clock({ wall, us: Math.max(c.snapshot.nowUs, (wall - c.snapshot.wallAt0) * 1000) }),
-      r = HallRun.resume(c, clock.nowUs(), wall),
-      s = begin(r.hall, clock, {}, r.cars.filter(x => x.was === 'running').map(x => `${x.entryId}@${x.stage}`), r.savedAudit); // prettier-ignore
+      r = HallRun.resume(c, clock.nowUs(), wall, stored),
+      s = begin(r.hall, clock, {}, [...r.changed, ...r.cars.filter(x => x.was === 'running').map(x => `${x.entryId}@${x.stage}`)], { savedAudit: r.savedAudit, unsavedAudit: r.unsaved }); // prettier-ignore
     for (const x of r.cars) {
       const no = s.hall.event().entries.find(e => e.entryId === x.entryId)?.no;
       s.say(x.stage, x.was === 'running' ? `The app stopped while car ${no} was running: call it again, or type its stopwatch time.` : `The app stopped: car ${no} is called again.`, 'warn', 120 * SECOND_US); // prettier-ignore
     }
+    for (const id of r.other) {
+      const at = id.lastIndexOf('@'),
+        no = s.hall.event().entries.find(e => e.entryId === id.slice(0, at))?.no;
+      s.say(Number(id.slice(at + 1)), `The database had another result of car ${no} on this stage, and that one is kept: check it.`, 'warn', 120 * SECOND_US); // prettier-ignore
+    }
   }
-  async function close(): Promise<void> {
+  // the checkpoint as it is stored now (a driver can have been merged, or the rally deleted, since the app started); the one of the start when it cannot be read
+  async function lastCheckpoint(): Promise<SF.HallCheckpoint | null> {
+    const was = pending;
+    try {
+      const c = await theStore().loadCheckpoint(was?.eventId);
+      if (!c) pending = null;
+      return c;
+    } catch (e) {
+      console.error('Hall Control could not read the hall that was open:', e);
+      return was;
+    }
+  }
+  // the event of a checkpoint in the storage; null: nothing of it is there, or it cannot be read (everything is saved again then: that does no harm)
+  const storedOf = (c: SF.HallCheckpoint) =>
+    theStore()
+      .loadEvent(c.eventId)
+      .catch(e => (console.error('Hall Control could not read the saved rally:', e), null));
+  /** keep: the hall is offered again (what could not be saved is only in its checkpoint) */
+  async function close(keep = false): Promise<void> {
     if (!session) return;
     const s = session;
     ServicePark.close();
-    await s.stop(true);
+    await s.stop(!keep);
     cancelAnimationFrame(frameId);
     race?.dispose();
     race = null;
@@ -212,6 +251,16 @@ const HallControlLib = (function (root: any) {
     clearInterval(telling);
     if (typeof removeEventListener === 'function') removeEventListener('beforeunload', hold);
     tellMain();
+    await findPending();
+  }
+  // the newest hall that was open and was not closed
+  async function findPending(): Promise<void> {
+    try {
+      const c = await theStore().loadCheckpoint();
+      if (!session) pending = c && c.snapshot?.event?.state !== 'final' ? c : null;
+    } catch (e) {
+      console.error('Hall Control could not read the hall that was open:', e);
+    }
   }
   // at the start of the app: is there a hall to go on with?
   async function boot(): Promise<void> {
@@ -225,11 +274,10 @@ const HallControlLib = (function (root: any) {
       ); // any: the preload calls, looked up by name
       store = found.store;
       noStorage = found.why;
-      const c = await theStore().loadCheckpoint();
-      if (c && c.snapshot?.event?.state !== 'final') pending = c;
     } catch (e) {
-      console.error('Hall Control could not read the hall that was open:', e);
+      console.error('Hall Control could not find its storage:', e);
     }
+    await findPending();
   }
 
   // ---- the voice ----
@@ -463,16 +511,19 @@ const HallControlLib = (function (root: any) {
     else if (o.error && d.state === 'Idle') return;
     if (o.error) fail(stage, o.error);
   }
+  const closeAnyway = (why: string) => Dialog.confirm(why, { title: 'Not everything is saved', ok: 'Close anyway', cancel: 'Stay', danger: true }); // prettier-ignore
   async function leave() {
     if (!session) return;
     const left = session.scene(focus).view.runsLeft,
-      ok = await Dialog.confirm(left ? `${T.plural(left, 'run')} still to drive. The results so far are saved, but Hall Control forgets where every stage was.` : 'Every run has a result, and all of it is saved.', { title: 'Close this rally?', ok: 'Close the rally', cancel: 'Stay', danger: left > 0 }); // prettier-ignore
+      ok = await Dialog.confirm(left ? `${T.plural(left, 'run')} still to drive. ${session.unsaved() ? 'Not all results are saved yet: that is tried once more first. After that' : 'The results so far are saved, but'} Hall Control forgets where every stage was.` : `Every run has a result${session.unsaved() ? '. Not all of it is saved yet: that is tried once more first.' : ', and all of it is saved.'}`, { title: 'Close this rally?', ok: 'Close the rally', cancel: 'Stay', danger: left > 0 }); // prettier-ignore
     if (!ok || !session) return;
-    if (session.unsaved()) {
-      await session.retry();
-      if (session.unsaved() && !(await Dialog.confirm(`${session.saveError()}\n\nWhat could not be saved was put in a file in the rescued results folder.`, { title: 'Not everything is saved', ok: 'Close anyway', cancel: 'Stay', danger: true }))) return; // prettier-ignore
-    }
-    await close();
+    const s = session,
+      why = await s.secure(),
+      keep = !!why && !s.filed();
+    if (why && !(await closeAnyway(why + (keep ? '\n\nHome will offer to go on with this rally, with everything that is not saved.' : ''))))
+      return;
+    if (session !== s) return;
+    await close(keep);
     state.tab = 'home';
     render();
   }
@@ -862,11 +913,25 @@ const HallControlLib = (function (root: any) {
   }
 
   // ---- for Home ----
-  /** the hall that was open when the app stopped is closed: its accepted results stay saved */
+  /** the hall that was open when the app stopped is closed: its accepted results stay saved, and those that never were are saved first */
   async function dropCheckpoint(): Promise<void> {
     if (!pending) return;
-    await theStore().clearCheckpoint(pending.eventId);
-    pending = null;
+    const c = await lastCheckpoint();
+    if (c) {
+      const m = HallRun.merge(c, await storedOf(c));
+      if (m.unsaved.length || m.changed.length) {
+        const clock = HallRun.clock({ wall: Date.now(), us: c.snapshot.nowUs }),
+          store = { ...theStore(), saveCheckpoint: async () => {}, clearCheckpoint: async () => {} },
+          s = HallRun.create({ hall: RallyHall.restore(m.snapshot, clock.nowUs()), clock, store, by, unsavedAudit: m.unsaved });
+        s.saveAgain(m.changed);
+        await s.saved();
+        const why = await s.secure();
+        await s.stop(true);
+        if (why && !(await closeAnyway(why))) return;
+      }
+      await theStore().clearCheckpoint(c.eventId);
+    }
+    await findPending();
   }
 
   const pub = {

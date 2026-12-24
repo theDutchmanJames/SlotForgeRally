@@ -404,6 +404,35 @@ const RallyRecordsLib = (function (root: any) {
         : []
     );
 
+  // ---- a run that is saved again ----
+  // JSON with its keys in order: two records with the same content are the same text
+  const sorted = (v: any): string =>
+    // any: JSON of any kind
+    Array.isArray(v)
+      ? '[' + v.map(x => sorted(x ?? null)).join(',') + ']'
+      : v && typeof v === 'object'
+        ? '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + sorted(v[k])).join(',') + '}' // prettier-ignore
+        : JSON.stringify(v ?? null);
+  const crossingKey = (c: SF.RallyCrossing) => JSON.stringify([c.role, c.lane ?? null, c.tUs, c.source]);
+  // (what a correction says never changes; which later one undid it and what a recalculation found do)
+  const saying = ({ undoneBy: _undoneBy, redone: _redone, ...rest }: SF.RallyCorrection) => sorted(rest);
+  // (an attempt that was armed and called off again was none: the hall drops it and uses its number again)
+  const nothingYet = (a: SF.RallyAttempt) => a.end === 'open' && !a.raw.length && !a.notes.length;
+  /** A run only grows: '' when `next` goes on from `old` (or is the same), else what is missing or other in it. Hall Control and the storage both ask this. */
+  function behind(old: SF.RallyRunRecord, next: SF.RallyRunRecord): string {
+    for (const a of old.attempts) {
+      if (nothingYet(a)) continue;
+      const b = next.attempts.find(x => x.n === a.n);
+      if (!b || b.kind !== a.kind) return `attempt ${a.n} is missing`;
+      if (b.raw.length < a.raw.length || a.raw.some((c, i) => crossingKey(c) !== crossingKey(b.raw[i])))
+        return `attempt ${a.n} has other crossings`;
+      if (a.end !== 'open' && b.end === 'open') return `attempt ${a.n} has ended`;
+    }
+    if (next.corrections.length < old.corrections.length) return 'it has more corrections';
+    const other = old.corrections.findIndex((c, i) => saying(c) !== saying(next.corrections[i]));
+    return other < 0 ? '' : `correction ${other + 1} is another one`;
+  }
+
   // ---- what still uses a record (null: nothing): it is not deleted then ----
   const NOUN: Record<string, string> = { tracks: 'stage', drivers: 'driver', slotcars: 'car', raceclasses: 'class', rulebooks: 'rulebook' };
   const names = (l: string[]) => l.slice(0, 3).map(n => `"${n}"`).join(', ') + (l.length > 3 ? ` and ${l.length - 3} more` : ''); // prettier-ignore
@@ -522,6 +551,8 @@ const RallyRecordsLib = (function (root: any) {
     seasonOf,
     seasonEntries,
     givenRounds,
+    sorted,
+    behind,
     inUse
   };
   root.RallyRecords = api;

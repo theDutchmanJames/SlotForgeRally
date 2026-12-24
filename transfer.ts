@@ -512,6 +512,8 @@ function plan(
     delete row.trackDesign;
     delete row.custom;
     refsOf(r.e, row).forEach(ref => ref.set((keep[ref.entity] && keep[ref.entity][ref.get()]) || ''));
+    // (as for a copy: the numbers per class of a rulebook go along with the class)
+    if (r.e === 'rulebooks') require('./rally-transfer').remapRules(row, keep.raceclasses || {});
     // (2.4.0 review) as for a copy: a driver that did not come along leaves the team and the roster
     if (r.e === 'teams') row.drivers = (Array.isArray(row.drivers) ? row.drivers : []).filter(Boolean);
     if (r.e === 'championships') row.roster = (Array.isArray(row.roster) ? row.roster : []).filter((x: any) => x && x.driver); // any: imported file, checked here

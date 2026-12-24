@@ -160,6 +160,9 @@ async function garageMerge(from: SF.Driver, all: SF.Driver[]) {
     read: (d: HTMLDialogElement) => d.querySelector('[data-into]').value
   });
   if (!v) return false;
+  // (a rally that is still open on the pages of Results or Rally Setup is read again after this: it has the old driver in memory)
+  if (typeof EventDesk !== 'undefined') await EventDesk.drop();
+  if (typeof RallyResults !== 'undefined') await RallyResults.drop();
   const r = await api.mergeDrivers(from.id, v);
   if (r && r.unsupported) {
     await Dialog.alert(r.reason || 'Merging drivers is not available with this database.');

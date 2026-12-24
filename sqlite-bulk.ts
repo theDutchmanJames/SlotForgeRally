@@ -244,7 +244,11 @@ function collect(store: SqliteStoreClass, picks: unknown, deps = true, info: SF.
         store,
         (bundle.items.events || []).map((e: { id: string }) => e.id)
       );
-    return rally ? { ...bundle, rally } : bundle;
+    if (!rally) return bundle;
+    // (what is bigger than one import takes would be a file that nobody can read back)
+    if (Buffer.byteLength(JSON.stringify(rally)) + Buffer.byteLength(JSON.stringify(bundle)) > MAX_TRANSFER)
+      throw Error('These rallies are too big for one export file (more than 48 MB). Pick fewer of them, or make a backup.');
+    return { ...bundle, rally };
   });
 }
 function dependencies(store: SqliteStoreClass, picks: unknown) {
@@ -275,7 +279,9 @@ function importItems(store: WorkingStore, { bundle }: any) {
   if (RallyFiles.has(bundle)) {
     // (a car that comes in with the file, or replaces mine, brings its own lap counters)
     const own = new Set([...data.slotcars.slice(lengths.slotcars).map((c: { id: string }) => c.id), ...(Array.isArray(bundle.replaced) ? bundle.replaced : []).filter((x: unknown) => String(x).startsWith('slotcars:')).map((x: string) => x.slice(9))]); // prettier-ignore
-    counts.rally = RallyFiles.importInto(store, bundle.rally, ids, (id: string) => !own.has(id)).runs;
+    const added = RallyFiles.importInto(store, bundle.rally, ids, (id: string) => !own.has(id));
+    counts.rally = added.runs;
+    if (added.left) counts._left = added.left; // (runs that do not fit the rally that is here: the page says it)
   }
   store.checkpoint('import-written');
   return counts;
@@ -291,6 +297,24 @@ function inspect(file: string) {
     result = Transfer.check(bundle);
   if (!result.ok) throw Error(result.error);
   return { ...result, sha256: hash(JSON.stringify(bundle)) };
+}
+// Gives a finished file its own name, never over a file that is there: a hard link does that in one step. A USB stick (FAT32, exFAT) and some network
+// drives have no hard links: there the file is copied, and a copy that did not work out is taken away again.
+function publishFile(temp: string, file: string) {
+  try {
+    fs.linkSync(temp, file);
+    return;
+  } catch (error: unknown) {
+    if (['EEXIST', 'ENOSPC', 'EDQUOT'].includes((error as { code?: string }).code || '')) throw error;
+  }
+  fs.closeSync(fs.openSync(file, 'wx')); // (from here on the file is ours: one that was there is refused, and stays)
+  try {
+    fs.copyFileSync(temp, file);
+    sync(file);
+  } catch (error: unknown) {
+    fs.rmSync(file, { force: true });
+    throw error;
+  }
 }
 function exportLegacy(store: SqliteStoreClass, file: string, info: SF.TransferInfo = {}, checkpoint: (stage: string) => void = () => {}) {
   // Write one record at a time within one snapshot. No database-sized IPC or JSON string.
@@ -337,10 +361,9 @@ function exportLegacy(store: SqliteStoreClass, file: string, info: SF.TransferIn
     throw error;
   }
   fs.closeSync(fd);
-  // A hard link publishes exclusively; even a concurrent file creation cannot be overwritten.
   try {
     checkpoint('before-publish');
-    fs.linkSync(temp, file);
+    publishFile(temp, file);
   } finally {
     fs.unlinkSync(temp);
   }

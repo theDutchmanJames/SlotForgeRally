@@ -36,7 +36,8 @@ D.register(keys.kind);
 ds.setConnected(true, 'ds200');
 virtual.set(true);
 const open: Any[] = [];
-after(() => Promise.all(open.map(s => s.stop())));
+const quiet: Any[] = []; // (without devices)
+after(() => Promise.all([...open, ...quiet].map(s => s.stop())));
 // a hall on a clock that is moved by hand; who: what times stage 1, 2, …
 function demo(who: string[] = [], more: Any = {}) {
   open.at(-1)?.timing.stop(); // (the devices belong to one hall at a time)
@@ -448,6 +449,161 @@ test('after a crash the hall goes on: nothing that was accepted is lost, cars th
   assert.equal(r.hall.desk(3).data.calls, c.snapshot.desks[2].calls, 'and no calls to make up for');
   // the car that was running: call it again, or type its time
   assert.equal(r.hall.command(4, 'typeTime', { us: 48210000, reason: 'stopwatch' }, { nowUs: later + 2000, wall: scene.wall, by: 'Director' }).error, undefined); // prettier-ignore
+});
+// the evening with everything saved, then the app stops: the hall as it was kept last, opened again with what the storage has
+async function evening(more: Any = {}) {
+  const store = Store.memory(more),
+    { s } = at2043(store);
+  s.start('all');
+  await s.saved();
+  await s.checkpoint();
+  quiet.push(s);
+  return { s, store };
+}
+async function again(store: Any, c: Any = null) {
+  c ??= await store.loadCheckpoint();
+  const wall = scene.wall + 600000,
+    us = c.snapshot.nowUs + 600e6,
+    r = Run.resume(c, us, wall, await store.loadEvent('winter-3')),
+    s = Run.create({ hall: r.hall, clock: Run.clock({ wall, us, rate: 0 }), store, savedAudit: r.savedAudit, unsavedAudit: r.unsaved });
+  s.start([...r.changed, ...r.cars.filter((x: Any) => x.was === 'running').map((x: Any) => `${x.entryId}@${x.stage}`)]);
+  await s.saved();
+  quiet.push(s);
+  return { s, r };
+}
+const runIn = (s: Any, id: string) => s.hall.runs().find((r: Any) => r.runId === id);
+const plain = (x: Any) => JSON.parse(JSON.stringify(x));
+const byId = (list: Any[]) => Object.fromEntries(list.map(a => [a.id, plain(a)]));
+test('after a crash the hall saves what the storage never got: runs, corrections, a late change of the event, and their audit lines', async () => {
+  let down = false;
+  const { s, store } = await evening({ fail: (w: string) => down && w !== 'checkpoint' });
+  down = true;
+  s.commands(4, ['stop', 'accept']);
+  s.take(s.hall.correct('e7@4', { kind: 'penalty', value: { sec: 5, label: 'Late' }, reason: 'late' }, s.ctx()));
+  s.take(s.hall.change((e: Any) => ({ event: { ...e, name: 'Another name' }, audit: { wall: scene.wall, by: 'Director', action: 'rename', before: null, after: null, reason: '' } }), s.ctx())); // prettier-ignore
+  await s.saved();
+  await s.checkpoint();
+  assert.equal(store.kept.runs['e12@4'], undefined);
+  down = false;
+  const { s: s2, r } = await again(store);
+  assert.deepEqual([r.changed.includes('e12@4'), r.changed.includes('e7@4'), r.changed.includes('e5@1'), r.other], [true, true, false, []]);
+  assert.equal(s2.unsaved(), 0);
+  assert.deepEqual(store.kept.runs['e12@4'], plain(runIn(s2, 'e12@4')));
+  assert.equal(store.kept.runs['e7@4'].corrections.length, 2);
+  assert.equal(store.kept.events['winter-3'].event.name, 'Another name');
+  assert.deepEqual(plain(store.kept.audit), byId(s2.hall.audit()), 'every line, each once');
+  // nothing of it is in the storage (or it cannot be read): all of it is saved
+  const bare = Store.memory(),
+    c = await store.loadCheckpoint();
+  const { s: s3 } = await again(bare, c);
+  assert.equal(s3.unsaved(), 0);
+  assert.equal(Object.keys(bare.kept.runs).length, s3.hall.runs().filter((x: Any) => x.accepted || x.corrections.length).length);
+  assert.deepEqual(plain(bare.kept.audit), byId(s3.hall.audit()));
+});
+test('a crash between a save and the checkpoint: the hall goes on with the result that was saved, and its desk is free', async () => {
+  for (const before of [[], ['stop']]) {
+    const { s, store } = await evening();
+    s.commands(4, before);
+    await s.checkpoint();
+    const c = await store.loadCheckpoint();
+    assert.equal(c.snapshot.desks.find((d: Any) => d.stage === 4).state, before.length ? 'Finished' : 'Running');
+    s.commands(4, before.length ? ['accept'] : ['stop', 'accept']);
+    s.take(s.hall.lateEntry({ ...s.hall.event().entries[0], entryId: 'late', no: 99, driverId: 'new', driverName: 'New', carId: 'newcar', groupId: s.hall.event().groups[0].id }, s.ctx(), { anyway: true })); // prettier-ignore
+    await s.saved();
+    const stored = plain(store.kept.runs['e12@4']),
+      { s: s2, r } = await again(store, c);
+    assert.deepEqual([stateOf(s2.hall, 4), s2.hall.desk(4).data.entryId, r.other], ['Idle', null, []]);
+    assert.ok(!r.cars.some((x: Any) => x.stage === 4), 'no re-run');
+    assert.deepEqual(plain(runIn(s2, 'e12@4')), stored);
+    assert.ok(
+      s2.hall.event().entries.some((e: Any) => e.entryId === 'late'),
+      'the event that was saved last'
+    );
+    assert.deepEqual(plain(store.kept.audit), byId(s2.hall.audit()));
+    // and it can be corrected and saved
+    s2.take(s2.hall.correct('e12@4', { kind: 'editTime', value: { us: 55000000 }, reason: 'stopwatch' }, s2.ctx()));
+    await s2.saved();
+    assert.deepEqual([s2.unsaved(), store.kept.runs['e12@4'].corrections.length], [0, 2]);
+  }
+});
+test('a stored run with a penalty but without an accept keeps its desk; a stored re-run waits for its car', async () => {
+  const { s, store } = await evening(),
+    c = await store.loadCheckpoint();
+  s.commands(4, ['stop']);
+  s.take(s.hall.correct('e12@4', { kind: 'penalty', value: { sec: 5, label: 'Late' }, reason: 'late' }, s.ctx()));
+  await s.saved();
+  const one = await again(store, c);
+  assert.equal(stateOf(one.s.hall, 4), 'Finished');
+  one.s.command(4, 'accept');
+  await one.s.saved();
+  const read = (await store.loadEvent('winter-3')).runs.find((r: Any) => r.runId === 'e12@4');
+  assert.deepEqual([one.s.unsaved(), store.kept.runs['e12@4'].corrections.length, read.accepted], [0, 2, true]);
+  const b = await evening(),
+    c2 = await b.store.loadCheckpoint();
+  b.s.commands(4, ['stop']);
+  b.s.command(4, 'rerun', { reason: 'deslot by a marshal' });
+  await b.s.saved();
+  const two = await again(b.store, c2);
+  assert.deepEqual([stateOf(two.s.hall, 4), two.s.hall.desk(4).data.entryId, runIn(two.s, 'e12@4').corrections.length], ['Void', 'e12', 1]);
+});
+test('another result of a run in the storage stays, and the hall says which; its own lines go along without an undo', async () => {
+  const { s, store } = await evening(),
+    c = await store.loadCheckpoint();
+  s.commands(4, ['stop', 'accept']);
+  await s.saved();
+  // (the checkpoint of a hall that went on from the older one: the car drove again)
+  const old = Run.resume(c, c.snapshot.nowUs + 1e6, scene.wall);
+  old.hall.command(
+    4,
+    'typeTime',
+    { us: 55000000, reason: 'again' },
+    { nowUs: c.snapshot.nowUs + 2e6, wall: scene.wall + 5, by: 'Director' }
+  );
+  const { s: s2, r } = await again(store, { ...c, snapshot: old.hall.snapshot() });
+  assert.deepEqual(r.other, ['e12@4']);
+  assert.deepEqual(plain(runIn(s2, 'e12@4')), plain(store.kept.runs['e12@4']));
+  assert.equal(runIn(s2, 'e12@4').accepted, true);
+  assert.equal(s2.unsaved(), 0);
+  const ids = s2.hall.audit().map((a: Any) => a.id);
+  assert.equal(new Set(ids).size, ids.length, 'every line has a number of its own');
+  assert.equal(s2.hall.audit().find((a: Any) => a.action === 'typeTime' && a.runId === 'e12@4').correctionId, undefined);
+});
+test('while saves keep failing the rescue file has all that is not saved, and the hall says when there is no file', async () => {
+  let down = false,
+    noFile = false;
+  const { s, store } = await evening({ fail: (w: string) => down && w !== 'checkpoint' }),
+    write = store.rescue;
+  store.rescue = async (what: Any) => {
+    if (noFile) throw Error('no room');
+    return write(what);
+  };
+  // (the store is read by the hall at each call)
+  const h = Run.create({ hall: s.hall, clock: s.clock, store });
+  down = true;
+  const inFile = () => store.rescued.at(-1).runs.map((r: Any) => r.runId).sort(); // prettier-ignore
+  h.commands(4, ['stop', 'accept']);
+  await h.saved();
+  assert.deepEqual([h.unsaved() > 0, inFile()], [true, ['e12@4']]);
+  for (const id of ['e7@4', 'e5@1'])
+    h.take(h.hall.correct(id, { kind: 'penalty', value: { sec: 5, label: 'Late' }, reason: 'late' }, h.ctx()));
+  const why = await h.secure();
+  assert.deepEqual([store.rescued.length, inFile()], [1, ['e12@4', 'e5@1', 'e7@4']]);
+  assert.match(why, /The disk is full\.[^]*was put in a file .*rescued\.json/);
+  assert.equal(h.filed(), true);
+  // the file cannot be written either: nothing is promised
+  noFile = true;
+  h.take(h.hall.correct('e3@1', { kind: 'penalty', value: { sec: 5, label: 'Late' }, reason: 'late' }, h.ctx()));
+  assert.match(await h.secure(), /could not be put in a file either/);
+  assert.equal(h.filed(), false);
+  noFile = down = false;
+  assert.equal(await h.secure(), '');
+  // what fails after everything was saved gets a file of its own
+  down = true;
+  h.take(h.hall.correct('e7@4', { kind: 'penalty', value: { sec: 1, label: 'Late' }, reason: 'late' }, h.ctx()));
+  await h.secure();
+  assert.deepEqual([store.rescued.length, inFile()], [2, ['e7@4']]);
+  down = false;
+  await h.stop();
 });
 test('a stored event is opened as far as it was run', async () => {
   const { s, store } = at2043();
