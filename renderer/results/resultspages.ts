@@ -5,6 +5,7 @@ const ResultsPagesLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
   const Ruling: typeof RallyRulingLib = node ? require!('../rally/ruling.js') : root.RallyRuling;
+  const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
   const PhoneRun: typeof PhoneRunLib = node ? require!('../phonerun.js') : root.PhoneRun;
   const B: typeof ResultsBookLib = node ? require!('./resultsbook.js') : root.ResultsBook;
   const D: typeof StageDeskLib = node ? require!('../hall/stagedesk.js') : root.StageDesk;
@@ -278,10 +279,16 @@ const ResultsPagesLib = (function (root: any) {
       end = b.protestEnd(),
       ready = b.event.state === 'provisional' && !stop.length && !more.unsaved,
       open = b.event.protests.filter(p => p.open),
-      waits = b.event.entries.filter(e => e.checkIn === 'in').flatMap(e => (e.pending || []).map(p => ({ e, p })));
+      gone = Rot.excluded(b.results),
+      waits = b.event.entries.filter(e => e.checkIn === 'in' && !gone.has(e.entryId)).flatMap(e => (e.pending || []).map(p => ({ e, p })));
     const intro = b.isFinal
       ? 'The event is locked. A time can only change after "Unlock", and that is written in the audit trail. Live screens and exports say Final.'
-      : 'Final locks the event: times can then only change with "Unlock", which is logged. Live screens and exports switch from Provisional to Final.';
+      : 'Final locks the event: times can then only change with "Unlock", which is logged. Live screens and exports switch from Provisional to Final.' +
+        (b.cfg.results.finalAfter !== 'lastRun'
+          ? ''
+          : b.event.unlocked
+            ? ' You unlocked this result, so it stays provisional until you publish it again.'
+            : ' With this rulebook Hall Control does it by itself after the last run, once nothing below stands in the way.');
     const go = { matrix: ['page', 'matrix', 'Open the matrix'], audit: ['do', 'audit', 'Open the audit trail'], ties: ['do', 'ties', 'See the ties'] } as const; // prettier-ignore
     const lines = rows
       .map(r => {
@@ -296,7 +303,7 @@ const ResultsPagesLib = (function (root: any) {
     const status = more.unsaved
       ? `${T.plural(more.unsaved, 'save')} did not work: the results are not stored yet.`
       : b.isFinal
-        ? `Published by ${last?.by || 'the Director'}${last ? ` · ${T.hm(last.wall)}` : ''}`
+        ? `${last?.by === 'System' ? 'Final by the rulebook, after the last run' : `Published by ${last?.by || 'the Director'}`}${last ? ` · ${T.hm(last.wall)}` : ''}`
         : stop.length
           ? stop.map(x => x.text).join(' ')
           : `Checked ${T.hm(b.wall)}${end !== null && b.cfg.results.protestMin ? ` · protest time closed ${T.hm(end)}` : ''}`;

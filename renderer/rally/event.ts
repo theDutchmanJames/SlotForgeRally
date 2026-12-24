@@ -594,11 +594,12 @@ const RallyEventLib = (function (root: any) {
       audit: audit(who, 'start', { before: { state: event.state }, after: { state: 'running' } })
     };
   }
-  // the runs that have no result yet, for every entry that takes part (a no-show has DNS everywhere, a withdrawn car is out)
+  // the runs that have no result yet, for every entry that takes part (a no-show has DNS everywhere, a withdrawn or excluded car is out)
   function openRuns(event: Pick<Ev, 'entries' | 'stages'>, results: readonly SF.RallyResult[]): { entryId: string; stage: number }[] {
-    const done = new Set(results.filter(Rot.hasResult).map(r => r.entryId + '@' + r.stage));
+    const done = new Set(results.filter(Rot.hasResult).map(r => r.entryId + '@' + r.stage)),
+      gone = Rot.excluded(results);
     return event.entries
-      .filter(e => e.checkIn === 'in')
+      .filter(e => e.checkIn === 'in' && !gone.has(e.entryId))
       .flatMap(e => event.stages.map(s => ({ entryId: e.entryId, stage: s.stage })))
       .filter(x => !done.has(x.entryId + '@' + x.stage));
   }
@@ -606,7 +607,10 @@ const RallyEventLib = (function (root: any) {
   function settle(event: Ev, results: readonly SF.RallyResult[], wall: number): Ev {
     const open = openRuns(event, results).length;
     if (event.state === 'running' && !open && results.length) return { ...event, state: 'provisional', provisionalAt: wall };
-    if (event.state === 'provisional' && open) return { ...event, state: 'running', provisionalAt: null };
+    if (event.state === 'provisional' && open) {
+      const { unlocked: _, ...rest } = event; // (driven on after an unlock: the rules of the rulebook hold again)
+      return { ...rest, state: 'running', provisionalAt: null };
+    }
     return event;
   }
   // The Director publishes the result after the final check (items: RallyStandings.finalCheck). Refused while an item blocks it.
@@ -615,8 +619,9 @@ const RallyEventLib = (function (root: any) {
     if (event.state !== 'provisional') return { error: 'The event is not finished yet.' };
     const stop = items.filter(i => i.level === 'block');
     if (stop.length) return { error: 'Not possible yet: ' + stop.map(i => i.text).join(' ') };
+    const { unlocked: _, ...rest } = event;
     return {
-      event: { ...event, state: 'final' },
+      event: { ...rest, state: 'final' },
       audit: audit(who, 'publish', { before: { state: event.state }, after: { state: 'final' } })
     };
   }
@@ -624,7 +629,7 @@ const RallyEventLib = (function (root: any) {
     if (event.state !== 'final') return { error: 'The event is not final.' };
     if (!given(reason)) return { error: 'Give a reason.' };
     return {
-      event: { ...event, state: 'provisional' },
+      event: { ...event, state: 'provisional', unlocked: true },
       audit: audit(who, 'unlock', { before: { state: 'final' }, after: { state: 'provisional' }, reason })
     };
   }

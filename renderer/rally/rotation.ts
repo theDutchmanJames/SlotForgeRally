@@ -9,7 +9,7 @@ const RallyRotationLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const Rng: typeof RallyRng = typeof module !== 'undefined' ? require!('./rng.js') : root.RallyRng;
   type Cfg = Pick<SF.RallyCfg, 'groups'>;
-  type Results = readonly Pick<SF.RallyResult, 'entryId' | 'stage' | 'status' | 'wall' | 'ahead'>[];
+  type Results = readonly (Pick<SF.RallyResult, 'entryId' | 'stage' | 'status' | 'wall' | 'ahead'> & Partial<Pick<SF.RallyResult, 'made' | 'measuredUs'>>)[];
   const MIN = 60000;
 
   // ---- groups ----
@@ -330,10 +330,18 @@ const RallyRotationLib = (function (root: any) {
   const ranKey = (entryId: string, stage: number) => entryId + '@' + stage;
   const doneSet = (results: Results) => new Set(results.filter(hasResult).map(r => ranKey(r.entryId, r.stage)));
 
+  // The cars that were excluded: one result says it, and it takes the car out of the rally. No stage waits for them or calls them; when the exclusion is
+  // undone they are back.
+  const excluded = (results: readonly { entryId: string; status: SF.RallyStatus | null }[]) =>
+    new Set(results.filter(r => r.status === 'EXC').map(r => r.entryId));
+
   /** per group: the stages it has left, in the order of the plan (a late entry that still runs one of them does not call its group back) */
   function stagesLeft(event: Pick<SF.RallyEvent, 'groups' | 'entries' | 'rotation'>, results: Results): Record<string, number[]> {
     const done = doneSet(results),
-      own = doneSet(results.filter(r => !r.ahead)), // (without the cars the Director sent ahead of their group)
+      gone = excluded(results),
+      // (what shows that a group moved on: a run of one of its cars. Not of a car the Director sent ahead, and not a result without a run, which a car can
+      // have on a stage to come: a DNS, an exclusion, heavy damage)
+      own = doneSet(results.filter(r => !r.ahead && !r.made && r.status !== 'DNS' && !(r.status === 'EXC' && r.measuredUs === null))),
       out: Record<string, number[]> = {};
     for (const g of event.groups) {
       const cars = carsOfGroup(g, event.entries);
@@ -341,7 +349,7 @@ const RallyRotationLib = (function (root: any) {
       const any = row.map(st => st !== null && cars.some(e => own.has(ranKey(e.entryId, st)) && !e.late?.ahead?.includes(st)));
       out[g.id] = row.filter((st, i): st is number => {
         if (st === null) return false;
-        return cars.every(e => done.has(ranKey(e.entryId, st)) || e.late?.later?.includes(st)) || any.slice(i + 1).some(Boolean);
+        return cars.every(e => gone.has(e.entryId) || done.has(ranKey(e.entryId, st)) || e.late?.later?.includes(st)) || any.slice(i + 1).some(Boolean);
       });
     }
     return out;
@@ -352,11 +360,12 @@ const RallyRotationLib = (function (root: any) {
   function leftBehind(event: Pick<SF.RallyEvent, 'groups' | 'entries' | 'rotation' | 'stages'>, results: Results): SF.RallyLeftBehind[] {
     if (!event.rotation) return [];
     const done = doneSet(results),
+      gone = excluded(results),
       left = stagesLeft(event, results);
     return event.stages.flatMap(({ stage }) =>
       starters(event.entries).flatMap(e => {
         const g = event.groups.find(x => inGroup(e, x));
-        if (done.has(ranKey(e.entryId, stage)) || (g && !left[g.id].includes(stage))) return [];
+        if (gone.has(e.entryId) || done.has(ranKey(e.entryId, stage)) || (g && !left[g.id].includes(stage))) return [];
         return [{ stage, entryId: e.entryId, group: g?.id ?? null, later: !!e.late?.later?.includes(stage) }];
       })
     );
@@ -439,7 +448,8 @@ const RallyRotationLib = (function (root: any) {
     if (mode === 'free') {
       const g = event.groups.find(x => x.id === group),
         done = doneSet(results),
-        cars = g ? carsOfGroup(g, event.entries) : [];
+        gone = excluded(results),
+        cars = g ? carsOfGroup(g, event.entries).filter(e => !gone.has(e.entryId)) : [];
       if (cars.length && cars.every(e => done.has(ranKey(e.entryId, stage))))
         return { error: `Group ${group} has already run stage ${stage}.` };
       return { ok: true };
@@ -636,6 +646,7 @@ const RallyRotationLib = (function (root: any) {
       mode = cfg.groups.mode;
     const slot = event.slot || (rot && event.startWall !== null ? slotClock(event, cfg, nowWall).slot : 1);
     const done = doneSet(live.results),
+      gone = excluded(live.results),
       hold = occupancy(event, slot, live.results);
     return event.stages.map(({ stage }) => {
       const o = hold.find(x => x.stage === stage)!;
@@ -660,6 +671,7 @@ const RallyRotationLib = (function (root: any) {
           }
         }
       }
+      order = order.filter(c => !gone.has(c) || done.has(ranKey(c, stage)));
       const ran = order.filter(c => done.has(ranKey(c, stage))).length,
         next2 = order.filter(c => c !== onStage && !done.has(ranKey(c, stage))).slice(0, 2),
         busy = (live.desks || []).filter(d => d.stage !== stage && d.entryId).map(d => d.entryId!);
@@ -690,6 +702,7 @@ const RallyRotationLib = (function (root: any) {
     makeGroups,
     moveDriver,
     carsOfGroup,
+    excluded,
     slotLoad,
     planRotation,
     cellOf,

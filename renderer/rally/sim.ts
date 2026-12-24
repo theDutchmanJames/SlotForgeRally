@@ -173,7 +173,8 @@ const RallySimLib = (function (root: any) {
       if (!group) return;
       const list = group === t.group ? hall.order(s.stage) : Rot.orderOf(e, group, s.stage, e.slot || 1, cfg);
       const done = new Set(hall.results().filter(r => r.stage === s.stage && Rot.hasResult(r)).map(r => r.entryId)); // prettier-ignore
-      const left = list.filter(id => !done.has(id) && e.entries.find(x => x.entryId === id)?.checkIn === 'in');
+      const out = Rot.excluded(hall.results()),
+        left = list.filter(id => !done.has(id) && !out.has(id) && e.entries.find(x => x.entryId === id)?.checkIn === 'in');
       // (nobody can drive two cars at once: only without a rotation can a driver or a car be on another stage)
       const id = left.find(x => {
         const y = e.entries.find(z => z.entryId === x)!;
@@ -196,8 +197,9 @@ const RallySimLib = (function (root: any) {
     // free running: the group that is on this stage, or one that is nowhere and still has to run it
     function freeGroup(stage: number, here: string | null): string | null {
       const e = hall.event(),
+        out = Rot.excluded(hall.results()),
         done = (g: string, st: number) =>
-          e.entries.filter(x => x.groupId === g && x.checkIn === 'in').every(x => hall.results().some(r => r.entryId === x.entryId && r.stage === st && Rot.hasResult(r))); // prettier-ignore
+          e.entries.filter(x => x.groupId === g && x.checkIn === 'in' && !out.has(x.entryId)).every(x => hall.results().some(r => r.entryId === x.entryId && r.stage === st && Rot.hasResult(r))); // prettier-ignore
       if (here && !done(here, stage)) return here;
       const elsewhere = stages.filter(s => s.stage !== stage).map(s => hall.turn(s.stage).group).filter((g, i, a) => g && a.indexOf(g) === i && stages.some(s => s.stage !== stage && hall.turn(s.stage).group === g && !done(g, s.stage))); // prettier-ignore
       return e.groups.map(g => g.id).find(g => !elsewhere.includes(g) && !done(g, stage)) ?? null;

@@ -84,7 +84,7 @@ const ResultsBookLib = (function (root: any) {
       if (!kept.has(key)) kept.set(key, f());
       return kept.get(key) as V;
     };
-    const key = (f: Filter = {}) => JSON.stringify([f.classId, f.groupId, f.tag, f.rtr]);
+    const key = (f: Filter = {}) => JSON.stringify([f.classId, f.groupId, f.tag, f.club, f.rtr]);
     const opts = (filter: Filter | undefined) => ({ filter, nowWall: src.wall });
 
     // ---- the engine's tables ----
@@ -101,7 +101,8 @@ const ResultsBookLib = (function (root: any) {
     const name = (id: string | null | undefined) => T.nameOf(sc.entry(id));
     const stageOf = (n: number) => event.stages.find(s => s.stage === n)!;
     const classOf = (id: string) => event.classes.find(c => c.id === id) || null;
-    const isFinal = sc.standings.stamp === 'final',
+    // (the event itself: with "final after the last run" the stamp can say it a moment before the rally is locked, or in a rally that was closed before that)
+    const isFinal = event.state === 'final',
       imaginary = Ev.imaginary(event, results);
     const cars = event.entries.filter(e => e.checkIn !== 'notYet').length;
     const drivers = new Set(event.entries.filter(e => e.checkIn !== 'notYet').map(e => e.driverId)).size;

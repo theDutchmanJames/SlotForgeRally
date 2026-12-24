@@ -125,6 +125,8 @@ declare namespace SF {
     slot: number;
     /** when every run had a result (the protest window starts) */
     provisionalAt: number | null;
+    /** the Director unlocked the final result: it becomes final again when he publishes it, not by itself (results.finalAfter = lastRun) */
+    unlocked?: true;
     protests: { id: string; text: string; open: boolean; runId?: string }[];
     powerStage: number | null;
     championship: { id: string; round: number } | null;

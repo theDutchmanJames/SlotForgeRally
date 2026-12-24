@@ -94,7 +94,7 @@ const RallyStandingsLib = (function (root: any) {
     (!f.tag || e.tags.includes(f.tag)) &&
     (!f.club || club(e.club) === club(f.club)) &&
     (!f.rtr || e.rtr);
-  const excluded = (rs: readonly Result[]) => new Set(rs.filter(r => r.status === 'EXC').map(r => r.entryId));
+  const { excluded } = Rot;
 
   // the places in a sorted list: equal ones share it and the next place is skipped
   function places<T>(list: readonly T[], same: (a: T, b: T) => boolean): number[] {
@@ -190,12 +190,13 @@ const RallyStandingsLib = (function (root: any) {
         return { id: g.id, stages, done: open < 0 ? stages.length : open };
       });
     } else {
-      const done = new Set(rs.filter(Rot.hasResult).map(r => r.entryId + '@' + r.stage));
+      const done = new Set(rs.filter(Rot.hasResult).map(r => r.entryId + '@' + r.stage)),
+        gone = excluded(rs);
       const last = (s: number, ids: Set<string>) =>
         Math.max(0, ...rs.filter(r => r.stage === s && ids.has(r.entryId)).map(r => r.wall || 0));
       const sets = cfg.groups.mode === 'free' && event.groups.length ? event.groups : [Rot.everyone(event.entries)];
       rows = sets.map(g => {
-        const cars = Rot.carsOfGroup(g, event.entries),
+        const cars = Rot.carsOfGroup(g, event.entries).filter(e => !gone.has(e.entryId)),
           ids = new Set(cars.map(e => e.entryId));
         const stages = S.filter(s => cars.every(e => done.has(e.entryId + '@' + s)))
           .map(s => ({ s, wall: last(s, ids) }))
@@ -462,14 +463,16 @@ const RallyStandingsLib = (function (root: any) {
   const windowEnd = (event: Ev, cfg: Cfg) => (event.provisionalAt === null ? null : event.provisionalAt + cfg.results.protestMin * MIN);
   function stampOf(event: Ev, rs: readonly Result[], cfg: Cfg, nowWall?: number): 'provisional' | 'final' {
     if (event.state === 'final') return 'final';
-    if (cfg.results.finalAfter !== 'lastRun' || event.state !== 'provisional') return 'provisional';
-    const end = windowEnd(event, cfg);
+    if (cfg.results.finalAfter !== 'lastRun' || event.state !== 'provisional' || event.unlocked) return 'provisional';
+    const end = windowEnd(event, cfg),
+      gone = excluded(rs);
     return !Event.openRuns(event, rs).length &&
       rs.every(r => r.accepted !== false) &&
       end !== null &&
       nowWall !== undefined &&
       nowWall >= end &&
-      !event.protests.some(p => p.open)
+      !event.protests.some(p => p.open) &&
+      !event.entries.some(e => e.checkIn === 'in' && !gone.has(e.entryId) && e.pending?.length)
       ? 'final'
       : 'provisional';
   }
@@ -628,7 +631,8 @@ const RallyStandingsLib = (function (root: any) {
     add('unaccepted', 'block', wait.length, `${n(wait.length, 'run')} not accepted yet.`, 'Every run is accepted.', ids(wait));
 
     const protests = event.protests.filter(p => p.open),
-      pending = event.entries.flatMap(e => (e.checkIn === 'in' ? e.pending || [] : []));
+      gone = excluded(rs), // (an excluded car has no time a penalty could change)
+      pending = event.entries.flatMap(e => (e.checkIn === 'in' && !gone.has(e.entryId) ? e.pending || [] : []));
     add(
       'protests',
       'block',
