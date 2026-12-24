@@ -11,7 +11,7 @@ The source is not on GitHub either. **Nothing goes there until the maker decides
 | --- | --- | --- |
 | Windows x64 | `SlotForgeRally-x.y.z-Setup-x64.exe`, `-Portable-x64.exe` | Built; the packaged app was driven on a temporary profile. The installer was not run |
 | macOS, Intel and Apple Silicon | `-mac-universal.dmg`, `-mac-universal.zip` | Set up, not built |
-| Linux x64 | `-linux-x86_64.AppImage`, `-linux-amd64.deb` | Both built in a container without network. The AppImage was unpacked and started there once, with `--no-sandbox`: the setup guide was right. The .deb was never installed or started, and no real Linux computer has run either |
+| Linux x64 | `-linux-x86_64.AppImage`, `-linux-amd64.deb` | Both built in a container without network. The AppImage was unpacked and started there once, with `--no-sandbox`: the setup guide was right. The .deb was installed, started (also with `--no-sandbox`) and removed again there; that container has no `xdg-utils`, so that one dependency was passed over. No real Linux computer has run either |
 
 - App id `io.github.thedutchmanjames.slotforgerally`, name SlotForge Rally, data folder `slotforge-rally`. Windows lists it as "SlotForge Rally x.y.z" under Installed apps.
 - The installer asks for a folder, and for this user or everybody. Uninstalling keeps the data.
@@ -20,6 +20,7 @@ The source is not on GitHub either. **Nothing goes there until the maker decides
 
 ## Linux: what is in the packages
 
+- "The app keeps its normal priority" in the log is normal on Linux: a program may not raise its own priority there. Everything works; on a full computer the app gets no turn before the others.
 - How to make them, on Linux or in Docker with the fingerprints of every tool: [BUILDING-FROM-SOURCE.md](BUILDING-FROM-SOURCE.md#linux-packages-in-docker). The scripts are in `tools/linux`.
 - The .deb asks for `libgtk-3-0`, `libnotify4`, `libnss3`, `libxss1`, `libxtst6`, `xdg-utils`, `libatspi2.0-0`, `libuuid1` and `libsecret-1-0`, and suggests
   `libappindicator3-1`. It sets up Chromium's sandbox when it is installed. Its maintainer is a name without an e-mail address; look at that again
