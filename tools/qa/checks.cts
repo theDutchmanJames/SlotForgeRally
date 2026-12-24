@@ -61,15 +61,6 @@ const KEPT: { name: string; minutes?: number }[] = [
   { name: 'hardware-update' }
 ];
 
-/** checks of the lap race only: they go with it (WP10) and are not repaired */
-const LAP_RACE: Record<string, string> = {
-  'fuel-colours-electron.cts':
-    'the colours of the fuel widget of a lap race; it fails, because the sample state it starts from is a rally now',
-  'tyre-repairs-electron.cts': 'the tyre wear widgets of a lap race',
-  'tyre-repairs-fixtures.js': 'the scenes of tyre-repairs',
-  'tyre-styles-electron.cts': 'the styles of the tyre widgets of a lap race'
-};
-
 // (Taken out: layout-editor-performance. It measured one saved layout of somebody's own profile, in the file format of before SQLite, without a limit to pass.
 // What it proved about dragging, resizing and undo is layout-gestures now.)
 /** checks that are kept, but not run by test:electron */
@@ -90,4 +81,4 @@ const APART: Record<string, string> = {
 /** what the checks load */
 const PARTS = ['checks.cts', 'offscreen.cjs', 'ends.cjs', 'pictures.cjs', 'file-diagnostics.cts', 'qa-completion.cts', 'qualified-ui.cts', 'widget-options-probe.js', 'widget-options-visual.js', 'layout-gestures-checks.js']; // prettier-ignore
 
-module.exports = { KEPT, LAP_RACE, APART, PARTS };
+module.exports = { KEPT, APART, PARTS };

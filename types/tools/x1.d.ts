@@ -5,8 +5,9 @@ declare namespace SF {
     tracks: Track[];
     drivers: Driver[];
     slotcars: Slotcar[];
-    sessions: Session[];
-    laps: Lap[];
+    /** (rows of a lap race of an older version) */
+    sessions: { id: string; [field: string]: unknown }[];
+    laps: { id: string; [field: string]: unknown }[];
     [table: string]: unknown;
   }
 }

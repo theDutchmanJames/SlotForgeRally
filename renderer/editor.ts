@@ -1,4 +1,4 @@
-// Race Setup tab: race setups and timing page layouts, plus the drag-and-drop layout editor.
+// The layouts of the live screens and the drag-and-drop Layout Editor, with the pages of Customization.
 const PRESETS = [
   ['16:9', 16, 9],
   ['16:10', 16, 10],
@@ -299,7 +299,7 @@ async function renderCustom() {
   if (typeof PluginDisplayClient !== 'undefined') await PluginDisplayClient.refresh();
   if (state.editing) {
     const ed = state.editing;
-    await EditorData.load(api, ed, state.race?.track?.id);
+    await EditorData.load(api, ed);
     if (state.editing !== ed || state.tab !== 'custom') return;
     return renderEditor();
   }
@@ -3718,12 +3718,13 @@ function renderEditor() {
       field(
         'Classification',
         `<select id="e-classview">${[
-          ['', 'Use race system'],
-          ['overall', 'Overall'],
+          ['', 'Overall'],
           ['class', 'One class'],
           ['grouped', 'Grouped by class']
         ]
-          .map(([k, n]) => `<option value="${k}"${(d.classView || '') === k ? ' selected' : ''}>${n}</option>`)
+          .map(
+            ([k, n]) => `<option value="${k}"${(d.classView === 'overall' ? '' : d.classView || '') === k ? ' selected' : ''}>${n}</option>`
+          )
           .join('')}</select>`
       ) +
       field(
@@ -3841,7 +3842,7 @@ function renderEditor() {
     row
   }); // (fitPanels does nothing when no editor is on the page)
 
-  // (2.4.0, SlotForgeRestyle.md "Try It") the sample race above the canvas; the live screens that show the layout beside Saved
+  // (2.4.0, SlotForgeRestyle.md "Try It") the sample rally above the canvas; the live screens that show the layout beside Saved
   if (!row) {
     RallyEditor.mount({
       ed,

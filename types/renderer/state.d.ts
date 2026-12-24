@@ -10,7 +10,6 @@ declare namespace SF {
     customSub: string;
     settingsSub: string;
     hwSub: string;
-    resultsSub?: string;
     schema: Record<string, any>; // any: wire data (main sends schema.ts's lists; the Database screens read their many optional parts by name)
     settings: Settings;
     /** the user's own fields, per kind of record (database.ts, database/manager.ts: api.customFields) */
@@ -20,9 +19,6 @@ declare namespace SF {
     refs: { [E in Entity]?: Records[E][] } & { [kind: string]: RecordBase[] };
     /** the layout or row design being edited (editor.ts) */
     editing: LayoutEditing | null;
-    /** the race that is set up to run, or running (landing.ts) */
-    race?: RacePageState | null;
-    focusSession?: string | null;
     focusCar?: string | null;
     focusDriver?: string | null;
     /** (2.5.5) Open in Tracks on a track's statistics */
@@ -30,15 +26,6 @@ declare namespace SF {
     query?: string;
     topic?: string;
     page?: string;
-    heatSel?: { setupId: string; heat: number; lane: number } | null;
-    /** the race setup whose heat plan on Home shows all its heats (landing.ts) */
-    heatAll?: string;
-    champMsg?: string;
-    heatMsg?: string;
-    /** a message about one race setup's rotation (landing.ts) */
-    rotMsg?: { setupId: string; text: string } | null;
-    homeMsg?: string;
-    homeMsgAt?: number;
     mobile?: boolean;
     drawer?: boolean;
     /** the open groups of the side panel */
@@ -46,14 +33,9 @@ declare namespace SF {
     /** (2026-12) the open subfolder of each group, and the opened "More settings" ('group|subfolder') */
     sideSubs?: { open: Record<string, string>; more: Set<string> };
     articleOpened?: boolean;
-    homeCustom?: { open: boolean; sel: number; latest?: unknown; timer?: ReturnType<typeof setTimeout>; typing?: boolean };
     palOpen?: Set<string>;
-    champHomeWhich?: string;
     /** the pill that brings you back to the setup guide (setupwizard.ts) */
     guideBack?: { step: number; title: string } | null;
-    /** (automated tests only) the chance the race draws its lots with, and the speed its clock runs at */
-    rand?: () => number;
-    speed?: number;
     /** a screen's own bits, kept under its own name: read with a check */
     [field: string]: unknown;
   }
@@ -84,8 +66,6 @@ declare namespace SF {
     teams?: Team[];
     drivers?: Driver[];
     cars?: Slotcar[];
-    previewTracks?: Track[];
-    previewTrackId?: string;
     /** the race classes and the user's own widgets (Widget Builder records: their kind is in type) the palette offers (editordata.ts) */
     classDefs?: RaceClass[];
     customWidgets?: (CustomWidget & { type: string })[];
@@ -106,37 +86,8 @@ declare namespace SF {
     [field: string]: unknown;
   }
 
-  /** the race the race page runs (landing.ts: state.race) */
-  interface RacePageState {
-    /** the race setup as stored, and its track */
-    setup: RaceSetup;
-    track: Track;
-    /** who drives in each lane */
-    rows: RaceEntry[];
-    /** the Multi-Class profile the race runs with (null: none) */
-    multiclass?: MultiClassProfile | null;
-    /** the Virtual Rivals on the grid (virtualrival.ts gridEntries) */
-    virtualRivals?: VirtualRivalEntry[];
-    soloLane?: number;
-    byTeam?: boolean;
-    schedule?: HeatSlot[][];
-    /** a label per heat (the class it is for: landing.ts; "" for none) */
-    labels?: string[];
-    /** the championship round the race belongs to */
-    champ?: ChampTag;
-    resume?: any; // any: parsed JSON (a race saved against a crash, read back from its file or from SQLite @meta raceResume; race.ts reads its race part by part, r.resume.race.*)
-    carRevision?: string | null;
-    catalogueRevision?: string | null;
-    /** the rest of a race being set up, read with a check */
-    [field: string]: unknown;
-  }
-
   // The settings whose shape is made of the page's own types (types/shared/settings.d.ts lists the rest; the main process never reads these)
   interface Settings {
-    /** the Driver stats grid as Customize saved it (drivergrid.ts; null: back to the default) */
-    driverGrid?: DriverGridDef | null;
-    /** per race setup: which driver drives in which lane (landing.ts, setupwizard.ts) */
-    assignments?: Record<string, HomeLaneRow[]>;
     /** the DS interface's serial settings (dsui.ts; read through hardware.ts serialConfig) */
     dsSerial?: SerialConfig;
     /** the Garage: the looks of each car, by its id (database/garageactions.ts) */

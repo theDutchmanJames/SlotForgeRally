@@ -62,18 +62,6 @@ declare namespace SF {
     netTurns?: Num;
     /** Length of every lane (metres), lane 1 first */
     laneLengths?: string;
-    /** Number of sectors */
-    sectors?: Num;
-    /** Names of the sectors (optional) */
-    sectorNames?: string;
-    /** Fuel reference lap time */
-    targetLap?: Num;
-    /** Minimum lap time (seconds) */
-    minLap?: Num;
-    /** Maximum lap time (seconds) */
-    maxLap?: Num;
-    /** Deslot time (seconds) */
-    deslotTime?: Num;
     /** Picture */
     picture?: string;
     /** Notes */
@@ -148,8 +136,6 @@ declare namespace SF {
     retired?: "" | "retired";
     /** Driver type */
     driverType?: "human" | "virtual";
-    /** Default racing class */
-    raceClass?: string;
     /** Date of birth */
     dateOfBirth?: string;
     /** Country flag */
@@ -168,8 +154,6 @@ declare namespace SF {
 
   /** Team (teams) */
   interface Team extends RecordBase {
-    /** Default racing class */
-    raceClass?: string;
     /** Team name */
     name?: string;
     /** Drivers of the team */

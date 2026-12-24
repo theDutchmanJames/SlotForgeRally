@@ -3,19 +3,6 @@
 // timing plugins, the dialogs and the smaller renderer files of the set. Fields the global records lack (Slotcar, MultiClassSystem) are added by
 // interface merging.
 declare namespace SF {
-  /** a lane (or a participant) of the race on Home: who drives, in what (landing.ts renderHome rows, kept in the setting assignments) */
-  interface HomeLaneRow {
-    raceClass?: string;
-    driverId?: string;
-    carId?: string;
-    rivalProfileId?: string;
-    teamId?: string;
-    /** not here today (a rotation) */
-    absent?: boolean;
-    /** (the rows are changed by the name of a field) */
-    [field: string]: unknown;
-  }
-
   /** a list Home reads (app.ts readReferenceSet): the records of one kind and the revision of the catalogue they come from */
   interface HomeReferenceGroup {
     items: any[]; // any: records of eleven kinds in one list of lists; each is typed where landing.ts uses it
@@ -32,44 +19,6 @@ declare namespace SF {
 
   /** the grid of the cards of Home (homegrid.ts gridOf, saved in the setting homeGrid) */
   type HomeGrid = { cols: number; rows: number; boards: HomeGridBoard[] };
-
-  /** a Rival Setup as a race uses it (virtualrival.ts clean): the recorded laps it replays and how */
-  type VirtualRivalProfile = {
-    name: string;
-    trackId: string;
-    trackName: string;
-    laneLength: number;
-    sourceId: string;
-    sourceDriverId: string;
-    sourceHeat: string;
-    sourceName: string;
-    carName: string;
-    recording: { time: number; lap: number; pit: boolean; invalid: boolean }[];
-    from: number;
-    to: number;
-    includePits: boolean;
-    speed: number;
-    /** after the last lap: 'finish', 'repeat' or 'reference' */
-    end: string;
-    reference: number;
-    /** 'competitor' or 'comparison' */
-    mode: string;
-    canFinish: boolean;
-  };
-  /** a virtual rival of a race (virtualrival.ts entries): its driver and its Rival Setup; grid: it has a lane of the grid (bindGrid) */
-  interface VirtualRivalEntry {
-    driverId: string;
-    driverName: string;
-    nickname: string;
-    callsign: string;
-    avatar: string;
-    flag: string;
-    profileId: string;
-    profile: VirtualRivalProfile;
-    grid?: boolean;
-    lane?: number;
-    participant?: number | string;
-  }
 
   /** the fields of a track, driver or team sheet as the form has them now (database/sheets.ts: database.ts formValues) */
   type SheetValues = Partial<Track & Driver & Team>;

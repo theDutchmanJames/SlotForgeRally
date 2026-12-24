@@ -2,10 +2,6 @@
 // live grids, the Performance figures, the announcer and the smaller screens beside them, and the audio studio, Layout Try
 // and the Resource Systems' screens. Each part below starts with a note naming the files it serves.
 
-// Types of set r8 (part b): the championship editor and standings screen (championshipui.ts), the Tyre Wear rules (tyrewear.ts), the weather
-// widgets (weatherwidgets.ts) and the Pace meter widget (pacewidgets.ts). docs/typescript-plan.md, phase 8: written from the code that makes each value.
-declare namespace SF {
-}
 
 // Types of set r8 (part c): the grid rules of livegrid.ts, the chart widgets (chartwidgets.ts), the General page of the race screen (generalpage.ts)
 // and the widget timing figures (timing.ts). docs/typescript-plan.md, phase 8: written from the code that makes each value.
@@ -52,152 +48,6 @@ declare namespace SF {
     | { board: B; index: number; empty?: undefined; c: number; r: number }
     | { board?: undefined; index?: undefined; empty: true; c: number; r: number };
 
-  /** the live race state a paint of the widgets reads (timing.ts; made by liveshare.ts makeShared, widgetpreview.ts state, and timing.ts overallState) */
-  interface TimingFrame {
-    eng: TimingEngine;
-    /** the time to read the race at (ms on the race's clock) */
-    now: number;
-    /** ready, countdown, running, paused, between, review, finished */
-    phase: string;
-    /** the start lights that are on */
-    lights?: number;
-    /** a call to the Race Director is going on */
-    calling?: boolean;
-    setup: TimingSetup;
-    track?: Track | null;
-    heat?: TimingHeat | null;
-    /** a race of a championship: the order of its standings if the race ended now (1.68.0) */
-    season?: TimingSeason | null;
-    /** a heat race: who each participant is, and what the heats that are done (prior) and the earlier rounds (past) left behind */
-    roster?: RaceEntry[] | null;
-    prior?: TimingPriorEntry[] | null;
-    past?: TimingPriorEntry[] | null;
-    /** the championship points: of the heats that are done (done: per driver or team), and per place now (list) */
-    champ?: { on: boolean; list: number[]; done: Map<string | undefined, number> } | null;
-    layout?: Partial<WidgetLayout> | null;
-    rowDesigns?: RowDesign[];
-    chartDesigns?: ChartDesign[];
-    imageSets?: ImageSet[];
-    teams?: { id: string; name?: string; picture?: string }[];
-    clubLogo?: string;
-    /** m or ft */
-    distUnit?: string;
-    /** the editor's made-up race */
-    preview?: boolean;
-    /** an overall state (overallState): the state it was made from */
-    over?: boolean;
-    base?: TimingFrame;
-    /** the overall state made from this one (null: none), kept on it once made */
-    __over?: TimingFrame | null;
-    standings(): TimingRow[];
-    rowOf(c: Car | null | undefined): TimingRow | undefined;
-    carByLane(lane: number | null | undefined): TimingCar | null;
-    flashOf(c: Car): LapFlash | undefined;
-    personalBest(driverId: string | undefined): number;
-    sessionRecord?(): TimingRecordLap | null;
-    trackRecord?(): TimingRecordLap | null;
-    laneColorsOf?(lane: number): { bg?: string; color?: string };
-    /** what a paint keeps per engine or car (timing.ts beginFrame) */
-    [frame: symbol]: WeakMap<object, any> | undefined; // any: per key its own memo (an engine's gaps, a car's lap statistics by kind)
-  }
-  /** what timing.ts reads of the race engine (engine.ts createRace's R, or the copy a viewer follows; a preview's sample race) */
-  interface TimingEngine {
-    cars: Car[];
-    rivals?: Car[];
-    status: Race['status'];
-    flag: Race['flag'];
-    endAt: number;
-    type: string;
-    cfg: Race['cfg'];
-    fuel: FuelSettings;
-    penalty: PenaltySettings;
-    yellow: YellowSettings;
-    damage: DamageSettings | null;
-    failures: FailureSettings | null;
-    /** a Distance Race: the distance and the length of every lane (distance.ts config; null: a race of laps or time) */
-    distance?: { distance: number; lanes: { lane: number; length: number }[] } | null;
-    tyrewear: TyreWearSettings | null;
-    weather: Race['weather'];
-    pitControl?: PitControlSettings | null;
-    elapsed(t: number): number;
-    lapElapsed(i: number, t: number): number;
-    gapInfo: Race['gapInfo'];
-    penMs(c: Car): number;
-    pitTime: Race['pitTime'];
-    fuelOf(i: number, t: number): number;
-    tankOf?(i: number): number;
-    limitOf?(c: Car): number;
-    lapsOf?(c: Car): number;
-    spentOf?(c: Car, t: number, penalties: boolean): number;
-    damageOf?(i: number, t: number): DamageView | null;
-    failureOf?(i: number, t: number): (FailureView & { lapsLeft: number | null }) | null;
-  }
-  /** the race setup as the widgets read it (a preview has only some of its fields, its session type always; solo and ofType: a Solo race, a race of another kind) */
-  type TimingSetup = Partial<RaceSetup> & { sessionType: string; solo?: boolean; ofType?: string };
-  /** a car a widget shows (timing.ts): the engine's car, a virtual rival, or an overall car of a board that counts over all heats
-   * (overallState: virtual, with the car that is racing now as real; it has the fields of a car the widgets read, the rest are missing).
-   * Note: it is typed as a whole Car although an overall car lacks the fields no widget reads, so the type promises more than such a car has:
-   * code that reads another field of a car here must check that it is there (Partial<Car> would make every widget check every field). */
-  interface TimingCar extends Car {
-    /** an overall car: the car racing now (null: the driver is not on track) */
-    real?: Car | null;
-    /** an overall car: the laps of all heats so far */
-    lapsAll?: number;
-    prior?: TimingPriorEntry | null;
-    past?: TimingPriorEntry | null;
-    /** an overall car: the heat on the screen is in what the heats left behind already */
-    recorded?: boolean;
-  }
-  /** a place in the standings as the widgets read it (engine.ts standings, multiclass.ts, timing.ts overallState) */
-  interface TimingRow extends RaceStanding {
-    car: TimingCar;
-    /** the place without the virtual rivals */
-    physicalPos?: number;
-    /** the gap to the leader (ms) */
-    gapMs?: number;
-    raceClass?: string;
-    className?: string;
-    classPos?: number;
-    classGap?: { kind: string; value: number } | null;
-    classPoints?: number;
-    classBest?: number | null;
-  }
-  /** a row of a class of the overall result (race.ts: heat.classRows, season.classRows) */
-  interface TimingClassRow {
-    participant: number;
-    raceClass?: string;
-    classPoints?: number;
-    classBest?: number | null;
-    [field: string]: unknown;
-  }
-  /** what a participant's earlier heats (prior) or earlier rounds of a championship (past) left behind (race.ts) */
-  interface TimingPriorEntry {
-    p: number;
-    /** the lap times that count */
-    valid?: number[];
-    best?: number | null;
-    laps?: number;
-    /** metres (not a number: a heat without metres) */
-    dist?: number | null;
-    /** the time, with and without penalties */
-    t0?: number;
-    t1?: number;
-  }
-  /** the heat info of a heat race as timing.ts reads it: the heats that are done (before: [participant, ms with penalties, ms without]) and the overall order ([participant, score]) */
-  interface TimingHeat extends HeatWidgetInfo {
-    before?: number[][];
-    order?: [number, number][];
-    /** what the overall result counts: laps, time, points or distance */
-    ovBy?: string;
-    classRows?: TimingClassRow[];
-  }
-  /** a race of a championship (race.ts): the overall order, the points ([participant, with this race, without]) and the class rows */
-  interface TimingSeason {
-    order?: [number, number][];
-    pts?: number[][];
-    ovBy?: string;
-    classRows?: TimingClassRow[];
-  }
   /** a session or track record lap (liveshare.ts sessionRecord, trackRecord) */
   interface TimingRecordLap {
     time: number;
@@ -549,30 +399,12 @@ declare namespace SF {
     canRecover?: boolean;
   }
 }
-// The rule plugins (ruleplugin.ts)
-declare namespace SF {
-  interface Car {
-    /** the time a rule plugin added, as a read-only viewer of the race gets it instead of the plugin laps (liveshare.ts; ruleplugin.ts timeOf) */
-    pluginTimeMs?: number;
-  }
-}
 // The list views of the database pages (database/views.ts)
 declare namespace SF {
   /** a column (or a row) a View settings bar offers (database/views.ts viewGroup): its title, and when it is shown */
   interface ViewChoice extends ViewColumn {
     label: string;
     note?: string;
-  }
-}
-// The rows of a heat (engine/heats.ts)
-declare namespace SF {
-  interface HeatResultRow {
-    /** the lane car of the row, its best lap and its time with penalties (engine/heats.ts) */
-    carId?: string;
-    best?: number;
-    spentPen?: number;
-    /** (null: a row without a time yet, engine/heats.ts tally) */
-    total?: number | null;
   }
 }
 // The virtual DS box (dssim.ts)

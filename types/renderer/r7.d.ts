@@ -40,12 +40,6 @@ declare namespace SF {
    * checked first that the one it is about is there */
   type DataInput = HTMLInputElement & { dataset: Record<string, string> };
 }
-// The figures of the Home tab (homestats.ts)
-declare namespace SF {
-}
-// The Record Book (recordbook.ts)
-declare namespace SF {
-}
 // The App Settings pages with a rail (settingspage.ts)
 declare namespace SF {
   /** a page of App Settings that settingspage.ts decorates: its words and its sections ([id, title, note, icon]) */
@@ -66,9 +60,6 @@ declare namespace SF {
     icon: string;
     section: HTMLDetailsElement;
   }
-}
-// The race engine's basics (engine/basics.ts)
-declare namespace SF {
 }
 // Help (helpview.ts)
 declare namespace SF {
@@ -279,9 +270,6 @@ declare namespace SF {
     confirmIgnore?(offer: HwDetectOffer): unknown;
   }
 }
-// The lane cards of the Race Director (lanecards.ts)
-declare namespace SF {
-}
 // The Delta Timers (delta.ts)
 declare namespace SF {
   /** the settings of a Delta Timer widget as delta.ts reads them (a widget's opt; a widget from 0.91.0 has true or false as its arrow) */
@@ -340,9 +328,6 @@ declare namespace SF {
     look?: { theme?: string; trail?: boolean; wash?: boolean; outline?: boolean; glow?: boolean; slant?: string };
     overrides?: Record<string, string>;
   }
-}
-// Rotation setups (rotation.ts)
-declare namespace SF {
 }
 // The race shared with other windows (liveshare.ts, liveview.ts)
 declare namespace SF {

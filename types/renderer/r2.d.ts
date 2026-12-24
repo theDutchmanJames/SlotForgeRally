@@ -474,14 +474,6 @@ declare namespace SF {
   /** a layout whose saved widget styles widgetdesign.ts reads and writes: widgetStyles is a list of { id, name, style } there (checked by
    * cleanStyles), not the record WidgetLayout names */
   type StyledLayout = Omit<WidgetLayout, 'widgetStyles'> & { widgetStyles?: unknown };
-  /** a cell of the Driver stats grid (drivergrid.ts, on the rules of livegrid.ts): where it starts (column, row), its span, and what it shows */
-  type DriverGridBoard = GridBoard<{ cell: string; label?: boolean }>;
-  /** the grid of the Driver stats page (drivergrid.ts clean; the setting driverGrid) */
-  interface DriverGridDef {
-    cols: number;
-    rows: number;
-    boards: DriverGridBoard[];
-  }
   /** a decoded packet of a DS lap counter, with when it came (dstiming.ts createLink, from dsprotocol.ts) */
   interface DsEvent {
     kind: string;

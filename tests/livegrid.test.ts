@@ -1,4 +1,4 @@
-// 1.11.0: the grid of the Leaderboard page. The pure rules (livegrid.js): a grid that always holds together, the old one or two boards read as a grid,
+// The grid of places under the cards of Home. The pure rules (livegrid.js): a grid that always holds together,
 // boards that cover more cells, and what to draw; plus the places a leaderboard shows (rows.js range) and the two new settings of the Leaderboard widget.
 const G = require('../renderer/livegrid.js');
 const Rows = require('../renderer/rows.js');
@@ -37,14 +37,6 @@ ok('two boards on the same cell: the first stays, the later one is dropped', spo
 ok('what is not a board is ignored, a missing or odd settings object becomes an empty one', same(G.clean({ cols: 2, rows: 1, boards: [null, 5, 'x', { c: 1, r: 1, opt: [1] }, { c: 2, r: 1, opt: { design: 'D' } }] }).boards.map((b: GridBoard) => b.opt), [{}, { design: 'D' }]));
 { const src = { cols: 2, rows: 1, boards: [board(1, 1, 1, 1, { design: 'A' })] }, g = G.clean(src); g.boards[0].opt.design = 'B';
   ok('cleaning gives a copy: the settings it came from are not changed', src.boards[0].opt.design === 'A'); }
-
-// ---- the grid the settings ask for ----
-ok('no saved grid and no old boards: one board with the classic table, as before', same(G.gridOf({}), { cols: 1, rows: 1, boards: [board(1, 1)] }) && same(G.gridOf(null), { cols: 1, rows: 1, boards: [board(1, 1)] }));
-ok('the old settings: one board with its settings', same(G.gridOf({ liveBoard: { design: 'R1', colLast: true } }), { cols: 1, rows: 1, boards: [board(1, 1, 1, 1, { design: 'R1', colLast: true })] }));
-ok('...two boards, one under the other, is a grid of 1 column and 2 rows', same(G.gridOf({ liveBoards: { count: 2 }, liveBoard: { design: 'A' }, liveBoard2: { design: 'B' } }), { cols: 1, rows: 2, boards: [board(1, 1, 1, 1, { design: 'A' }), board(1, 2, 1, 1, { design: 'B' })] }));
-ok('...two boards side by side is a grid of 2 columns and 1 row', same(G.gridOf({ liveBoards: { count: 2, side: true }, liveBoard: {}, liveBoard2: { design: 'B' } }), { cols: 2, rows: 1, boards: [board(1, 1), board(2, 1, 1, 1, { design: 'B' })] }));
-ok('a saved grid wins over the old settings', same(G.gridOf({ liveGrid: { cols: 4, rows: 1, boards: [board(1, 1), board(4, 1)] }, liveBoards: { count: 2 }, liveBoard2: { design: 'B' } }), { cols: 4, rows: 1, boards: [board(1, 1), board(4, 1)] }));
-ok('a saved grid that is not a grid (a number, a list) is not used: the old boards are', same(G.gridOf({ liveGrid: 5, liveBoard: { design: 'R' } }), { cols: 1, rows: 1, boards: [board(1, 1, 1, 1, { design: 'R' })] }) && G.gridOf({ liveGrid: 'x' }).boards.length === 1);
 
 // ---- what is where ----
 const four = G.clean({ cols: 4, rows: 1, boards: [board(1, 1), board(2, 1), board(3, 1), board(4, 1)] });
@@ -92,11 +84,6 @@ ok('a board is removed by its number', spots(G.remove(four, 1)) === '1.1:1x1 3.1
 { const W = require('../renderer/widgets.js'), o = W.def('leaderboard').options, from = o.find((x: SF.WidgetOptionSpec) => x.key === 'from'), to = o.find((x: SF.WidgetOptionSpec) => x.key === 'to');
   ok('the Leaderboard widget has From place (1) and To place (0 = to the last), numbers from 0 or 1 to 99', from && to && from.type === 'number' && from.default === 1 && from.min === 1 && to.type === 'number' && to.default === 0 && to.min === 0 && to.max === 99 && from.max === 99);
   ok('...they apply to a row design and to the classic table (they are not "classic only" or "rows only")', !from.classic && !to.classic && !from.rowsOnly && !to.rowsOnly); }
-
-// ---- 1.67.0: the board can count over all heats ----
-{ const G = require('../renderer/livegrid.js');
-  const g0 = G.gridOf({ liveGrid: { cols: 1, rows: 1, boards: [{ c: 1, r: 1, w: 1, h: 1, opt: { from: 2, to: 4 } }] } }), g1 = G.gridOf({ liveGrid: G.setOpt(g0, 0, { countOver: 'all' }) });
-  ok('...the grid keeps it with the board, and the other settings of the board stay', g1.boards.length === 1 && g1.boards[0].opt.countOver === 'all' && g1.boards[0].opt.from === 2 && g1.boards[0].opt.to === 4 && g0.boards[0].opt.countOver === undefined); }
 
 // ---- the stylesheet and the page ----
 { const fs = require('fs'), css = fs.readFileSync(__dirname + '/../renderer/styles.css', 'utf8'), html = fs.readFileSync(__dirname + '/../renderer/index.html', 'utf8');

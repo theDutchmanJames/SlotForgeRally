@@ -505,7 +505,7 @@ function renderHardwareArea(box: HTMLElement) {
 }
 
 const GENERAL_FOLDERS = ['display', 'names', 'header', 'logo', 'pictures', 'performance', 'updates'];
-// the size of the interface: the window is zoomed (the Live Race window and the pages on phones are not; see UiScale)
+// the size of the interface: the window is zoomed (the live screens and the pages on phones are not; see UiScale)
 const applyUiScale = () => {
   if (typeof api !== 'undefined' && api.setZoom) api.setZoom(UiScale.factorOf(state.settings && state.settings.uiScale));
 };
@@ -1292,7 +1292,7 @@ function screenFailed(e: any) {
   };
 }
 
-// A window that cannot start (the Live Race window on a second screen most of all) shows why, in place of an empty page; "Try again" loads it once more.
+// A window that cannot start (a live screen most of all) shows why, in place of an empty page; "Try again" loads it once more.
 function bootFailed(e?: Error) {
   console.error(e);
   try {

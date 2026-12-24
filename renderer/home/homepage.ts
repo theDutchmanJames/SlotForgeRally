@@ -744,7 +744,7 @@ const HomePageLib = (function (root: any) {
     await Dialog.alert('The practice screen is not in this version yet. In a rally, every stage can have practice laps before the timed run.', { title: 'Practice run' }); // prettier-ignore
   }
   function liveScreens() {
-    state.tab = 'live'; // (the page Live Screens; api.liveOpen is the second screen of the lap race)
+    state.tab = 'live'; // (the page Live Screens)
     return again();
   }
   /** a button of the checks: where it is put right */

@@ -58,8 +58,6 @@
     "test:microphone:electron": "node tools/node-ts.cts --electron tools/qa/microphone-electron.cts",
     "test:widget-composer": "node tools/node-ts.cts tests/widgetcompose.test.js",
     "test:interfaces:electron": "node tools/node-ts.cts --electron tools/qa/interface-pages-electron.cts",
-    "test:tyre-repairs:electron": "node tools/node-ts.cts --electron tools/qa/tyre-repairs-electron.cts",
-    "test:tyre-styles:electron": "node tools/node-ts.cts --electron tools/qa/tyre-styles-electron.cts",
     "test:help-view": "node tools/node-ts.cts tests/helpview.test.js",
     "test:hall:electron": "node tools/node-ts.cts --electron tools/qa/hall-control-electron.cts",
     "test:hall-rules:electron": "node tools/node-ts.cts tools/qa/hall-rules-electron.cts",

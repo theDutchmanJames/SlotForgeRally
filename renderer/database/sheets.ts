@@ -1,6 +1,6 @@
 // database: the Track, Driver and Team editors as sheets (2.4.0, SlotForgeRestyle.md "Track Sheet", "Driver Sheet", "Team Sheet"). The form itself is the form of
 // every entity with a rail (database.js openForm, railform.js); this file gives it the words of the header and the rail, the picture in the header, and the controls
-// that sit over the fields it keeps: the lanes as tiles, the length of every lane in a lane strip, a box per sector name, the callsign in three letter boxes, the
+// that sit over the fields it keeps: the lanes as tiles, the length of every lane in a lane strip, the callsign in three letter boxes, the
 // record from the saved results, a More menu; and the question when a driver is deleted, and lane boxes in a race setup. Every control writes the field it covers,
 // so what is stored does not change. The pure parts are exported for the tests.
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
@@ -62,20 +62,14 @@ const DbSheet = (() => {
       long = rows.find(r => r.len === top);
     return `Lane ${short.lane + 1} is ${diffText(low - top, ctx).slice(1)} shorter than lane ${long.lane + 1}: over 20 laps a car in lane ${short.lane + 1} drives ${lenText((top - low) * 20, ctx)} less.`;
   }
-  const sectorNamesOf = (v: { sectorNames?: string } | null | undefined) =>
-    String((v && v.sectorNames) || '')
-      .split(',')
-      .map(x => x.trim());
   function describeTrack(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined) {
     const n = lanesOf(v),
-      sec = Math.round(num(v.sectors)) || 0,
       { top, low } = laneRows(v),
       named = String(v.name || '').trim() !== '';
     const pills = [
       plural(n, 'lane', 'lanes'),
       v.scale || '',
-      top > 0 ? (top - low > 0.005 ? `${lenText(low, ctx)} – ${lenText(top, ctx)}` : lenText(top, ctx)) : '',
-      sec > 1 ? plural(sec, 'sector', 'sectors') : ''
+      top > 0 ? (top - low > 0.005 ? `${lenText(low, ctx)} – ${lenText(top, ctx)}` : lenText(top, ctx)) : ''
     ]
       .filter(Boolean)
       .map(text => ({ text, tone: '' }));
@@ -93,14 +87,7 @@ const DbSheet = (() => {
   }
   function railTrack(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined) {
     const n = lanesOf(v),
-      sec = Math.round(num(v.sectors)) || 0,
-      names = sectorNamesOf(v).filter(Boolean).length,
       { top, low } = laneRows(v);
-    const timing = [
-      num(v.minLap) > 0 ? `min ${num(v.minLap)} s` : '',
-      num(v.maxLap) > 0 ? `max ${num(v.maxLap)} s` : '',
-      num(v.deslotTime) > 0 ? `deslot ${num(v.deslotTime)} s` : ''
-    ].filter(Boolean);
     return {
       basics: entry(`${plural(n, 'lane', 'lanes')}${v.scale ? ' · ' + v.scale : ''}`, '', String(v.name || '').trim() ? 'ok' : 'todo'),
       run: entry(
@@ -120,12 +107,6 @@ const DbSheet = (() => {
         '',
         top > 0 ? 'ok' : 'todo'
       ),
-      sectors: entry(
-        sec > 1 ? `${plural(sec, 'sector', 'sectors')}${names ? ` · ${names} named` : ''}` : 'No sectors',
-        '',
-        sec > 1 ? 'ok' : 'plain'
-      ),
-      laps: entry(timing.length ? timing.join(' · ') : 'The standard', '', timing.length ? 'ok' : 'plain'),
       extras: entry(v.picture ? 'Own picture' : 'Drawn from the design', '', v.picture || v.notes ? 'ok' : 'plain')
     };
   }
@@ -263,28 +244,6 @@ const DbSheet = (() => {
       )
       .join('')}</div><p class="ts-say">${h(laneSay(v, ctx))}</p>`;
   }
-  const SECTOR_COLORS = [
-    '#e5484d',
-    '#3b82f6',
-    '#f5c211',
-    '#3ecf8e',
-    '#a855f7',
-    '#f97316',
-    '#14b8a6',
-    '#ec4899',
-    '#e5484d',
-    '#3b82f6',
-    '#f5c211',
-    '#3ecf8e'
-  ];
-  function sectorsHtml(n: number, names: string[]) {
-    if (!(n > 1)) return '<p class="muted ts-say">Two or more sectors give every part of the stage a name.</p>';
-    return `<div class="ts-secbar">${Array.from({ length: n }, (_, i) => `<i style="--c:${SECTOR_COLORS[i]}"></i>`).join('')}</div><div class="ts-secs">${Array.from(
-      { length: n },
-      (_, i) =>
-        `<label class="ts-sec" style="--c:${SECTOR_COLORS[i]}"><span><i></i>Sector ${i + 1}${i === 0 ? ' · starts at the line' : ''}</span><input data-ts-sector="${i}" value="${h(names[i] || '')}" placeholder="Sector ${i + 1}"></label>`
-    ).join('')}</div>`;
-  }
   const lettersHtml = (cs: string | null | undefined) => {
     const l = String(cs || '').toUpperCase();
     return `<span class="ts-cs" role="group" aria-label="Callsign">${[0, 1, 2].map(i => `<input maxlength="1" data-ts-cs="${i}" value="${h(l[i] || '')}" aria-label="Letter ${i + 1} of the callsign">`).join('')}</span>`;
@@ -339,16 +298,10 @@ const DbSheet = (() => {
     // (the window is used again for every form: one listener, of the sheet that is open now)
     if (dlg._tsClick) dlg.removeEventListener('click', dlg._tsClick);
     dlg._tsClick = (ev: MouseEvent) => {
-      const b =
-        (ev.target as Element).closest && (ev.target as Element).closest('[data-ts-seg],[data-ts-lanes],[data-ts-step],[data-sheet-act]');
+      const b = (ev.target as Element).closest && (ev.target as Element).closest('[data-ts-seg],[data-ts-lanes],[data-sheet-act]');
       if (!b || !dlg.contains(b) || !form || !form.isConnected) return;
       if (b.dataset.tsSeg) return setVal($('f-' + b.dataset.tsSeg), b.dataset.val);
       if (b.dataset.tsLanes) return setVal($('f-lanes'), b.dataset.tsLanes);
-      if (b.dataset.tsStep) {
-        const inp = $('f-sectors'),
-          n = Math.max(0, Math.min(12, (Math.round(num(inp.value)) || 0) + Number(b.dataset.tsStep)));
-        return setVal(inp, n ? String(n) : '');
-      }
       if (b.dataset.sheetAct && ctx.act) {
         const d = b.closest('details');
         if (d) d.open = false;
@@ -413,40 +366,6 @@ const DbSheet = (() => {
             row.querySelector('.df').textContent = n.querySelector('.df').textContent;
           });
           slot.querySelector('.ts-say').textContent = tmp.querySelector('.ts-say').textContent;
-        });
-      }
-      // the sectors: − and +, and a box per name
-      const secs = $('f-sectors'),
-        names = $('f-sectorNames'),
-        nf = field('sectorNames');
-      if (secs) {
-        secs.classList.add('ts-hidden');
-        const step = document.createElement('span');
-        step.className = 'ts-step';
-        secs.after(step);
-        parts.push(() => {
-          step.innerHTML = `<button type="button" data-ts-step="-1" aria-label="One sector fewer">−</button><span>${Math.round(num(secs.value)) || 0}</span><button type="button" data-ts-step="1" aria-label="One sector more">+</button>`;
-        });
-      }
-      if (nf && names) {
-        nf.classList.add('ts-hidden');
-        const box = document.createElement('div');
-        box.className = 'field full ts-secfield';
-        nf.after(box);
-        box.addEventListener('input', ev => {
-          const t = ev.target as HTMLInputElement;
-          if (!t.dataset || t.dataset.tsSector === undefined) return;
-          ev.stopPropagation();
-          const cur = sectorNamesOf({ sectorNames: names.value });
-          cur[Number(t.dataset.tsSector)] = t.value.replace(/,/g, ' ');
-          setVal(names, joinList(cur));
-        });
-        let drawn = -1;
-        parts.push(() => {
-          const n = Math.round(num(secs && secs.value)) || 0;
-          if (n === drawn && box.innerHTML) return; // (the boxes are drawn again only when the number changes: a box keeps its cursor)
-          drawn = n;
-          box.innerHTML = sectorsHtml(n, sectorNamesOf({ sectorNames: names.value }));
         });
       }
     }
@@ -598,7 +517,6 @@ const DbSheet = (() => {
     underRail,
     laneTilesHtml,
     stripHtml,
-    sectorsHtml,
     lettersHtml,
     towerHtml,
     joinList,

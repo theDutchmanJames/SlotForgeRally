@@ -19,24 +19,6 @@ declare namespace SF {
     info: { usbVendorId?: number; usbProductId?: number };
   }
 }
-// The race report as a PDF (racereport.ts)
-declare namespace SF {
-}
-// The cards of the Home tab (homecards.ts)
-declare namespace SF {
-}
-// The end-of-race review (review.ts)
-declare namespace SF {
-}
-// The Multi-Class System page (multiclassui.ts)
-declare namespace SF {
-}
-// The Virtual Rival System page (virtualrivalui.ts)
-declare namespace SF {
-}
-// Settings as named profiles (profiles.ts)
-declare namespace SF {
-}
 // What a plugin may show (plugindisplay.ts): its descriptor and its views, as they come out of the checks
 declare namespace SF {
   /** an input field of a plugin's widget, page or tool, after the checks (plugindisplay.ts fields) */
@@ -92,16 +74,6 @@ declare namespace SF {
     [field: string]: unknown;
   }
 }
-// Dragging in the Rotation Editor (rotationdrag.ts)
-declare namespace SF {
-}
-declare namespace SF {}
-// Race Control, the bar of the race window (racecontrol.ts)
-declare namespace SF {
-}
-// A driver's progress (driverprogress.ts), from the main process (driver-progress.js)
-declare namespace SF {
-}
 // An uploaded picture (picture.ts)
 declare namespace SF {
   /** what the page offers picture.ts load, so it can also be tried without a page: object URLs, a new image, a new canvas, and reading a file */
@@ -111,9 +83,6 @@ declare namespace SF {
     newCanvas(width: number, height: number): HTMLCanvasElement;
     read(file: File): Promise<unknown>;
   }
-}
-// The pit sensors (pitsensors.ts)
-declare namespace SF {
 }
 // The words of the system forms with a rail (systemwords.ts)
 declare namespace SF {

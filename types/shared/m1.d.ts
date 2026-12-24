@@ -33,8 +33,6 @@ declare namespace SF {
     until: number;
     last: number;
   }
-  // what the modules of the lap race still name until they go (WP10 E.4); the records themselves are no longer in the schema
-  type RaceSetup = any;
   /** what the index of the backups knows of one backup (backup-index.ts record): where it is, its kind and note, what it held, when it was made */
   interface BackupIndexItem {
     path: string;
@@ -54,5 +52,40 @@ declare namespace SF {
   /** a custom field's definition once saved: it has an id (sqlite-records.ts addCustomDefinition, db.ts addCustomField) */
   interface CustomFieldDef {
     id?: string;
+  }
+  /** a lap of a lap race in an older database: it counts for the mileage of its car (car-statistics.ts) */
+  interface LapFields {
+    sessionId?: string;
+    driverId?: string;
+    carId?: string;
+    teamId?: string;
+    trackId?: string;
+    /** the lane, from 1 */
+    lane?: number;
+    lapNumber?: number;
+    /** the lap time (ms) */
+    time: number;
+    date?: string;
+    pit?: boolean;
+    redFlag?: boolean;
+    invalid?: boolean;
+    tooSlow?: boolean;
+    /** not counted for the track records, or for the personal bests */
+    noTrackRecord?: boolean;
+    noPersonalBest?: boolean;
+    /** recorded by another source */
+    readOnly?: boolean;
+    [extra: string]: unknown;
+  }
+  /** a call of the announcer (rallycalls.ts CALLS): its words, and the values they may use */
+  interface AnnouncerCall {
+    id: string;
+    group: string;
+    label?: string;
+    section?: string;
+    vars?: string[];
+    lines?: string[];
+    defaultOn?: boolean;
+    added?: boolean;
   }
 }

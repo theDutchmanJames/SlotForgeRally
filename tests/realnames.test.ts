@@ -13,8 +13,6 @@ const root = [path.join(__dirname, '..'), path.join(__dirname, '..', '..')].find
 )!;
 const REAL =
   /\b(?:WRC\d?|ERC|WRX|FIA|FIM|IMSA|NASCAR|BTCC|DTM|WEC|KNAF|KNMV|ADAC|DMSB|ACI Sport|FFSA|Motorsport UK|MotoGP|IndyCar|Formula (?:1|One|E)|F1 (?:race|car|team)s?|World Rally|European Rally Champion\w*|Le Mans|Dakar|Monte[- ]Carlo|Rallye|RAC Rally|Safari Rally|Tour de Corse|Acropolis|Rallycross|Red Bull|Ypres)\b/i;
-// Texts of the lap race that WP10 changes or removes (its builder knows): this list goes empty then.
-const WAITING = /^(?:schema|renderer.editor|tests.screens\.test|tests.weather\.test)\.ts: .*Formula 1/;
 /** the texts of a source file: without its comments */
 function texts(file: string): string {
   const s = fs.readFileSync(file, 'utf8');
@@ -41,7 +39,7 @@ const found = (list: Iterable<string>): string[] => {
     for (const line of texts(f).split('\n')) {
       const m = REAL.exec(line);
       const at = m && `${path.relative(root, f)}: ${line.slice(Math.max(0, m.index - 40), m.index + 60).trim()}`;
-      if (at && !WAITING.test(at)) out.push(at);
+      if (at) out.push(at);
     }
   return out;
 };

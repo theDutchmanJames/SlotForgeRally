@@ -6,7 +6,7 @@ const { test } = require('node:test'),
   fs = require('node:fs'),
   path = require('node:path');
 const root = path.join(__dirname, '..');
-const { KEPT, LAP_RACE, APART, PARTS } = require('../tools/qa/checks.cts'),
+const { KEPT, APART, PARTS } = require('../tools/qa/checks.cts'),
   { reason, verdict } = require('../tools/run-electron-checks.cts'),
   Ends = require('../tools/qa/ends.cjs'),
   Pictures = require('../tools/qa/pictures.cjs');
@@ -36,7 +36,7 @@ test('every file of tools/qa is run, or stands in a list with the reason', () =>
     for (const m of fs.readFileSync(path.join(qa, file), 'utf8').matchAll(/['"/]([\w-]+-electron\.cts)['"]/g))
       if (/^run-/.test(file)) run.add(m[1]!);
   }
-  const listed = [...run, ...Object.keys(LAP_RACE), ...Object.keys(APART), ...PARTS],
+  const listed = [...run, ...Object.keys(APART), ...PARTS],
     files = fs.readdirSync(qa).filter((f: string) => /\.(cts|cjs|js)$/.test(f));
   assert.deepEqual(
     files.filter((f: string) => !listed.includes(f)),
@@ -49,11 +49,11 @@ test('every file of tools/qa is run, or stands in a list with the reason', () =>
     'no such file'
   );
   assert.deepEqual(
-    [...run].filter(f => f in LAP_RACE || f in APART),
+    [...run].filter(f => f in APART),
     [],
     'kept and left out'
   );
-  for (const why of [...Object.values(LAP_RACE), ...Object.values(APART)]) assert.ok((why as string).length > 10);
+  for (const why of Object.values(APART)) assert.ok((why as string).length > 10);
 });
 
 test('a kept check that serves pages takes its port from QA_PORT', () => {

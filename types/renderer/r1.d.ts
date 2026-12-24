@@ -1,12 +1,6 @@
 // The small shapes of the race page and its engine (renderer/race.ts, renderer/engine.ts and the other files of set r1, docs/typescript-plan.md,
 // phase 8), each written from the code that makes it, and the fields the global types lacked for these files (interface merging).
 declare namespace SF {
-  /** (merged into SF.PendingPenalty, types/shared/race.d.ts) */
-  interface PendingPenalty {
-    /** set on a waiting penalty when a race resumes (engine.ts R.resume): it was given before the next crossing */
-    beforeResume?: boolean;
-  }
-
   /** what widgetfonts.ts reads of a widget (or a row): its own font choices, and its bold and italic switches */
   interface WidgetFontOwner {
     fonts?: Record<string, unknown>;
@@ -121,14 +115,6 @@ declare namespace SF {
     step: number;
     sensors: number[];
     old: number[];
-  }
-
-  /** a lap that flashes on the screens (race.ts live.flash, laphighlights.ts record): when, its time, record or personal best, which lap */
-  interface LapFlash {
-    at: number;
-    time: number;
-    kind: string;
-    index?: number | null;
   }
 
   /** a message read from the Trackmate's byte stream (hardware.ts trackmateParser): a clock tick, a lane letter, the Trackcall button, or other bytes */

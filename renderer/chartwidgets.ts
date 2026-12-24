@@ -485,7 +485,7 @@ const ChartWidgetsLib = (function (root: any) {
     const note = `${about}${missing ? ` · reference unavailable for some ${m.rally ? 'cars' : 'lanes'}` : ''}${bars ? ' · axis starts at zero' : `${leftOut}${clipped ? ' · ' + clipped + ' outside range' : ''}`}`;
     return `<div class="race-chart" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${svgH}" width="${w}" height="${svgH}" role="img" aria-label="${esc(METRICS.find(x => x[0] === d.metric)![1])}${isDelta ? ' difference from reference, negative is faster' : ''}"><title>${esc(d.name)}</title>${text(left, 15, isDelta ? 'DELTA (s) · below zero is faster' : !m.rally ? 'LAP TIME (s)' : d.metric === 'gap' ? 'GAP TO THE STAGE BEST (s)' : 'STAGE TIME (s)', 'start', 'chart-axis')}${parts.join('')}</svg>${d.legend && !bars ? `<div class="chart-legend">${series.map((s: SF.ChartWidgetSeries) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>${m.rally ? '' : `L${s.lane + 1} · `}${esc(s.name)}${s.dq ? ' · DQ' : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div>${said(m)}</div>`;
   }
-  // the Chart Editor and the list of designs: the sample rally, or the sample race where there is no rally
+  // the Chart Editor and the list of designs: the sample rally
   function sampleState() {
     const P = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
     return P.state({ type: 'racechart' });

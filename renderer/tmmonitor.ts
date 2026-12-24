@@ -1,6 +1,6 @@
 // (2.4.0, SlotForgeRestyle.md "Sensor Bench") the Trackmate page's Live monitor and Track power: the passes of every sensor (a car over a sensor sends
 // letters for as long as it is there: one pass), the time between two passes of a lane, the best, the Trackcall button, a list of what came in; and the
-// state of the track power with what a race does with it (read from the race setup). Nothing here records a lap. Pure; hardwareui.js draws it.
+// state of the track power Nothing here records a lap. Pure; hardwareui.js draws it.
 const TmMonitorLib = (function (root: typeof globalThis) {
   'use strict';
   const esc = (s: string | null | undefined) =>

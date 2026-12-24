@@ -1,4 +1,4 @@
-// The line pictures of the app: the tiles of the Live Race page and the tabs along the top. All of them are drawn the same way:
+// The line pictures of the app: the tiles of the pages and the tabs along the top. All of them are drawn the same way:
 // 24 x 24, a thin rounded line in the colour of the text around them (currentColor), no fill, so a theme or a CSS rule can colour them.
 // Pure functions that make SVG text, so they can be tested without a screen.
 const IconsLib = (function (root: any) {
@@ -11,7 +11,7 @@ const IconsLib = (function (root: any) {
     paint: '<path d="m8 3 11 11-7 7L2 11 9 4M3 12h15M20 15s3 3 3 4a2 2 0 0 1-4 0c0-1 1-4 1-4"/>',
     square: '<path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/>',
     stripe: '<path d="M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM8 4v16"/>',
-    // the tiles of the Live Race page
+    // the tiles of the pages
     timing: '<circle cx="12" cy="13.5" r="8"/><path d="M12 13.5V8.5M9.5 2.5h5M12 2.5v3M18.5 6.5l1.5-1.5"/>',
     board:
       '<path d="M8 3.5h8v6a4 4 0 0 1-8 0zM8 5.5H4.5v2a3.5 3.5 0 0 0 3.5 3.5M16 5.5h3.5v2a3.5 3.5 0 0 1-3.5 3.5M12 13.5v4M8.5 20.5h7M9.5 17.5h5"/>',
@@ -27,7 +27,7 @@ const IconsLib = (function (root: any) {
       '<path d="M9.5 4.5h5a7.5 7.5 0 0 1 0 15h-5a7.5 7.5 0 0 1 0-15z"/><path d="M10 9.5h4a2.5 2.5 0 0 1 0 5h-4a2.5 2.5 0 0 1 0-5z"/><path d="M12 4.5v5"/>',
     custom:
       '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.5 0 2.1-.9 2.1-1.9 0-1.5-1.4-1.7-1.4-3 0-1 .8-1.8 1.9-1.8H17a3.5 3.5 0 0 0 3.5-3.5C20.5 6.7 16.7 3.5 12 3.5z"/><path d="M7.6 12h.01M9.8 7.9h.01M14.2 7.4h.01"/>',
-    // the sub-tabs of the Race Setup tab (1.45.0): a flag, a warning sign, a spanner, a tyre, a cloud with rain, two arrows going round, a fuel pump, a pair of scales
+    // a page of its own each (1.45.0): a flag, a warning sign, a spanner, a tyre, a cloud with rain, two arrows going round, a fuel pump, a pair of scales
     racesetups: '<path d="M4 22V4"/><path d="M4 4h14l-2.5 4.5L18 13H4"/>',
     penalty:
       '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
@@ -46,13 +46,13 @@ const IconsLib = (function (root: any) {
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     alert: '<path d="M12 6v8M12 18.2v.1"/>',
     chevron: '<path d="M6 9.5l6 6 6-6"/>',
-    // the Race Setups page (1.69.0): the pile of layers (heats) and the plus of "Start from a kind"
+    // lists (1.69.0): the pile of layers (heats) and the plus of "Start from a kind"
     layers: '<path d="M12 3.5l9 5-9 5-9-5z"/><path d="M3 13.5l9 5 9-5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
-    // the Race Setup form (1.70.0): the arrow of One race
+    // forms (1.70.0): the arrow of One race
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
-    // the Race Setup form with a rail (1.71.0): the start lights (three), a shield (rules and systems), a screen, sliders (Advanced) and a speech bubble (In plain words)
+    // the forms with a rail (1.71.0): the start lights (three), a shield (rules and systems), a screen, sliders (Advanced) and a speech bubble (In plain words)
     lights: '<circle cx="5.5" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="18.5" cy="12" r="2.5"/>',
     shield: '<path d="M12 3.5l7 2.5v5.5c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/>',
     screen: '<path d="M5.5 4.5h13a2 2 0 0 1 2 2V14a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="M8.5 20.5h7M12 16v4.5"/>',

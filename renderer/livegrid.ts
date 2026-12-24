@@ -1,11 +1,11 @@
-// The grid of the Leaderboard page (Live Race): which board sits in which cell. Pure rules, no page and no settings store.
+// A grid of places, for the cards of Home (homegrid.ts): which card ("board") sits in which cell. Pure rules, no page and no settings store.
 // A grid is { cols, rows, boards: [{ c, r, w, h, opt }] }: c and r count from 1 (column, row), w and h are the cells a board covers,
-// and opt are the settings of that board (the Leaderboard widget's settings: row design, columns, from and to position).
+// and opt are the settings of that board.
 // A cell that no board covers is empty. The boards are kept in reading order (row by row), so "board 3" is always the third one you read.
 const LiveGridLib = (function (root: any) {
   // any: the page's window or Node's globalThis, given its global by name
   'use strict';
-  // make(maxColumns, maxRows) gives the rules for a grid of that most size. The Leaderboard and Home grids are 6 x 4 (the LiveGrid below); the Driver stats grid (drivergrid.js) is 4 x 8.
+  // make(maxColumns, maxRows) gives the rules for a grid of that most size. The grid of Home is 6 x 4 (the LiveGrid below).
   function make(MAXC: number, MAXR: number) {
     const whole = (v: unknown, lo: number, hi: number, d: number) => {
       const n = Math.floor(Number(v));
@@ -32,22 +32,6 @@ const LiveGridLib = (function (root: any) {
       });
       return { cols, rows, boards };
     }
-
-    // Before 1.11.0 the page had one or two boards (one under the other, or side by side): the same thing as a grid of 1 x 1, 1 x 2 or 2 x 1.
-    function legacy(s: SF.Settings | null | undefined): SF.LiveGridShape {
-      const cfg = (s && s.liveBoards) || {},
-        two = cfg.count === 2,
-        side = cfg.side === true;
-      const first = { c: 1, r: 1, w: 1, h: 1, opt: plain(s && s.liveBoard) };
-      if (!two) return { cols: 1, rows: 1, boards: [first] };
-      return {
-        cols: side ? 2 : 1,
-        rows: side ? 1 : 2,
-        boards: [first, { c: side ? 2 : 1, r: side ? 1 : 2, w: 1, h: 1, opt: plain(s && s.liveBoard2) }]
-      };
-    }
-    // The grid the settings ask for (the saved grid, or the old one or two boards when none was saved yet).
-    const gridOf = (s: SF.Settings | null | undefined) => clean(s && s.liveGrid && typeof s.liveGrid === 'object' ? s.liveGrid : legacy(s));
 
     const boardAt = (g: SF.LiveGridShape, c: number, r: number) => g.boards.find((b: SF.LiveGridBoard) => covers(b, c, r)) || null;
     const fits = (g: SF.LiveGridShape, b: SF.LiveGridBoard, w: number, h: number) =>
@@ -116,7 +100,7 @@ const LiveGridLib = (function (root: any) {
       `${g.cols} ${g.cols === 1 ? 'column' : 'columns'} × ${g.rows} ${g.rows === 1 ? 'row' : 'rows'}`;
     const where = (b: SF.LiveGridCorner) => `column ${b.c}, row ${b.r}`;
 
-    return { MAXC, MAXR, clean, legacy, gridOf, boardAt, maxSpan, cells, resize, add, remove, setSpan, setOpt, setOptAll, sizeText, where };
+    return { MAXC, MAXR, clean, boardAt, maxSpan, cells, resize, add, remove, setSpan, setOpt, setOptAll, sizeText, where };
   }
 
   const api: ReturnType<typeof make> & { make?: typeof make } = make(6, 4);

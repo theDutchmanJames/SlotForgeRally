@@ -51,16 +51,15 @@ test('the lane strip: every lane worked out from the bends, the difference to th
 });
 
 test('the header and the rail of a track, a driver and a team', () => {
-  const d = S.describe('tracks', { ...oval, sectors: 3 }, {});
+  const d = S.describe('tracks', oval, {});
   assert.deepEqual(
     d.pills.map((p: { text: string }) => p.text),
-    ['4 lanes', '1:32', '22.62 m – 24.50 m', '3 sectors']
+    ['4 lanes', '1:32', '22.62 m – 24.50 m']
   );
   assert.deepEqual(d.ready, { ok: true, text: 'Ready to race' });
   assert.deepEqual(S.describe('tracks', { name: 'X', lanes: 2 }, {}).ready, { ok: false, text: 'Length not set' });
-  const r = S.rail('tracks', { ...oval, sectors: 3, sectorNames: 'Start, Hairpin', minLap: 2, deslotTime: 5 }, {});
-  assert.equal(r.sectors.rail, '3 sectors · 2 named');
-  assert.equal(r.laps.rail, 'min 2 s · deslot 5 s');
+  const r = S.rail('tracks', { ...oval, sectors: 3, minLap: 2 }, {}); // (what an older version kept with a stage)
+  assert.equal(r.sectors, undefined);
   assert.equal(r.length.rail, '22.62 m – 24.50 m');
   const dr = S.describe(
     'drivers',
@@ -124,7 +123,7 @@ test('Delete a driver: what goes, Retire and Merge first, Delete only with the n
 test('the sheets: rails in the schema, the controls over the fields, More', () => {
   assert.deepEqual(
     schema.tracks.rail.map((x: { id: string }) => x.id),
-    ['basics', 'run', 'sensors', 'rules', 'length', 'sectors', 'laps', 'extras']
+    ['basics', 'run', 'sensors', 'rules', 'length', 'extras']
   );
   assert.deepEqual(
     schema.drivers.rail.map((x: { id: string }) => x.id),

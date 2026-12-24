@@ -1,7 +1,7 @@
 // Timing's own widgets in a rally (SlotForge Rally): the driver, car, time and place widgets, the ten clocks, the state as a flag, the delta timers, custom
 // texts and pictures, canvas widgets, charts and leaderboard rows read the rally frame (S.rally) through rallyvalues.ts. A widget that was "per lane" is
 // about the car on a stage and has the stage choice of the Rally widgets. register() names them for a rally, gives them the settings that count here, and
-// takes what only means something in a lap race out of the lists: an old layout keeps those widgets, the lap race still draws them.
+// takes what only means something in a lap race out of the lists: an old layout keeps those widgets, nothing draws them.
 const RallyAdaptLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';

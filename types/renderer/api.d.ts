@@ -31,7 +31,7 @@ declare namespace SF {
     rallyLive?(m: RallyMessage): void;
     rallyOpen?(m: RallyOpen | null): void;
     onRallyFlush?(f: () => Promise<string>): void;
-    /** a page of a list for an editor ('track', 'sample', ...); value is what that kind needs, if anything (db:editor-read) */
+    /** a page of a list for an editor ('page', 'sample', 'media'); value is what that kind needs, if anything (db:editor-read) */
     editorRead?(kind: string, entity: string, value?: unknown): Promise<any>; // any: wire data (a page of a list, a record or a sample, by kind)
     /** true on a phone or a second screen (renderer/webapi.js): only the live race can be read there */
     web?: boolean;

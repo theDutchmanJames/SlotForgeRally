@@ -507,7 +507,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say(
     'the track form only accepts whole numbers of lanes from 1 up, and other numbers stay free',
     E('dlg').innerHTML.includes('id="f-lanes" type="number" step="1" min="1"') &&
-      E('dlg').innerHTML.includes('id="f-minLap" type="number" step="any" min="0"')
+      E('dlg').innerHTML.includes('id="f-laneSpacing" type="number" step="any" min="0"')
   );
   {
     const f = E('dlg').innerHTML,
@@ -620,7 +620,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const T = [
         { id: 't1', name: 'Oval', length: 20, lanes: 2 },
         { id: 't2', name: 'Bare', lanes: 2 },
-        { id: 't3', name: 'Short', length: 5, lanes: 1, deslotTime: 1.5 }
+        { id: 't3', name: 'Short', length: 5, lanes: 1 }
       ],
       LP = [
         { carId: 'c1', trackId: 't1', time: 10, date: '2026-01-01T10:00:00Z' },
@@ -5630,17 +5630,17 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const f = E('dlg').innerHTML,
       ps = parts(f);
     say(
-      'the Stage form has its fields in groups, in this order: basics, the run, sensors, rules, length and lanes, sectors, lap time limits, picture and notes',
-      ps.map(x => /data-fg="(\w+)"/.exec(x)![1]).join() === 'basics,run,sensors,rules,length,sectors,laps,extras' && sch.groups.length === 8
+      'the Stage form has its fields in groups, in this order: basics, the run, sensors, rules, length and lanes, picture and notes',
+      ps.map(x => /data-fg="(\w+)"/.exec(x)![1]).join() === 'basics,run,sensors,rules,length,extras' && sch.groups.length === 6
     );
     say(
-      'the fields are grouped as designed: Basics (name, lanes, scale, surface), Length and lanes (the length and everything about the lane lengths), Lap time limits, Picture and notes',
+      'the fields are grouped as designed: Basics (name, lanes, scale, surface), Length and lanes (the length and everything about the lane lengths), Picture and notes',
       sch.fields.map(f => f.group + ':' + f.key).join() ===
-        'basics:name,basics:lanes,basics:scale,basics:surface,basics:colour,run:code,run:type,run:laps,run:crossoverMode,run:crossoverStartLane,run:startFinish,run:finishBy,sensors:splits,sensors:splitNames,sensors:roles,sensors:lights,sensors:powerRelay,sensors:marshalButton,rules:overrides,length:length,length:laneModifier,length:outsideLane,length:laneSpacing,length:netTurns,length:laneLengths,sectors:sectors,sectors:sectorNames,laps:targetLap,laps:minLap,laps:maxLap,laps:deslotTime,extras:picture,extras:notes'
+        'basics:name,basics:lanes,basics:scale,basics:surface,basics:colour,run:code,run:type,run:laps,run:crossoverMode,run:crossoverStartLane,run:startFinish,run:finishBy,sensors:splits,sensors:splitNames,sensors:roles,sensors:lights,sensors:powerRelay,sensors:marshalButton,rules:overrides,length:length,length:laneModifier,length:outsideLane,length:laneSpacing,length:netTurns,length:laneLengths,extras:picture,extras:notes'
     );
     say(
-      'every field is in its own group, once, and nowhere else (the 33 fields of a stage; 2.4.0: the name is in the header of the sheet)',
-      sch.fields.length === 33 &&
+      'every field is in its own group, once, and nowhere else (the 27 fields of a stage; 2.4.0: the name is in the header of the sheet)',
+      sch.fields.length === 27 &&
         sch.fields.every(k => {
           if (k.key === 'name')
             return (f.match(/id="f-name"/g) || []).length === 1 && f.indexOf('id="f-name"') < f.indexOf('class="rsbody"');
@@ -5653,14 +5653,14 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         })
     );
     say(
-      'each section has its title and the question it answers (2.4.0, Track Sheet: The stage, The run, Sensors and outputs, Rules, Lane lengths, Sectors, Lap timing, Picture and notes)',
+      'each section has its title and the question it answers (2.4.0, Track Sheet: The stage, The run, Sensors and outputs, Rules, Lane lengths, Picture and notes)',
       sch.rail!.every(r => f.includes('<strong>' + run<FormEsc>('esc')(r.title) + '</strong>') && f.includes(run<FormEsc>('esc')(r.ask))) &&
         sch.rail!.map(r => r.title).join('|') ===
-          'The stage|The run|Sensors and outputs|Rules of this stage|Lane lengths|Sectors (lap race)|Lap timing (lap race)|Picture and notes' &&
+          'The stage|The run|Sensors and outputs|Rules of this stage|Lane lengths|Picture and notes' &&
         sch.groups.map(g => g.title).join('|') ===
-          'Basics|The run|Sensors and outputs|Rules of this stage|Length and lanes|Sectors|Lap timing|Picture and notes'
+          'Basics|The run|Sensors and outputs|Rules of this stage|Length and lanes|Picture and notes'
     );
-    say('a sheet shows every section, one under the other (2.4.0, as the Build Sheet of a car)', openState(f) === '11111111');
+    say('a sheet shows every section, one under the other (2.4.0, as the Build Sheet of a car)', openState(f) === '111111');
     say(
       'the buttons of the form are outside the sections, and there is no Open all / Close all',
       f.indexOf('type="submit"') > f.lastIndexOf('</details>') && !f.includes('data-fgall') && f.includes('class="rsrail"')
@@ -5699,7 +5699,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       'no group of the track form is ever hidden',
-      ['basics', 'length', 'sectors', 'laps', 'extras'].every(
+      ['basics', 'length', 'extras'].every(
         g => !reg['[data-fg="' + g + '"]'] || reg['[data-fg="' + g + '"]'].hidden === false
       )
     );
@@ -5715,7 +5715,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say('the first field gets the cursor when the form opens', ctx.__focus.join() === 'name');
     delete E('f-name').focus;
     // opening a group is remembered, for tracks only
-    const mine: FormFakeGroup[] = ['basics', 'length', 'sectors', 'laps', 'extras'].map(id => ({
+    const mine: FormFakeGroup[] = ['basics', 'length', 'extras'].map(id => ({
       dataset: { fg: id },
       open: id === 'basics' || id === 'length',
       hidden: false
@@ -5723,18 +5723,17 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     E('dlg').querySelectorAll = (sel: string) => (sel === '.fgroup' ? mine : []);
     run('delete formOpen.tracks');
     openForm_();
-    mine[3].open = true;
-    mine[3].ontoggle!();
+    mine[2].open = true;
+    mine[2].ontoggle!();
     openForm_();
-    say('a sheet opens with every section open, every time', openState(E('dlg').innerHTML) === '11111111');
+    say('a sheet opens with every section open, every time', openState(E('dlg').innerHTML) === '111111');
     // saving reads the fields in closed groups too
     run('delete formOpen.tracks');
     E('dlg').querySelectorAll = () => [mk(), mk(), mk()];
     openForm_();
     setv('f-name', 'Grouped track');
     setv('f-lanes', '4');
-    setv('f-minLap', '2');
-    setv('f-maxLap', '40');
+    setv('f-length', '12.5');
     setv('f-notes', 'Fast');
     const nb = calls.length;
     await E('frm').onsubmit({ preventDefault() {} });
@@ -5744,8 +5743,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       saved &&
         saved[2].name === 'Grouped track' &&
         saved[2].lanes === 4 &&
-        Number(saved[2].minLap) === 2 &&
-        Number(saved[2].maxLap) === 40 &&
+        Number(saved[2].length) === 12.5 &&
         saved[2].notes === 'Fast'
     );
     run('delete formOpen.tracks');
@@ -6495,7 +6493,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
             .filter(k => ['run', 'sensors', 'rules'].includes(k.group || ''))
             .map(k => k.label)
             .join() +
-          ',Length (metres),Lane length modifier,The track length is that of,Distance between the lanes (millimetres, centre to centre),Full turns the track makes (left bends minus right bends),Length of every lane (metres), lane 1 first,Number of sectors,Names of the sectors (optional),Fuel reference lap time,Minimum lap time (seconds),Maximum lap time (seconds),Deslot time (seconds),Picture,Notes,'
+          ',Length (metres),Lane length modifier,The track length is that of,Distance between the lanes (millimetres, centre to centre),Full turns the track makes (left bends minus right bends),Length of every lane (metres), lane 1 first,Picture,Notes,'
     );
     const click = (el: SF.ScreenTestElement, attrs: Record<string, string>) =>
       el.onclick({ target: { closest: (sel: string) => (sel === 'button' ? { dataset: attrs } : null) } });

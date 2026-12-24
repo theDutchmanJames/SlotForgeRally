@@ -28,28 +28,8 @@ declare namespace SF {
     homeLogoSide?: string;
     /** the Home grid as Customize saved it (null: back to the default); read only through homegrid.ts gridOf, which checks it */
     homeGrid?: unknown;
-    // (driverGrid: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
-    /** the Live Race Leaderboard grid as Customize saved it; read only through livegrid.ts gridOf, which checks it */
-    liveGrid?: unknown;
-    // the last race and its plans
-    lastSetupId?: string;
     champId?: string | null;
-    champTag?: ChampHomeTag | null;
-    /** per race setup: which driver drives in which lane */
-    // (assignments: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
-    /** per race setup: the heats edited by hand (landing.ts), kept while the plan they were made from (key) is the same */
-    heatEdits?: Record<string, HeatEditSetting>;
-    /** the race estimates of the lap race; no page changes them any more; read only through estimates.ts policy, which checks it */
-    raceEstimates?: unknown;
-    /** per race setup: the seed its heats are drawn with (heats.ts newSeed) */
-    heatSeeds?: Record<string, number>;
-    /** Solo: the lane per race setup */
-    soloLane?: Record<string, number>;
-    padLayout?: string;
     padChamp?: number[];
-    padDamage?: number[];
-    padLaps?: number[];
-    padPoints?: number[];
     padSeconds?: number[];
     // the timing hardware
     timingHw?: string;
@@ -70,8 +50,6 @@ declare namespace SF {
     /** the DS interface that was connected last (dsui.ts), so it connects by itself */
     dsDevice?: { vid: number; pid?: number };
     // (dsSerial: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
-    /** whether the DS clock counts on while the race is paused (dsui.ts) */
-    dsPause?: 'count' | 'stop';
     /** the USB devices the user said are not timing hardware (app.ts, hwdetect.ts idOf) */
     hwIgnored?: string[];
     hwDiagnostics?: boolean;
@@ -93,28 +71,15 @@ declare namespace SF {
     hiddenRules?: string[];
     // views and screens
     dbView?: string;
-    directorView?: string;
-    /** the Live Race results view (editor.ts); read only through resultsview.ts clean, which checks it */
-    resultsView?: unknown;
-    /** the look of the race results screen (Customization › Race Results Screen): 'follow' (the race layout's theme), 'classic' or a widget theme; read through RaceOver.lookOf */
-    resultsLook?: string;
     /** the columns shown per table and view, nested by path (database/views.ts); read only through viewset.ts get and put, which check every step */
     viewSettings?: unknown;
     /** the first-start guide: its progress, or how it ended (setupwizard.ts) */
     setupGuide?: SetupGuideSetting | 'done' | 'skipped';
     /** which car a driver drives in a class (setupwizard.ts, Cars & classes): driver id, class id, car id */
     driverCars?: Record<string, Record<string, string>>;
-    /** the race systems a club hides from the race setup (editor.ts) */
-    setupHidden?: string[];
-    /** the size of the Race Control monitor (racecontrol.ts sizeOf) */
-    raceMonitor?: string;
     pdfMode?: string;
-    /** the pages a results PDF has (database/results.ts) */
-    pdfPages?: Record<string, boolean>;
     widgetLayers?: boolean;
     // (garage: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
-    tyreStints?: boolean;
-    tyreWornRed?: boolean;
     // the rally (stageSources and devices: with the timing devices; liveScreens: with the live screens)
     /** the driver this computer practises for (the racer's side) */
     racingAs?: string;
@@ -142,11 +107,6 @@ declare namespace SF {
     rallyAwake?: boolean;
     [setting: string]: any; // any: dynamic key (read by a computed name: the remembered devices in hwdetect.ts rememberedFor and app.ts reconnectTiming, hwLastUsed and hwNoteUsed; the lane maps in hwdeskview.ts deskSensors and deskOrder. unknown would need a cast at each, and at every setting read by name that is not listed above)
   }
-  /** a race setup's heats edited by hand (landing.ts: settings.heatEdits) and the plan key they were made for */
-  interface HeatEditSetting {
-    key: string;
-    schedule: HeatSlot[][];
-  }
   /** the first-start guide on its way (setupwizard.ts keep): read field by field by setupwizard.ts progressOf */
   interface SetupGuideSetting {
     step?: number;
@@ -159,14 +119,5 @@ declare namespace SF {
     every?: string;
     keep?: number;
     folder?: string;
-  }
-  /** the championship session chosen on Home (settings.champTag: renderer/landing.ts sets it, championship.ts active reads it) */
-  interface ChampHomeTag {
-    champId: string;
-    roundId: string;
-    sessionId: string;
-    setupId: string;
-    /** a session that was picked by hand, to drive it again */
-    again?: boolean;
   }
 }

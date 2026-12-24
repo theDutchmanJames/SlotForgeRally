@@ -128,7 +128,6 @@ Left standing on purpose:
 - `racereport.ts`: `report.ts` prints the QR sheet and the club rules with its page and styles. Its lap part goes with the results in F.
 - `session:save` of `main.ts` and `preload.js`: the storage tests write old sessions with it. F.
 - `homestats`, `liveshare`, `racecalls`, `racecheck`, `livegrid`, `homegrid`, `adjustpad`: read by kept code or by E.
-- For H: the race parts of `perfui.ts`, `unusedTimingText` and `unusedTimingConnected` in `app.ts`, `raceclock.css`, `raceoverthemes.css`, the styles of `#racehost`, `.racetab` and `.lv-*`.
 - Without a test until E takes them out: the lap engine, sectors, tyres, damage, Multi-Class and Virtual Rival in their lap form. Their tests drove the race screen.
 
 **E. The setup pages and the engine.**
@@ -146,7 +145,21 @@ Left standing on purpose:
 
 **G. The plain forms. Done.** The kinds of `rallyforms.ts` named in section 2, the fields of `events` and `rulebooks` in the form of `database.ts`, their part of `rallyschema.test`. This one depends on nothing and can go at any moment.
 
-**H. Leftovers.** The lap-race lines in `docs/RALLY-TODO.md`, CSS (`raceclock.css`, `raceoverthemes.css`, parts of `allinone.css`, `statistics.css`, `styles.css`), icons, settings and their search, `types/`, `tools/formatted.json`, `tests/suite.cts`, the `.d.ts` of the lap race (`types/shared/race.d.ts`, `systems.d.ts`: Rally may use parts). Then the grep of UI-SPEC: "Race Setup", "Live Race", "lap race".
+**H. Leftovers. Done.** Gone: the lap-race styles (`styles.css` is less than half of what it was; `allinone.css`, `raceoverthemes.css` and `eventwidgets.css` went), the lap states and values of rows and
+custom widgets, the settings that nothing reads, the lap fields of the stage form, the pads of the race screen, four checks of `tools/qa`, and the types of the lap race with their files.
+
+What stays, and why:
+- **Rows and settings of an old database.** `sessions`, `laps`, the race setups and their systems, the values of the fields that left a form, and the old settings stay in the file and in every backup, so an earlier build
+  can still read them (`sqlite-store.ts`, `db.ts`, `server.ts` keeps `heatEdits` and `assignments` from the phones). `transferui.ts` has the words for them, to say what an import leaves out.
+- **The mileage of a car:** `car-statistics.ts`, `sqlite-car-statistics.ts`, `lapfacts.ts` and the type `LapFields` count the laps of an old database.
+- **An open lap race** (`setRaceResume`, `race-resume.json`, the step in `sqlite-finalization.ts`): moving an old profile to SQLite carries it along.
+- **Widgets of the lap race in a saved layout:** their names and sizes in `widgets.ts`, the box "not in Rally" in `editor.ts`, nothing on a screen (`canvas.ts`, `widgetview.ts`). Also Live Track, a kind of chart
+  that can only be opened and changed into another (`chartextras.ts`), and its fields in `ChartCar`.
+- **Refusals with a message:** `pluginpackage.ts` (a plugin for a lap race) and `contentpacks.ts` (a layout with such a widget).
+- **Names that are only names:** the entity `tracks` for the stages, `raceclasses`, the test files with "race" in their name, words in comments that explain where something came from.
+- **Loops of a rally:** laps of a stage (`laps` of a stage, `lapLength`, the laps of the mileage) are the rally's own.
+- **Performance report** (`perf.ts`, `perfui.ts`): the parts that measured the race screen have no source any more ("Screen updates", "Worst since the race started", the line with gauges). To decide: connect them to
+  the live screens, or take them out.
 
 ## 6. The questions, answered by the coordinator
 

@@ -26,39 +26,6 @@ declare namespace SF {
     off?: string;
     pick?: (i: number, lit: boolean) => string;
   }
-  /** a driver of a heat as the other screens get it (heats.ts listLite): -1 is a lane not chosen yet */
-  interface HeatLiteDriver {
-    lane: number;
-    name: string;
-  }
-  /** a row of a heat's result as the other screens get it (heats.ts listLite): fin is 1 or 0 */
-  interface HeatLiteRow {
-    pos: number;
-    name: string;
-    points: number;
-    laps?: number;
-    tm?: number;
-    fin?: number;
-  }
-  /** a heat of the heat list as the other screens get it (heats.ts listLite) */
-  interface HeatLiteEntry {
-    name: string;
-    label?: string;
-    drivers: HeatLiteDriver[];
-    rows: HeatLiteRow[];
-  }
-  /** the heat info of a heat race as the widgets get it (race.ts heatInfo): the heat racing or next, how many, what they are counted by, the list */
-  interface HeatWidgetInfo {
-    idx: number;
-    count: number;
-    by: string;
-    list: HeatLiteEntry[];
-    total?: number;
-    final?: string;
-    picking?: boolean;
-    breakLeft?: number;
-    [field: string]: unknown;
-  }
   /** a widget as frame.ts reads it, every field of it may be missing (a row cell, a Widget Builder part, a leaderboard row's stripe); a row cell has its text size */
   type FrameWidget = Partial<Widget> & { rowTextSize?: number };
   /** a widget whose size frame.ts needs (laneStripe, corner, present) */

@@ -2,29 +2,6 @@
 // heats, Multi-Class, the find index, the report, the rotations, the weather, the charts and the other screens of the set.
 // Each is written from the code that makes it.
 declare namespace SF {
-  /** a class of a Multi-Class System as the race keeps it (multiclass.ts clean; freeze gives it the name, colour and icon of its race class) */
-  interface MultiClassProfileClass {
-    id: string;
-    name: string;
-    color: string;
-    icon: string;
-    /** its own points table (empty: the race's) */
-    points: number[];
-  }
-  /** a Multi-Class System as a race keeps it (multiclass.ts clean, freeze) */
-  interface MultiClassProfile {
-    name: string;
-    classes: MultiClassProfileClass[];
-    /** car, driver, team or roster */
-    assignment: string;
-    driverClasses: { driverId: string; classId: string }[];
-    /** mixed or separate */
-    heats: string;
-    /** overall, class or both */
-    pointsMode: string;
-    display: string;
-    announcements: boolean;
-  }
   /** a thing Find can find, as it is given to the index (findindex.ts build add, mainbar.ts pages and actions): its kind, title (t), line
    * (sub) and the facts its preview shows, by name */
   interface FindEntry {
@@ -74,18 +51,45 @@ declare namespace SF {
     titles?: boolean;
     of?: Pick<FindItem, 'id' | 'kind' | 't'> | null;
   }
-  /** (merged into SF.LapFields, types/shared/results.d.ts) a lap of a heat race carries its heat and the final it was (report.ts lapGroups) */
-  interface LapFields {
-    heat?: number;
-    final?: string;
-  }
   /** a car a chart draws (chartextras.ts): the engine's car, or a rival (a comparison-only rival is left out of the order; a virtual rival drives its profile) */
-  interface ChartCar extends Car {
+  interface ChartCar {
+    /** its place in the chart, from 0: the colour of its line */
+    lane: number;
+    driverId?: string;
+    driverName?: string;
+    /** the values, in ms (NaN: none) */
+    laps: number[];
+    total: number;
+    /** the numbers of the values that do not count, each list with its reason */
+    bad?: boolean[];
+    invalid?: number[];
+    removed?: number[];
+    redLaps?: number[];
+    pitLaps?: number[];
+    dq?: boolean;
+    virtualRival?: boolean;
+    /** (Live Track: a design of the lap race, which is only drawn in the list and the editor) */
+    last: number;
+    started?: boolean;
+    done?: boolean;
+    retired?: boolean;
+    blockAt?: number | null;
+    pitHold?: { until?: number } | null;
     comparisonOnly?: boolean;
     /** a rally: the car's own colour (its turn among all cars) and its number */
     colour?: number;
     no?: number;
     profile?: { end?: string; reference: number; speed: number } | null;
+  }
+  /** the cars a chart draws, with the state of their rally (rallyvalues.ts makes it) */
+  interface ChartEngine {
+    cars: ChartCar[];
+    rivals?: ChartCar[];
+    /** (Live Track) */
+    status?: string;
+    flag?: string;
+    endAt: number;
+    lapElapsed(index: number, now: number): number;
   }
   /** a lap of a chart's series (chartwidgets.ts): its time (s; null: not counted, and why) */
   interface ChartPoint {
@@ -139,7 +143,7 @@ declare namespace SF {
   /** what a chart is drawn for (chartwidgets.ts): the track, the race and the time now; preview: the editor's made-up race */
   interface ChartExtraState {
     track?: { targetLap?: unknown; lanes?: unknown; name?: string } | null;
-    eng: Race & { rivals?: ChartCar[] };
+    eng: ChartEngine;
     preview?: boolean;
     now: number;
     /** a rally: the places after every slot and stage, and the best time of each stage (s) */
@@ -210,17 +214,6 @@ declare namespace SF {
     fileCount: number;
     previousVersion?: string;
     manifest: { name: string; author: string; version: string; license: string; description: string };
-  }
-  /** a press of an adjustment pad that Undo can take back (adjustpad.ts history): before is the number it started from, in the unit of the amount */
-  interface AdjustEntry {
-    lane: number;
-    group: string;
-    amount: number;
-    text: string;
-    before: number;
-    at: number;
-    /** the race window has shown what it really changed */
-    settled: boolean;
   }
   /** a widget, a page or a tool a plugin offers (its manifest's display part): untrusted IPC payload, shown escaped */
   interface PluginDisplayView {

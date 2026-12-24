@@ -608,13 +608,6 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     );
     t = await links(false);
     say('...and off when it is not', t.includes('short links (1.60.6): off') && !t.includes('kept'));
-    {
-      const st = run<{ ready?: Record<string, unknown> }>('PicMemo.linkStats()');
-      say(
-        "1.60.8: the window's figures about the pictures made ready ahead of time reach the report (made, no room, waiting, ms)",
-        st.ready && ['made', 'left', 'waiting', 'ms'].every(k => typeof st.ready![k] === 'number')
-      );
-    }
     run('PicMemo.setLinks(true)');
   }
 

@@ -10,7 +10,7 @@ const HomeGridLib = (function (root: any) {
   // any: the page's window or Node's globalThis: its modules are read by name
   const LG = typeof module !== 'undefined' ? require!('./livegrid.js') : root.LiveGrid;
 
-  // The rules for one list of cards: the rally Home has its list in home/homecatalogue.ts, the Home of the lap race in homecards.ts.
+  // The rules for one list of cards: Home has its list in home/homecatalogue.ts.
   const make = (CARDS: SF.HomeCard[], SHORTCUTS: SF.HomeShortcut[], DEFAULT: SF.HomeGrid) => {
     const KEYS = CARDS.map(c => c.key);
     const info = (key: string): SF.HomeCard | null => CARDS.find(c => c.key === key) || null;

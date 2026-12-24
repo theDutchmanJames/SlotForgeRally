@@ -1,20 +1,12 @@
 // The types of set m2 (docs/typescript-plan.md, phase 8): the main-process and storage code of transfers,
 // plugins and the SQLite working store. Global names in the namespace SF, named after the file that makes or reads them.
 declare namespace SF {
-
-
-
-
   /** the items picked to export, by kind: their ids (transfer.ts collect and dependencies; App Settings > Import and Export, content packs) */
   type TransferPicks = Record<string, string[] | undefined>;
   /** the roster of a stored championship: its drivers and their teams (record-cascades.ts clears and merges them) */
   interface ChampionshipRosterLinks {
     roster?: { driver?: string; team?: string; [field: string]: unknown }[];
   }
-
-
-
-
 
   /** a plugin's manifest after pluginpackage.ts manifest() checked it: the fields the main process reads by name (the rest is passed on as it is) */
   interface PluginStoredManifest {

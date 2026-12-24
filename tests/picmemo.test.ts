@@ -168,7 +168,7 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
   say('the start lights ask for the link of each picture', /<image class="\$\{cls\}" href="\$\{esc\(link\(src\)\)\}"/.test(wid) && /const link = src => \(PM && typeof PM\.link === 'function' \? PM\.link\(src\) : src\)/.test(wid));
   say('picmemo.js is loaded before widgets.js', idx.indexOf('picmemo.js') > 0 && idx.indexOf('picmemo.js') < idx.indexOf('src="widgets.js"'));
 }
-// ---- 1.60.8: the other picture widgets use the links too, and the pictures of the start lights are made ready before the race ----
+// ---- 1.60.8: the other picture widgets use the links too ----
 { PM.setLinks(true); PM.clearLinks(); made.length = 0; gone.length = 0;
   const A = 'data:image/png;base64,' + b64(7000, 3), B = 'data:image/jpeg;base64,' + b64(7001, 5), C = 'data:image/png;base64,' + b64(7002, 7), D = 'data:image/png;base64,' + b64(7003, 9);
  
@@ -211,108 +211,7 @@ const big1 = 'data:image/png;base64,' + b64(3000), big2 = 'data:image/jpeg;base6
   const wid = fs.readFileSync(R + 'renderer/widgets.js', 'utf8');
   say('every picture of the widgets goes into the text as link(...): the avatar and slotcar picture, the image, the race flag picture', ['avimg', 'flagimg'].every(c => new RegExp('<img class="' + c + '" src="\\$\\{esc\\(link\\(').test(wid)) && (wid.match(/src="\$\{esc\(link\(/g) || []).length === 3);
 }
-// the queue, one picture at a time
-async function ready160() {
-  const keepST = global.setTimeout, keepImage = (global as Record<string, unknown>).Image, queued: (() => void)[] = [], images: string[] = [], decodes = [];
-  (global as Record<string, unknown>).setTimeout = (f: () => void) => { queued.push(f); return queued.length; };
-  (global as Record<string, unknown>).Image = class { declare _s: string; set src(v) { this._s = v; images.push(v); } get src() { return this._s; } decode() { decodes.push(this._s); return Promise.resolve(); } };
-  const keepC = URL.createObjectURL, keepR = URL.revokeObjectURL; made.length = 0; gone.length = 0;
-  URL.createObjectURL = b => { made.push(b); return 'blob:test/' + made.length; }; URL.revokeObjectURL = u => { gone.push(u); };
-  const pics = Array.from({ length: 6 }, (_, i) => 'data:image/png;base64,' + b64(8000 + i, 61 + i)), step = () => { const f = queued.shift(); if (f) f(); return !!f; }, drain = () => { let n = 0; while (step()) n++; return n; };
-  PM.setLinks(true); PM.clearLinks(); made.length = 0; images.length = 0; decodes.length = 0; queued.length = 0;
-  say('prepare puts the big pictures in a queue and makes nothing yet; a small picture, a duplicate and a non-picture are not queued', PM.prepare([pics[0], pics[1], 'data:image/png;base64,AAAA', pics[0], 7, null, pics[2]]) === 3 && made.length === 0 && queued.length === 1 && PM.linkStats().ready.waiting === 3);
-  step();
-  say('...one picture is made in each moment (the first now, the others one by one), so the screen stays free', made.length === 1 && queued.length === 1 && PM.linkStats().ready.waiting === 2 && PM.linkStats().count === 1);
-  say('...a picture that was made is asked to decode (an image with its link, not the picture text)', images.length === 1 && images[0] === 'blob:test/1' && decodes.length === 1);
-  drain();
-  const st = PM.linkStats();
-  say('...in the end all three are links, nothing waits, and the stats say so', st.count === 3 && made.length === 3 && st.ready.made === 3 && st.ready.waiting === 0 && st.ready.left === 0 && typeof st.ready.ms === 'number' && queued.length === 0);
-  say('...the links made ready are the ones a widget gets later (no second file)', PM.link(pics[0]) === 'blob:test/1' && made.length === 3 && Wd.avatarHtml(pics[2], {}).includes('blob:test/3') && made.length === 3);
-  say('a picture that already is a link, and one that is queued twice, is not queued again', PM.prepare([pics[0], pics[1]]) === 0 && PM.prepare([pics[3], pics[3]]) === 1 && PM.prepare([pics[3]]) === 0);
-  drain();
-  say('asking again after the queue ran dry starts it again', made.length === 4 && PM.linkStats().ready.waiting === 0);
-  // making ready never takes more than three quarters of what the links may hold
-  PM.clearLinks(); made.length = 0; PM.MAX_LINKS = 4; PM.prepare(pics.slice(0, 5)); drain();
-  say('it stops at three quarters of the number of links that are allowed (here 3 of 4), and says how many had no room', made.length === 3 && PM.linkStats().count === 3 && PM.linkStats().ready.left === 2, JSON.stringify(PM.linkStats()));
-  PM.MAX_LINKS = 256; PM.clearLinks(); made.length = 0; PM.MAX_LINK_BYTES = 36000; PM.prepare(pics.slice(0, 5)); drain();
-  say('...and at three quarters of the bytes that are allowed (here 3 pictures of 8000 bytes in 36000: 27000)', made.length === 3 && PM.linkStats().bytes === 8000 + 8001 + 8002, JSON.stringify(PM.linkStats()));
-  PM.MAX_LINK_BYTES = 256e6; PM.clearLinks(); made.length = 0; queued.length = 0;
-  // switching off in the middle of the queue stops it
-  PM.prepare(pics.slice(0, 4)); step(); const afterOne = made.length; PM.setLinks(false); const rest = queued.length; drain();
-  say('switching the links off stops the queue: nothing more is made, nothing waits', afterOne === 1 && made.length === 1 && PM.linkStats().ready.waiting === 0 && rest <= 1);
-  PM.setLinks(true); PM.clearLinks(); made.length = 0; queued.length = 0;
-  PM.prepare(pics.slice(0, 4)); step(); PM.clearLinks(); drain();
-  say('...so does clearing them (a moment of the old queue that was already waiting makes nothing)', made.length === 1 && PM.linkStats().count === 0 && PM.linkStats().ready.waiting === 0);
-  PM.prepare(pics.slice(0, 2)); drain();
-  say('...and the queue works again afterwards', made.length === 3 && PM.linkStats().count === 2);
-  // one queue, one chain of moments: asking again while it runs adds to the queue, it does not start a second chain
-  PM.clearLinks(); made.length = 0; queued.length = 0;
-  PM.prepare(pics.slice(0, 3)); const addN = PM.prepare([pics[3]]);
-  say('asking again while the queue runs adds to it and does not start a second run (one moment waits, not two)', addN === 1 && queued.length === 1 && PM.linkStats().ready.waiting === 4);
-  step();
-  say('...so the pictures are made one in each moment, the added one too', made.length === 1 && queued.length === 1);
-  drain();
-  say('...all four in the end', made.length === 4 && PM.linkStats().count === 4);
-  // clearing in the middle and asking again: the moment of the old queue that still waits must not take the pictures of the new queue
-  PM.clearLinks(); made.length = 0; queued.length = 0;
-  PM.prepare(pics.slice(0, 3)); PM.clearLinks(); PM.prepare(pics.slice(3, 6));
-  say('after clearing, a new queue gets its own moment next to the old one that still waits', queued.length === 2 && PM.linkStats().ready.waiting === 3);
-  step();
-  say('...the old moment does nothing (it does not take pictures of the new queue)', made.length === 0 && PM.linkStats().ready.waiting === 3);
-  step();
-  say('...the new moment makes one', made.length === 1 && PM.linkStats().ready.waiting === 2);
-  drain();
-  // a picture that was made ready and then let go (the links are limited) is queued again when it is asked for again
-  PM.clearLinks(); made.length = 0; queued.length = 0; PM.MAX_LINKS = 2;
-  PM.prepare([pics[0]]); drain(); PM.link(pics[1]); PM.link(pics[2]);
-  const again = PM.prepare([pics[0]]);
-  say('a picture that was made ready and then let go is queued again when it is asked for again (it is not remembered as queued)', PM.linkStats().count === 2 && again === 1);
-  drain(); PM.MAX_LINKS = 256; PM.clearLinks(); made.length = 0; queued.length = 0;
-  // a picture that got its link in the meantime (a widget asked for it) is not counted as made ready
-  const mm0 = PM.linkStats().ready.made;
-  PM.prepare([pics[0], pics[1]]); PM.link(pics[0]); drain();
-  say('a picture that got its link before its moment came is not made again and not counted', made.length === 2 && PM.linkStats().ready.made - mm0 === 1, JSON.stringify([made.length, PM.linkStats().ready.made - mm0]));
-  // the time it took
-  const keepPerf = Object.getOwnPropertyDescriptor(global, 'performance'); let tk = 0;
-  Object.defineProperty(global, 'performance', { value: { now: () => (tk += 5) }, configurable: true, writable: true });
-  PM.clearLinks(); made.length = 0; queued.length = 0; const ms0 = PM.linkStats().ready.ms;
-  PM.prepare(pics.slice(0, 2)); drain();
-  const ms1 = PM.linkStats().ready.ms;
-  if (keepPerf) Object.defineProperty(global, 'performance', keepPerf); else delete (global as Record<string, unknown>).performance;
-  say('the time spent making the pictures ready is added up (two pictures of 5 ms each: 10 ms)', ms1 - ms0 === 10, JSON.stringify([ms0, ms1]));
-  // something that is not a list queues nothing and fails nowhere
-  PM.clearLinks(); made.length = 0; queued.length = 0;
-  let threwP = false, oddN: unknown = -1; try { oddN = [null, undefined, 5, 'x', {}, { length: 1, 0: pics[0] }].reduce((t, x) => t + PM.prepare(x), 0); } catch (e) { threwP = true; }
-  say('something that is not a list (nothing, a number, a text, an object) queues nothing and does not fail', !threwP && oddN === 0 && PM.linkStats().ready.waiting === 0 && queued.length === 0);
-  PM.clearLinks(); made.length = 0; queued.length = 0;
-  // things that go wrong are not allowed to stop anything
-  PM.clearLinks(); made.length = 0; queued.length = 0;
-  (global as Record<string, unknown>).Image = class { set src(_v: string) { throw new Error('no images here'); } decode() { return Promise.reject(new Error('x')); } };
-  PM.prepare(pics.slice(0, 2)); drain();
-  say('a window that cannot make an image to warm up with does not stop the links', made.length === 2 && PM.linkStats().count === 2);
-  PM.clearLinks(); made.length = 0;
-  (global as Record<string, unknown>).Image = class { set src(_v: string) {} decode() { return Promise.reject(new Error('cannot decode')); } };
-  PM.prepare(pics.slice(0, 2)); drain(); await new Promise(r => setImmediate(r));
-  say('...nor does a picture that cannot be decoded (the rejection is not left unhandled)', made.length === 2);
-  PM.clearLinks(); made.length = 0; (global as Record<string, unknown>).Image = undefined;
-  PM.prepare(pics.slice(0, 2)); drain();
-  say('...nor does a window with no Image at all', made.length === 2 && PM.linkStats().count === 2);
-  PM.clearLinks(); made.length = 0; URL.createObjectURL = () => { throw new Error('no blobs'); };
-  images.length = 0; (global as Record<string, unknown>).Image = class { set src(v: string) { images.push(v); } };
-  PM.prepare(pics.slice(0, 2)); drain();
-  say('...nor does a window that cannot make files (the pictures stay as they are, nothing is warmed up with the picture text)', images.length === 0 && PM.linkStats().ready.waiting === 0);
-  PM.setLinks(false); PM.clearLinks(); global.setTimeout = keepST; (global as Record<string, unknown>).Image = keepImage; URL.createObjectURL = keepC; URL.revokeObjectURL = keepR;
-  // without a timer the queue still runs (at once)
-  PM.setLinks(true); URL.createObjectURL = b => { made.push(b); return 'blob:test/' + made.length; }; made.length = 0; (global as Record<string, unknown>).setTimeout = undefined;
-  PM.prepare(pics.slice(0, 2));
-  say('a window without setTimeout makes them at once', made.length === 2);
-  global.setTimeout = keepST; PM.setLinks(false); PM.clearLinks(); URL.createObjectURL = keepC;
-}
-PM.setLinks(false); URL.createObjectURL = keepURL.c; URL.revokeObjectURL = keepURL.r;
-
-// the bytes in a file made for a picture are the bytes of the picture
 (async () => {
-  await ready160();
   URL.createObjectURL = b => { made.push(b); return 'blob:test/' + made.length; };
   PM.setLinks(true); const keepFrom = Uint8Array.fromBase64;
   for (const reader of ['the reader of the browser', 'atob']) {

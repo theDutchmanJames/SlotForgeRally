@@ -20,7 +20,7 @@ const MIME = {
 };
 // what other devices may read from the database: no settings (they hold the password), nothing is ever written
 const READABLE = ['drivers', 'teams', 'slotcars', 'tracks', 'layouts', 'rowdesigns', 'chartdesigns', 'raceclasses'];
-// (follow-up audit) more that a phone never needs: hardware and plugin set-up, the edits of a heat plan
+// (follow-up audit) more that a phone never needs: hardware and plugin set-up, and what an older version kept of a heat plan (it is still in its settings file)
 const PRIVATE_KEYS = [
   'hwDiagnostics',
   'dsSerial',

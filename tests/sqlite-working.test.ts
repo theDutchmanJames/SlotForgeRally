@@ -13,8 +13,8 @@ interface WorkingSource {
   drivers: SF.Driver[];
   tracks: SF.Track[];
   slotcars: SF.Slotcar[];
-  sessions: SF.Session[];
-  laps: SF.Lap[];
+  sessions: { id: string; [field: string]: unknown }[]; // (rows of a lap race of an older version)
+  laps: { id: string; [field: string]: unknown }[];
   customFields: Record<string, { id: string; type: string; options?: string[] }[]>;
   [extra: string]: unknown;
 }

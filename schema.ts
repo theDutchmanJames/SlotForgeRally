@@ -4,7 +4,7 @@
 // type: text | longtext | number | date | choice | country | image | tracklength (metres, with a calculator) | gallery (extra pictures)
 const Rally = require('./rally-schema'); // the rally fields and the kinds of record that are new in SlotForge Rally
 module.exports = {
-  // the stages of the hall (the lap race still calls them tracks inside)
+  // the stages of the hall (their rows have been called tracks since the first version)
   tracks: {
     label: 'Stage',
     plural: 'Stages',
@@ -16,11 +16,9 @@ module.exports = {
       { id: 'basics', title: 'Basics', note: 'Name, number of lanes, scale and surface', open: true },
       ...Rally.STAGE_GROUPS,
       { id: 'length', title: 'Length and lanes', note: 'How long the stage is, and how the lanes differ in length', open: true },
-      { id: 'sectors', title: 'Sectors', note: 'Only for the lap race: parts of the stage, to say where a car was last seen' },
-      { id: 'laps', title: 'Lap timing', note: 'Only for the lap race: a reference lap, faulty triggers and very slow laps' },
       { id: 'extras', title: 'Picture and notes', note: 'A picture for the lists and cards, and your own notes' }
     ],
-    // (2.4.0, SlotForgeRestyle.md "Track Sheet") the form as a sheet with a rail: the track, every lane's length, the sectors, lap timing
+    // (2.4.0, SlotForgeRestyle.md "Track Sheet") the form as a sheet with a rail: the stage, its run and every lane's length
     rail: [
       {
         id: 'basics',
@@ -39,16 +37,6 @@ module.exports = {
         icon: 'gauge',
         groups: ['length']
       },
-      {
-        id: 'sectors',
-        title: 'Sectors (lap race)',
-        open: true,
-        optional: true,
-        ask: 'Where was a car last seen when the race ended? Name the parts of the stage in driving order.',
-        icon: 'flag',
-        groups: ['sectors']
-      },
-      { id: 'laps', title: 'Lap timing (lap race)', open: true, optional: true, ask: 'What counts as a lap in a lap race here.', icon: 'timing', groups: ['laps'] }, // prettier-ignore
       {
         id: 'extras',
         title: 'Picture and notes',
@@ -163,62 +151,6 @@ module.exports = {
         hint: 'One number per lane, separated by commas, with a dot for decimals: for example 15.4, 15.8, 16.2. Use this when the lanes swap sides, the spacing is not the same everywhere, or you measured them.',
         hintFt:
           'One number per lane, separated by commas, with a dot for decimals: for example 50.5, 51.8, 53.1. Use this when the lanes swap sides, the spacing is not the same everywhere, or you measured them.'
-      },
-      {
-        key: 'sectors',
-        group: 'sectors',
-        label: 'Number of sectors',
-        type: 'number',
-        min: 0,
-        max: 12,
-        step: 1,
-        optional: true,
-        hint: 'Sector 1 starts at the timing line, and the sectors follow in the order the cars drive them. When a race ends before every car has finished (the lead car finished, or the Race Director stopped it), the review before Finalize lets you say in which sector each car that did not finish was last seen: of two cars with the same laps, the one in the later sector ranks higher. Empty, 0 or 1 = no sectors.'
-      },
-      {
-        key: 'sectorNames',
-        group: 'sectors',
-        label: 'Names of the sectors (optional)',
-        type: 'text',
-        optional: true,
-        hint: 'One name per sector, in driving order, separated by commas: Start straight, Hairpin, Back straight. A sector without a name is called Sector 3 and so on.'
-      },
-      {
-        key: 'targetLap',
-        group: 'laps',
-        label: 'Fuel reference lap time',
-        type: 'number',
-        suffix: 'seconds',
-        min: 0,
-        optional: true,
-        hint: 'A typical clean lap on this track. Used by the Track target calculation in App Settings and by setup previews. It never rejects, slows or otherwise changes a measured lap. Leave empty when this track has no reference yet.'
-      },
-      {
-        key: 'minLap',
-        group: 'laps',
-        label: 'Minimum lap time (seconds)',
-        type: 'number',
-        min: 0,
-        optional: true,
-        hint: 'A crossing sooner than this after the last one is ignored (faulty trigger).'
-      },
-      {
-        key: 'maxLap',
-        group: 'laps',
-        label: 'Maximum lap time (seconds)',
-        type: 'number',
-        min: 0,
-        optional: true,
-        hint: 'A slower lap still counts as a lap, but not for best laps and records.'
-      },
-      {
-        key: 'deslotTime',
-        group: 'laps',
-        label: 'Deslot time (seconds)',
-        type: 'number',
-        min: 0,
-        optional: true,
-        hint: 'A lap slower than this counts as a deslot. In a race with a Damage System a deslot gives the car damage points (set under Race Setup > Damage Systems). Empty or 0 = no automatic deslots.'
       },
       { key: 'picture', group: 'extras', label: 'Picture', type: 'image', optional: true },
       { key: 'notes', group: 'extras', label: 'Notes', type: 'longtext', optional: true }

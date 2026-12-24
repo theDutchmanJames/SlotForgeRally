@@ -1,7 +1,6 @@
 'use strict';
 import type { Database } from './db.ts';
-// Layout editing needs choices, one framing sample and the selected track,
-// never complete photo-heavy car/driver/track collections.
+// Layout editing needs choices and one framing sample, never complete photo-heavy car/driver/team collections.
 const C = require('./catalogue-read');
 const KEYS = {
   layouts: ['name', 'note', 'ratioW', 'ratioH', 'scope', 'ready'],
@@ -10,7 +9,6 @@ const KEYS = {
   imagesets: ['name', 'kind']
 };
 const PICTURES = { drivers: 'avatar', slotcars: 'picture', teams: 'picture' };
-const TRACK_KEYS = ['name', 'lanes', 'length', 'laneLengths', 'laneModifier', 'targetLap'];
 function read(
   source: any, // any: a store of the records (jsonSource below, or the SQLite one; fields read by name)
   kind: string,
@@ -69,16 +67,6 @@ function read(
     const key = (PICTURES as Record<string, string>)[entity],
       id = source.firstPicture(entity, key);
     return id ? [{ id, [key]: source.field(entity, id, key, true) }] : [];
-  }
-  if (kind === 'track') {
-    if (entity !== 'tracks' || typeof value !== 'string') throw Error('Invalid editor track.');
-    if (!source.exists(entity, value)) return null;
-    const item: Record<string, unknown> = { id: value };
-    for (const key of TRACK_KEYS) {
-      const v = source.field(entity, value, key, true);
-      if (v !== undefined) item[key] = v;
-    }
-    return item;
   }
   throw Error('Unsupported editor read.');
 }
