@@ -11,7 +11,8 @@
 //
 // onCrossing gets crossing({ stage, role, lane?, tUs, source: 'board:<id>' }), onStatus status({ stage, kind, tUs, source }); tUs is on the PC clock.
 // All events of one run are put on the PC clock with one offset and one rate, taken at its first event: differences of tUs within a run are the board's own
-// differences times its rate, not touched by USB delays or by a better estimate halfway.
+// differences times its rate, not touched by USB delays or by a better estimate halfway. The offset is a whole µs, and the step from one moment that
+// counts (a pass, the green, the power) to the next is rounded once: a time is exactly the sum of its laps, whenever the run began.
 const RallyBoardsLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const K: typeof RallyLinkLib = typeof module !== 'undefined' ? require!('./rallylink.js') : root.RallyLink;
@@ -118,7 +119,9 @@ const RallyBoardsLib = (function (root: any) {
     const now = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
     // a slot of a board that is connected
     type SlotState = {
-      anchor: { us: number; pc: number; factor: number } | null; // how this run's board times go to the PC clock
+      // how this run's board times go to the PC clock: the last moment that counted, on both (us, pcUs). By lane when two cars share the pins, else 0
+      anchors: Map<number, { us: number; pcUs: number; factor: number }>;
+      timing: Set<number>; // two cars on one group of pins: the lanes with a run (the board itself is not armed then)
       lastAt: number;
       power: boolean | null; // the relay, as the last command or the board said (null: none, or not known)
       told: boolean | null; // as the board's Q line last said
@@ -155,7 +158,8 @@ const RallyBoardsLib = (function (root: any) {
       sayHint = (h: SF.RallyBoardHint) => listeners.forEach(l => l.onHint && l.onHint(h));
 
     const freshSlot = (): SlotState => ({
-      anchor: null,
+      anchors: new Map(),
+      timing: new Set(),
       lastAt: -Infinity,
       power: null,
       told: null,
@@ -215,25 +219,28 @@ const RallyBoardsLib = (function (root: any) {
     const tUs = (ms: number) => Math.round(ms * 1000);
 
     // ---- from a board to the engine ----
-    function pcTime(u: Unit, e: SF.RallyBoardEvent, us = e.boardUs) {
+    // (µs)
+    function pcTime(u: Unit, e: SF.RallyBoardEvent, shared: boolean) {
       const x = u.slots[e.slot - 1],
         st = u.link.slots[e.slot - 1],
-        busy = !!st && ['armed', 'countdown', 'running'].includes(st.state);
+        key = shared && e.type === 'pass' ? (e.role === 'lap2' ? 2 : e.role === 'lap1' ? 1 : 0) : 0,
+        busy = (!!st && ['armed', 'countdown', 'running'].includes(st.state)) || x.timing.size > 0;
       // (between runs, practice laps: a new start of the mapping after a pause)
-      if (x.anchor && !busy && e.at - x.lastAt > 30000) x.anchor = null;
-      if (!x.anchor) {
-        if (!u.link.clock.known()) return e.at + (us - e.boardUs) / 1000;
-        x.anchor = { us: e.boardUs, pc: e.at, factor: u.link.clock.factor() };
-      }
+      if (!busy && e.at - x.lastAt > 30000) x.anchors.clear();
       x.lastAt = e.at;
-      return x.anchor.pc + ((us - x.anchor.us) / 1000) * x.anchor.factor;
+      let a = x.anchors.get(key);
+      if (!a) x.anchors.set(key, (a = { us: e.boardUs, pcUs: tUs(e.at), factor: u.link.clock.factor() }));
+      const pcUs = a.pcUs + Math.round((e.boardUs - a.us) * a.factor);
+      // (what is no time of a run, like a second pulse or the marshal's button, does not cut a lap in two)
+      if (e.type === 'pass' || e.type === 'green' || (e.type === 'begin' && x.byPower)) Object.assign(a, { us: e.boardUs, pcUs });
+      return pcUs;
     }
     function onEvent(u: Unit, e: SF.RallyBoardEvent) {
       const stage = stageOf(e.uid, e.slot),
         x = u.slots[e.slot - 1];
       if (stage === null || !x) return;
       const source = sourceName(u),
-        t = tUs(pcTime(u, e));
+        t = pcTime(u, e, !!setupFor(stage)?.parallel);
       const lane = laneOf(stage, e.slot);
       const status = (kind: SF.RallyBoardStatus['kind']) => sayStatus({ stage, kind, ...(lane ? { lane } : {}), tUs: t, source });
       const pin = 'role' in e ? slotLayout(u, e.slot)?.inputs[e.role]?.pin : slotLayout(u, e.slot)?.inputs.marshal?.pin;
@@ -459,7 +466,8 @@ const RallyBoardsLib = (function (root: any) {
         // (a marshal stop is over when the desk goes on: the board wants to hear that)
         if (x.stopped) clear();
         const a = armFor(setup, maxCutUs, { factor: L.clock.factor() });
-        x.anchor = null;
+        x.anchors.clear();
+        x.timing.clear();
         x.app = null;
         x.byPower = a.beg === 'p';
         x.cutOn = !!a.cut;
@@ -470,6 +478,12 @@ const RallyBoardsLib = (function (root: any) {
         return put(K.C.arm(slot, a));
       };
       if (setup.parallel && c.cmd !== 'power') {
+        if (c.cmd === 'arm' || c.cmd === 'disarm') {
+          const key = c.lane || 0;
+          x.anchors.delete(key);
+          if (c.cmd === 'arm') x.timing.add(key);
+          else x.timing.delete(key);
+        }
         if (c.cmd === 'countdown')
           return {
             ok: false,
@@ -512,7 +526,7 @@ const RallyBoardsLib = (function (root: any) {
           relay(false);
           return put(K.C.abort(slot));
         case 'disarm':
-          x.anchor = null;
+          x.anchors.clear();
           x.byPower = false;
           return clear();
         case 'marshalAck': // (the power stays off until 'power' on, which ends the stop on the board too)
