@@ -465,6 +465,9 @@ const RallyBoardsLib = (function (root: any) {
       const arm = (maxCutUs: number | null) => {
         // (a marshal stop is over when the desk goes on: the board wants to hear that)
         if (x.stopped) clear();
+        // (a restart: the board still counts down or times the run that the desk has ended, and takes no ARM until that is over. STOP leaves the power as it is,
+        // and a board that has nothing to stop does nothing)
+        if (['countdown', 'running'].includes(x.phase) || ['countdown', 'running'].includes(L.slots[slot - 1]?.state || '')) put(K.C.stop(slot));
         const a = armFor(setup, maxCutUs, { factor: L.clock.factor() });
         x.anchors.clear();
         x.timing.clear();

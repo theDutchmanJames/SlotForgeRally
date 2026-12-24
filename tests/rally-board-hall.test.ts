@@ -662,3 +662,57 @@ test('hall stop: every board stage without power, and an aborted countdown can s
   assert.equal(t.slot(1).state, 'c');
   t.clean();
 });
+
+// ---- a restart: the run on the board ends with the one on the desk ----
+const RESTART = { restartsAllowed: 1, maxTimeSec: 20 };
+test('a restart of a standing start: from the run, a run the Director ended, and a max time only the engine knows', () => {
+  for (const how of ['Running', 'DNF', 'MaxTime'] as const) {
+    const t = rig({ run: { ...RESTART, power: { mode: 'countdown', cutAt: 'finishAndMax', cutOnJump: true, boardMaxCut: how !== 'MaxTime' } } });
+    t.call(2, 7);
+    t.press(2, 'start');
+    t.wait(0.1);
+    t.drive(2, [['start', 0.2]]);
+    while (t.state(2) !== 'Running') t.wait(0.1);
+    t.wait(how === 'MaxTime' ? 21 : 10);
+    if (how === 'DNF') t.press(2, 'dnf', { reason: 'Off the road' }, 'Director');
+    assert.equal(t.state(2), how);
+    t.press(2, 'restart', { reason: 'Barrier on the track' }, 'Director');
+    t.wait(0.1);
+    assert.deepEqual([t.state(2), t.slot(2).state, t.slot(2).outputs.power, t.slot(2).lights], ['Ready', 'a', false, '0'], how);
+    t.press(2, 'start');
+    t.wait(0.5);
+    assert.deepEqual([t.slot(2).state, t.slot(2).lights, t.slot(2).outputs.power], ['c', '1', true], how);
+    t.drive(2, [['start', 0.2], ['split1', 6], ['split2', 12], ['finish', 19.5]]); // prettier-ignore
+    t.wait(27);
+    assert.equal(t.state(2), 'Finished', how);
+    near(t.time(2, 7), 19.5 * SEC, 5, how);
+    t.clean();
+  }
+});
+test('a restart of a flying start: the new run has its whole max time, and the car comes round under power', () => {
+  const t = rig({ run: { ...RESTART, startType: 'flying' } });
+  t.call(1, 7);
+  t.drive(1, [['lap1', 1]], false);
+  t.wait(17);
+  assert.deepEqual([t.state(1), t.slot(1).state], ['Running', 'r']);
+  t.press(1, 'restart', { reason: 'Barrier on the track' }, 'Director');
+  t.wait(0.1);
+  assert.deepEqual([t.slot(1).state, t.slot(1).outputs.power], ['a', true]);
+  t.drive(1, [['lap1', 2], ['lap1', 8], ['lap1', 14], ['lap1', 21]], false); // prettier-ignore
+  t.wait(22);
+  assert.equal(t.state(1), 'Finished');
+  near(t.time(1, 7), 19 * SEC, 5);
+  // (and the car that does not come back is cut by the board after the whole max time)
+  t.press(1, 'accept');
+  t.call(1, 8);
+  t.drive(1, [['lap1', 1]], false);
+  t.wait(10);
+  t.press(1, 'restart', { reason: 'Barrier on the track' }, 'Director');
+  t.drive(1, [['lap1', 2]], false);
+  t.wait(23);
+  assert.equal(t.state(1), 'MaxTime');
+  assert.equal(t.time(1, 8), 20 * SEC);
+  const told = t.hall.desk(1).data.log.filter((l: Any) => l.kind === 'maxCut' && l.source === 'board:A');
+  near(told.at(-1).tUs, t.attempt(1, 8).timing.startUs + 20.2 * SEC, 5);
+  t.clean();
+});
