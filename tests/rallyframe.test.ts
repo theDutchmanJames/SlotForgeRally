@@ -242,3 +242,12 @@ test('every moment of the sample has its state', () => {
   assert.ok(Object.keys(Sample.MOMENTS).every(m => Sample.frame(m as Any).frame.event.runs > 0));
 });
 export type {};
+
+test('an award of a club, while the groups have driven other stages, names a car of the club or nobody', () => {
+  const sim = Sim.create(Runs.replay({ rulebook: { ...RULES, awards: [{ id: 'club', label: 'Best of the club', on: true, filter: { club: 'Red Lane' }, rule: 'lowestTotal' }] } })); // prettier-ignore
+  sim.stepTo(Runs.NOW);
+  const of = () => F.create({ hall: sim.hall, ...more }).frame(sim.now()).awards.find((a: Any) => a.id === 'club').winners.map((w: Any) => w.entryId); // prettier-ignore
+  assert.deepEqual(of(), []);
+  sim.hall.change((e: Any) => ({ event: { ...e, entries: e.entries.map((x: Any) => (x.entryId === 'e20' ? { ...x, club: 'red lane' } : x)) } }), { nowUs: sim.now(), wall: sim.wall(), by: 'Director' }); // prettier-ignore
+  assert.deepEqual(of(), ['e20']);
+});

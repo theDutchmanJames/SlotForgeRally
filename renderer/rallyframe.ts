@@ -243,10 +243,7 @@ const RallyFrameLib = (function (root: any) {
         let winners = a.winners.map(w => ({ entryId: w.entryId, us: w.us, count: w.count, stage: w.stage })),
           second = a.second ? { entryId: a.second.entryId, gapUs: a.second.gapUs } : null;
         if (!winners.length && a.rule === 'lowestTotal') {
-          const f = rule.filter,
-            rows = St.standings(event, rs, cfg, { filter: { classId: f.classId, tag: f.tag, rtr: f.rtr } }).rows.filter(
-              r => r.pos !== null
-            ),
+          const rows = St.awardRows(event, rs, cfg, rule),
             top = rows[0],
             next = rows.find(r => r.block === top?.block && r.pos! > top.pos!);
           if (top) winners = rows.filter(r => r.block === top.block && r.pos === top.pos).map(r => ({ entryId: r.entryId, us: r.totalUs, count: null, stage: null })); // prettier-ignore

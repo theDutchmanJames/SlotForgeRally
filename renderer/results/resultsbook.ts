@@ -275,7 +275,7 @@ const ResultsBookLib = (function (root: any) {
           fact = '';
         if (first && a.rule === 'mostStageWins') {
           who = `${a.winners.length > 1 ? 'Shared: ' : ''}${plural(first.count || 0, 'stage win')}${a.winners.length > 1 ? ' each' : ''}`;
-          fact = a.winners.map(w => (stageWins().find(x => x.entryId === w.entryId)?.stages || []).map(s => 'S' + s).join(' ')).join(' · ');
+          fact = a.winners.map(w => (w.stages || []).map(s => 'S' + s).join(' ')).join(' · ');
         } else if (first) {
           who = [`Car ${e?.no}`, e?.carName, first.pos && a.rule !== 'fastestStage' ? `P${first.pos} overall` : '']
             .filter(Boolean)
