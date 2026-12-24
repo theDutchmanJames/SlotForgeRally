@@ -675,7 +675,7 @@ const RallyCallsLib = (function (root: any) {
       <div class="rl-calls"><label>Say the stage<select data-rally-prefix>${opt('auto', 'When more than one stage is at work', r.prefix === 'auto')}${opt('always', 'Always', r.prefix === 'always')}${opt('never', 'Never', r.prefix === 'never')}</select></label>
       <label class="inline"><input type="checkbox" data-rally-quiet${r.quiet ? ' checked' : ''}> Silent while the start lights of any stage count down (calls wait)</label>
       <label class="inline"><input type="checkbox" data-rally-interrupt${r.interrupt ? ' checked' : ''}> An urgent call interrupts news and extras (never a call that must be heard)</label>
-      ${NUMS.map(([k, t, u, step]) => `<label>${t}<input type="number" data-rally-num="${k}" min="${NUMBERS[k][1]}" max="${NUMBERS[k][2]}" step="${step}" value="${r[k]}"> ${u}</label>`).join('')}
+      ${NUMS.map(([k, t, u, step]) => `<label>${t}<span class="rl-num"><input type="number" data-rally-num="${k}" min="${NUMBERS[k][1]}" max="${NUMBERS[k][2]}" step="${step}" value="${r[k]}">${u}</span></label>`).join('')}
       <details${Object.keys(r.speakers).length ? ' open' : ''}><summary>A speaker for each stage</summary><p class="muted">Everything that is said about a stage plays on its own speaker: sounds, recorded sentences and the computer voice. When Windows cannot make a sound of a voice, that voice plays on the speaker Windows uses.</p><div class="rl-spks">${Array.from({ length: stages }, (_, i) => speaker(i + 1)).join('')}</div></details></div>`;
   }
   /** a change in those settings; true when it was one */

@@ -2913,6 +2913,14 @@ html .rl-choice .lt-seg button {
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 10px;
 }
+.rl-num {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rl-num input {
+  width: 90px;
+}
 .rl-calls label:not(.inline) {
   display: grid;
   gap: 4px;
