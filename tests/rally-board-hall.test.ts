@@ -18,14 +18,23 @@ const UID_A = '7F3A12C4',
   UID_B = '1C88E05B';
 const SOURCES = { 1: { uid: UID_A, slot: 1 }, 2: { uid: UID_A, slot: 2 }, 3: { uid: UID_A, slot: 3 }, 5: { uid: UID_B, slot: 1 } };
 
+const TWIN = { board: 'nano', layout: K.readyLayouts('nano').find((x: Any) => x.layout.slots.every((s: Any) => s.inputs.lap1)).layout };
+
 // run: the rulebook's run settings; stage: changes per stage number; ppm: how far the boards' clocks run off
-function rig(o: { run?: object; timing?: object; stage?: Record<number, object>; ppm?: number } = {}) {
+// twin: stage 3 is two cars at once on a board of its own kind, a slot for each lane
+function rig(o: { run?: object; timing?: object; stage?: Record<number, object>; ppm?: number; twin?: boolean } = {}) {
   let ms = 0,
     frozen = false;
   const start = W.at('20:00'),
     now = () => ms;
   const boards = [
-    { board: 'mega', layout: K.readyLayouts('mega')[0].layout, id: 'A', uid: UID_A, name: 'Hall board', ppm: o.ppm },
+    {
+      ...(o.twin ? TWIN : { board: 'mega', layout: K.readyLayouts('mega')[0].layout }),
+      id: 'A',
+      uid: UID_A,
+      name: 'Hall board',
+      ppm: o.ppm
+    },
     { board: 'esp32', layout: K.readyLayouts('esp32')[0].layout, id: 'B', uid: UID_B, ppm: o.ppm && -o.ppm }
   ].map(b => {
     const sim = Sim.createSim({ now, ...b }),
@@ -35,7 +44,11 @@ function rig(o: { run?: object; timing?: object; stage?: Record<number, object>;
   const hints: Any[] = [],
     refused: Any[] = [],
     notices: Any[] = [];
-  const B = Boards.create({ now, sources: SOURCES, onHint: (h: Any) => hints.push(h) });
+  const B = Boards.create({
+    now,
+    sources: o.twin ? { 3: { uid: UID_A, slot: 1, lane2: 2 }, 5: SOURCES[5] } : SOURCES,
+    onHint: (h: Any) => hints.push(h)
+  });
   for (const u of boards) {
     // (a cut cable loses what is on it)
     u.sim.onData((b: Uint8Array) => !u.cut && u.toApp.push({ at: ms + WAY, b }));
@@ -823,4 +836,83 @@ test('a car that is put on the line in the moment before Start is no jump', () =
   t.wait(33);
   assert.equal(t.state(2), 'Finished');
   near(t.time(2, 7), 26.31 * SEC, 5);
+});
+
+// ---- two cars at once, a slot for each lane ----
+test('two cars at once: a restart in one lane, the cable out in the middle, and each car keeps its own time', () => {
+  const t = rig({ twin: true, run: { ...RESTART, maxTimeSec: 30 }, stage: { 3: { crossoverMode: 'parallel' } } }),
+    b = t.boards[0],
+    desk = (lane: number) => t.hall.desk(3, lane).data,
+    press = (lane: number, name: string, args: object = {}, by = 'Desk') => t.press(3, name, { lane, ...args }, by),
+    laps = (slot: number, at: number[], fromGo = true) => b.sim.drive(slot, at.map(s => ({ role: 'lap1', ms: s * 1000 })), { fromGo }); // prettier-ignore
+  for (const lane of [1, 2]) {
+    press(lane, 'call', { entryId: lane === 1 ? 'e7' : 'e8' });
+    press(lane, 'arm');
+  }
+  t.wait(0.1);
+  press(1, 'start');
+  t.wait(0.7);
+  press(2, 'start');
+  t.wait(0.1);
+  const n = t.hall.cfgOf(3).stage.laps;
+  laps(
+    2,
+    Array.from({ length: n + 1 }, (_, i) => 0.3 + i * 5)
+  );
+  while (desk(1).state !== 'Running' || desk(2).state !== 'Running') t.wait(0.1);
+  t.wait(2);
+  press(1, 'restart', { reason: 'Barrier on the track' }, 'Director');
+  t.wait(0.1);
+  assert.deepEqual([b.sim.slot(1).state, b.sim.slot(2).state], ['a', 'r'], 'the other lane goes on');
+  press(1, 'start');
+  t.wait(0.1);
+  laps(
+    1,
+    Array.from({ length: n + 1 }, (_, i) => 0.4 + i * 4)
+  );
+  t.wait(6.5);
+  assert.equal(desk(1).state, 'Running');
+  // (a port that closes without a restart of the board)
+  b.cut = true;
+  b.toApp.length = b.toBoard.length = 0;
+  b.link.setConnected(false);
+  t.wait(1); // (less than the safe time: the power stays on)
+  b.cut = false;
+  b.link.setConnected(true);
+  t.wait(5 * n + 2);
+  assert.deepEqual([desk(1).state, desk(2).state], ['Finished', 'Finished']);
+  near(t.time(3, 7), (0.4 + n * 4) * SEC, 5, 'lane 1');
+  near(t.time(3, 8), (0.3 + n * 5) * SEC, 5, 'lane 2');
+  assert.ok(!t.hints.some(h => ['restart', 'runLost', 'checkRun'].includes(h.kind)));
+  t.clean();
+});
+
+test('a crossover with a missed beam, and stages that start on power or by hand, on a restart', () => {
+  for (const startType of ['power', 'manual']) {
+    const t = rig({ run: { ...RESTART, maxTimeSec: 40, startType } });
+    t.call(1, 7);
+    t.press(1, 'start');
+    t.wait(0.1);
+    t.drive(1, [['lap1', 9]], false);
+    t.wait(12);
+    assert.equal(t.state(1), 'Running', startType);
+    t.press(1, 'restart', { reason: 'Barrier on the track' }, 'Director');
+    t.wait(0.1);
+    assert.deepEqual([t.state(1), t.slot(1).state, t.slot(1).outputs.power], ['Ready', 'a', false], startType);
+    t.press(1, 'start');
+    t.drive(1, (startType === 'power' ? [0.4] : []).concat([10, 20, 30]).map(p => ['lap1', p]), false); // prettier-ignore
+    t.wait(32);
+    assert.equal(t.state(1), 'Finished', startType);
+    near(t.time(1, 7), 30 * SEC, 5000, startType);
+    t.clean();
+  }
+  const x = rig({ stage: { 3: { overrides: { run: { startType: 'flying' } } } } });
+  x.call(3, 7);
+  // (lap2 is missed the first time round)
+  x.drive(3, [['lap1', 1], ['lap1', 11], ['lap2', 16], ['lap1', 21]], false); // prettier-ignore
+  x.wait(25);
+  assert.deepEqual([x.state(3), x.time(3, 7), x.attempt(3, 7).timing.flags], ['Finished', 20 * SEC, ['beamMiss']]);
+  // (the desk stops the board, which waits for one more pass)
+  assert.deepEqual([x.slot(3).state, x.slot(3).outputs.power], ['f', false]);
+  x.clean();
 });
