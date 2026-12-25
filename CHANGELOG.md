@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.2.0 (not released yet)
+## 0.2.0
 
-What works on which timing hardware was checked for every feature, with simulated hardware. What was wrong is right now, and the app says what your hardware cannot do.
+2026-12-25. What works on which timing hardware was checked for every feature, with simulated hardware. What was wrong is right now, and the app says what your hardware cannot do.
 
 **New**
 
@@ -23,6 +23,8 @@ What works on which timing hardware was checked for every feature, with simulate
 - A lap that got lost gives no damage. Splits without a sensor no longer spoil a run.
 - Max time above one hour, no power cut after a jump start, a long loop started by hand, and double pulses at a lap line do what the settings say.
 - Another timing source for a stage never changes a time that was driven there before.
+
+Not tried yet: any of this on a real board, DS or Trackmate. Rally does not switch the power relay of a Trackmate.
 
 ## 0.1.0
 

@@ -1,6 +1,6 @@
 # Packages and releases
 
-The first release is 0.1.0. Nothing here runs by itself: the workflows start by hand only, and their jobs do nothing unless the repository has a variable
+The first release was 0.1.0. Nothing here runs by itself: the workflows start by hand only, and their jobs do nothing unless the repository has a variable
 `SLOTFORGE_RELEASES` with the value `on`.
 
 ## The packages

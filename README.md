@@ -12,7 +12,7 @@ SlotForge Rally is a desktop app for slot car **rally**: one driver on a stage a
 
 Use it to practise at home or for a full club night, with live displays on a second monitor, TV or phone. What clubs disagree about is a setting, so the rally follows your rules.
 
-> **Before you connect a stage:** version 0.1.0 is tested with simulated cars and hardware. No club has used the app yet, and no real timing board has been connected to it. Test your wiring, and above all the hall stop and the stage power, before you drive a rally with it.
+> **Before you connect a stage:** version 0.2.0 is tested with simulated cars and hardware. No club has used the app yet, and no real timing board has been connected to it. Test your wiring, and above all the hall stop and the stage power, before you drive a rally with it.
 
 [Download Rally](https://github.com/theDutchmanJames/SlotForgeRally/releases/latest) · [See the app](#pictures-of-the-app) · [Explore the features](#features-and-functionality) · [How to install](#how-to-install) · [Report a problem](#reporting-problems)
 
