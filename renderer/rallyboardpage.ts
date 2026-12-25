@@ -45,7 +45,8 @@ const RallyBoardPage = (() => {
     );
     const live: Record<number, string> = {},
       held: Record<number, string> = {},
-      max: Record<number, number> = {};
+      max: Record<number, number> = {},
+      noCut: Record<number, string> = {};
     let ignoreMarshal = false;
     const d = Devices.get(id)!;
     for (const [slot, stage] of Object.entries(places)) {
@@ -60,6 +61,8 @@ const RallyBoardPage = (() => {
       if (h) held[n] = h;
       const run = cfgOf(s).run;
       max[n] = run.maxTimeSec;
+      const src = StageSources.sourceOf(s, settings());
+      if (src?.device === id) noCut[n] = b.noCut(id, src, cfgOf(StageSources.forHall(s, settings())));
       if (run.marshalButton === 'ignore') ignoreMarshal = true;
     }
     const at = hit && RallyPins.used(layout).get(hit.pin),
@@ -97,6 +100,7 @@ const RallyBoardPage = (() => {
       saving,
       say,
       max,
+      noCut,
       cut: saved.cut !== false,
       marginMs: saved.marginMs ?? RallyBoards.CUT_MARGIN_MS,
       ignoreMarshal,

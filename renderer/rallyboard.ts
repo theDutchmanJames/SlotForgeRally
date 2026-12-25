@@ -453,13 +453,9 @@ const RallyBoardLib = (function (root: any) {
       number,
       { id: string; slot: () => { slot: number; lane2?: number } | null; stage: SF.RallyStage; roles: readonly SF.StageRole[]; cfg: SF.RallyStageCfg; outputs: SF.StageSource['outputs'] }
     >(); // prettier-ignore
-    // tells the boards which slot times this stage, when the board and its pins are known
-    function place(stage: number): boolean {
-      const b = binds.get(stage),
-        uid = b && uidOf(b.id),
-        at = b && b.slot(),
-        lay = b && layoutOf(b.id);
-      if (!b || !uid || !at || !lay) return false;
+    type Placed = Pick<NonNullable<ReturnType<typeof binds.get>>, 'id' | 'roles' | 'cfg' | 'outputs'>;
+    // what the board has to know of a stage on this slot, and which of its beams are somewhere else
+    function setupAt(b: Placed, at: { slot: number; lane2?: number }, lay: Layout) {
       const { slot, lane2 } = at,
         k = saved(b.id),
         s = Boards.setupOf(b.cfg),
@@ -476,7 +472,7 @@ const RallyBoardLib = (function (root: any) {
           return !p || !from || !Pins.isIn(p.role) || (r.device === b.id && (p.slot === slot || p.slot === lane2)) ? [] : [{ uid: from, slot: p.slot, role: p.role }]; // prettier-ignore
         });
       const relay = relays && b.outputs?.power !== false;
-      B.setStage(stage, {
+      const setup: SF.RallyBoardStageSetup = {
         ...s,
         ...(relay ? {} : { power: 'always' as const, powerOffAtFinish: false }),
         boardCut: s.boardCut !== false && k.cut !== false && relay,
@@ -484,7 +480,19 @@ const RallyBoardLib = (function (root: any) {
         // (a sensor with another role in the app than on the slot, on another slot, or from another device: only the engine knows the run)
         mapped: other.length > 0,
         startElsewhere: other.some(r => r.role === 'start' || r.role === 'lap')
-      });
+      };
+      return { setup, far };
+    }
+    // tells the boards which slot times this stage, when the board and its pins are known
+    function place(stage: number): boolean {
+      const b = binds.get(stage),
+        uid = b && uidOf(b.id),
+        at = b && b.slot(),
+        lay = b && layoutOf(b.id);
+      if (!b || !uid || !at || !lay) return false;
+      const { slot, lane2 } = at,
+        { setup, far } = setupAt(b, at, lay);
+      B.setStage(stage, setup);
       const src = B.sourceOf(stage);
       if (!src || src.uid !== uid || src.slot !== slot || src.lane2 !== lane2 || JSON.stringify(src.far || []) !== JSON.stringify(far))
         B.setSource(stage, { uid, ...at, far });
@@ -510,6 +518,21 @@ const RallyBoardLib = (function (root: any) {
         if (at.size === 1 || twoCars(s)) at.forEach(n => out.add(n));
       }
       return out;
+    }
+    // why the board does not cut this stage at max time by itself, while it would for another one ('' = it does, or it is not asked to)
+    function noCut(id: string, src: SF.StageSource, cfg: SF.RallyStageCfg): string {
+      const lay = layoutOf(id),
+        at = lay && slotsFor(id, cfg.stage, src.roles, lay);
+      if (!lay || !at) return '';
+      const { setup } = setupAt({ id, roles: src.roles, cfg, outputs: src.outputs }, at, lay);
+      if (!setup.boardCut) return '';
+      return {
+        '': '',
+        start: 'its start sensor is not the start of this group of pins, so the board does not see the car leave',
+        lights: 'its start lights are on the screen, so the board does not see the start',
+        power: 'its power is always on, so the board does not see the start',
+        long: 'its max time is over 1 hour, and the timer of the board goes no further'
+      }[Boards.cutOf(setup, cfg.run.maxTimeSec * 1e6).why];
     }
     // what is wrong, or worth a look, with a stage on this board
     function issues(id: string, stage: SF.RallyStage, src: SF.StageSource): Pick<SF.StageIssue, 'level' | 'text'>[] {
@@ -1044,6 +1067,7 @@ const RallyBoardLib = (function (root: any) {
       layoutOf,
       draftOf,
       places,
+      noCut,
       stageOn,
       laneAt,
       slotName,

@@ -204,6 +204,24 @@ test('ARM from the stage and the rulebook', () => {
   assert.equal(Boards.armFor({ type: 'lapLoop', ...st }, null).cut, false);
 });
 
+test('the cut at max time on the board: up to an hour, and only of a run it sees begin', () => {
+  const cut = (s: object, sec: number, factor = 1) => {
+    const a = Boards.armFor({ type: 'pointToPoint', startType: 'standing', ...s }, sec * 1e6, { factor });
+    return [a.cut, a.maxMs, a.addMs];
+  };
+  assert.deepEqual(cut({}, 3600), [true, 3600000, 200]);
+  assert.deepEqual(cut({}, 3601), [false, 0, 200], 'longer: the app cuts, the board does not do it an hour after the start');
+  assert.deepEqual(cut({}, 3600, 1 / 1.0003), [true, 3600000, 1280], 'a fast clock: the rest goes with the margin, never too early');
+  assert.equal(Boards.cutOf({ type: 'pointToPoint', startType: 'standing' }, 3601e6).why, 'long');
+  // a stage that is driven the other way round, or that has beams somewhere else: the go is enough, a crossing is not
+  const away = { mapped: true, startElsewhere: true };
+  assert.deepEqual(cut(away, 60), [true, 60000, 200]);
+  assert.equal(Boards.armFor({ type: 'pointToPoint', startType: 'standing', ...away }, 60e6).fin, '-');
+  assert.deepEqual(cut({ ...away, startType: 'flying' }, 60), [false, 0, 200]);
+  assert.deepEqual(cut({ ...away, clockFrom: 'departure' }, 60), [false, 0, 200]);
+  assert.deepEqual(cut({ mapped: true, startType: 'flying' }, 60), [true, 60000, 200], 'only the finish is somewhere else');
+});
+
 test('which slot times which stage: one source per stage, one stage per slot', () => {
   const h = hall([A()], { sources: DATA });
   assert.deepEqual(h.B.conflict(4, { uid: '7F3A12C4', slot: 2 }), { source: null, stage: 2 });

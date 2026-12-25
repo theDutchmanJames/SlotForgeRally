@@ -118,3 +118,13 @@ test('the outputs of a stage in the sensor test', () => {
   assert.ok(T.outputs({ lights: '0', power: true, testing: false, busy: 'Running' }).every((x: Any) => !x.tests.length));
   assert.deepEqual(T.outputs({ power: true, testing: true, busy: '' })[0].tests, [['off', 'Stop']]);
 });
+
+test('a stage that the board does not cut at max time is named, with why', () => {
+  const page = (o: object) => U.pageHtml(view({ tab: 'outputs', ...o }), SKETCH);
+  assert.match(
+    page({ noCut: { 1: 'its max time is over 1 hour' } }),
+    /: the app cuts, not the board<\/b><small>For this stage its max time is over 1 hour/
+  );
+  assert.ok(!page({ noCut: { 1: '' } }).includes('the app cuts, not the board'));
+  assert.ok(!page({ cut: false, noCut: { 1: 'x' } }).includes('the app cuts, not the board'), 'switched off for all');
+});

@@ -40,6 +40,30 @@ const RallyBoardsLib = (function (root: any) {
       .toUpperCase()
       .padStart(8, '0');
 
+  // The board's own cut at max time: after how long on the board's clock, how much later, and why not when it cannot (then the app cuts alone).
+  // It can only cut a run it sees begin: not one that the engine's own lights start, nor one that starts with a power that is on already, nor one that
+  // starts at a beam the board does not know as such. And its timer goes to an hour: a longer max time is the app's.
+  const MAX_CUT_MS = 3600000,
+    MAX_ADD_MS = 5000;
+  type NoCut = '' | 'start' | 'lights' | 'power' | 'long';
+  function cutOf(s: Setup, maxCutUs: number | null, factor = 1): { maxMs: number; addMs: number; why: NoCut } {
+    const at = s.startType === 'standing' ? s.clockFrom === 'departure' : s.startType === 'flying',
+      addMs = s.cutMarginMs ?? CUT_MARGIN_MS,
+      ms = Math.ceil((maxCutUs || 0) / 1000 / factor),
+      // (an hour on a board whose clock runs a little fast: the rest goes with the margin)
+      over = Math.max(0, ms - MAX_CUT_MS),
+      why: NoCut =
+        s.startElsewhere && at
+          ? 'start'
+          : s.startType === 'standing' && s.boardLights === false
+            ? 'lights'
+            : s.startType !== 'standing' && s.startType !== 'flying' && s.power === 'always'
+              ? 'power'
+              : (maxCutUs || 0) > MAX_CUT_MS * 1000 || addMs + over > MAX_ADD_MS
+                ? 'long'
+                : '';
+    return why || s.boardCut === false ? { maxMs: 0, addMs, why } : { maxMs: Math.min(MAX_CUT_MS, ms), addMs: addMs + over, why };
+  }
   // ARM for a stage: what begins and ends the run on the board, for its own max-time cut. factor: PC time per board time
   function armFor(s: Setup, maxCutUs: number | null, o: { factor?: number } = {}): SF.RallyBoardArm {
     const p2p = s.type === 'pointToPoint',
@@ -49,20 +73,17 @@ const RallyBoardsLib = (function (root: any) {
     // laps at the line after the run began; a car that starts behind the line passes it once more, when the clock runs already
     const laps = s.type === 'crossover' ? 2 * (s.laps || 1) : s.type === 'longLoop' ? 1 : s.laps || 1,
       n = p2p ? 1 : laps + ((beg === 'g' || s.startType === 'power') && s.standingLine !== 'past' ? 1 : 0);
-    // the board can only cut a run it sees begin: not one that the engine's own lights start, nor one that starts with a power that is on already, nor one
-    // that starts at a beam the board does not know as such
-    const blind =
-      (s.startElsewhere && (beg === 's' || beg === 'l')) || (standing && s.boardLights === false) || (beg === 'p' && s.power === 'always');
+
     // A board that has not all the beams of the stage must not end the run by itself: its own finish may be another stage's. Without a finish its max time
     // stays armed until the app says STOP, and the power at the finish is the app's.
     const ends = !s.mapped && n <= 255;
-    const maxMs = blind || s.boardCut === false ? 0 : Math.min(3600000, Math.ceil((maxCutUs || 0) / 1000 / (o.factor || 1)));
+    const { maxMs, addMs } = cutOf(s, maxCutUs, o.factor || 1);
     return {
       beg,
       fin: !ends ? '-' : p2p ? 'f' : 'l',
       n: ends ? n : 1,
       maxMs,
-      addMs: s.cutMarginMs ?? CUT_MARGIN_MS,
+      addMs,
       cut: maxMs > 0,
       powerOffAtFinish: !s.mapped && (s.powerOffAtFinish ?? p2p),
       waitForGo: standing && s.boardLights !== false
@@ -923,7 +944,7 @@ const RallyBoardsLib = (function (root: any) {
     };
   }
 
-  const api = { USB_VENDORS, CUT_MARGIN_MS, SILENT_MS, nextLetter, newUid, armFor, startFor, setupOf, roleOf, create, connect };
+  const api = { USB_VENDORS, CUT_MARGIN_MS, SILENT_MS, nextLetter, newUid, cutOf, armFor, startFor, setupOf, roleOf, create, connect };
   root.RallyBoards = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

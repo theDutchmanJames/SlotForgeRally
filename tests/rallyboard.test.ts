@@ -657,3 +657,35 @@ test('two stages that want the same group of pins: said, and a stage with a choi
   assert.match(see(1)[0], /^bad .*belong to stage 1 /);
   await b.boards.closeAll();
 });
+
+test('a stage that is driven the other way round: the board keeps its cut at max time; where it cannot, its page says why', async () => {
+  const p = port(A),
+    b = bench([p]),
+    before = STAGES[1];
+  STAGES[1] = { ...before, reversed: true };
+  try {
+    await b.boards.kind.usePort(p.port, {});
+    await until(() => b.boards.layoutOf('board:A')?.slots[1].inputs.start, 'the pins');
+    b.settings.stageSources = { [before.id]: P.sourceFor(b.boards.layoutOf('board:A'), 2, 'board:A') };
+    const { got, sink, now } = hearing(),
+      night = Src.bindAll(STAGES, () => b.settings, sink);
+    night.command({ cmd: 'countdown', stage: 2, schedule: { reds: 1, intervalMs: 100, delayMs: 50 }, onJump: 'abort', maxCutUs: 400000 }, now()); // prettier-ignore
+    await until(() => got.some(x => x.kind === 'green'), 'the green');
+    // the beam that the board knows as the finish is the start now
+    p.sim.beam(2, 'finish', true);
+    await until(() => got.some(x => x.role === 'start'), 'the start');
+    assert.equal(p.sim.slot(2).outputs.power, true);
+    // (the app does nothing: the board cuts alone)
+    await until(() => got.some(x => x.kind === 'maxCut'), 'the cut of the board');
+    assert.equal(p.sim.slot(2).outputs.power, false);
+    night.off();
+    const src = Src.sourceOf(STAGES[1], b.settings),
+      why = (run: object) => b.boards.noCut('board:A', src, S.cfgFor(Src.forHall(STAGES[1], b.settings, D.get), { run }));
+    assert.equal(why({ maxTimeSec: 120 }), '');
+    assert.match(why({ maxTimeSec: 4000 }), /over 1 hour/);
+    assert.match(why({ maxTimeSec: 120, startType: 'flying' }), /does not see the car leave/);
+  } finally {
+    STAGES[1] = before;
+    await b.boards.closeAll();
+  }
+});
