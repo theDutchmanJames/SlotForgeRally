@@ -111,7 +111,7 @@ test('when something is wrong the card says it, with the button that puts it rig
   s = { stageSources: { ...q, 'twin-ridge': { ...q['twin-ridge'], roles: q['twin-ridge'].roles.filter((r: Any) => r.lane !== 2) }, 'forest-loop': { device: 'ds', roles: [{ role: 'lap', device: 'ds', input: 'lane:2' }] } } }; // prettier-ignore
   html = desk(s);
   assert.match(text(html.split('<article')[3]), /Lap line · lane 2 has no sensor Role missing.*Give it a sensor/);
-  assert.match(html.split('<article')[1], /Flying start needed[^]*data-sh-flying="forest-loop"/);
+  assert.doesNotMatch(html.split('<article')[1], /Flying start needed/);
   assert.match(text(desk({})), /0 of 5 stages timed.*Choose what times it/);
   assert.match(text(Hw.deskHtml([], {}, now)), /No stages yet/);
 });
@@ -145,7 +145,7 @@ test('the lanes of a DS: only stages it can time, and what it cannot do is said 
     html = Hw.lanesHtml(D.get('ds'), Src.views(s, STAGES), now);
   assert.match(
     text(html),
-    /What it cannot do.*No start lights or standing start.*No power control and no max-time cut.*No point-to-point stage/
+    /What it cannot do.*No start lights at the stage.*No power control and no max-time cut.*No point-to-point stage/
   );
   const options = [
     ...html

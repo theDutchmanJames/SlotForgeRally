@@ -222,8 +222,8 @@ test('every rule of a run, the timing and the game has an answer for the hardwar
   };
   assert.deepEqual([has('board'), has('ds'), has('trackmate'), has('keyboard')], [
     { lights: true, power: true, marshal: true, starts: true, sensors: true },
-    { lights: false, power: false, marshal: false, starts: false, sensors: false },
-    { lights: false, power: false, marshal: true, starts: false, sensors: true },
+    { lights: false, power: false, marshal: false, starts: true, sensors: false },
+    { lights: false, power: false, marshal: true, starts: true, sensors: true },
     { lights: false, power: false, marshal: false, starts: true, sensors: true }
   ]); // prettier-ignore
 });

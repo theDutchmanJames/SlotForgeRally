@@ -365,7 +365,7 @@ test('another source for a stage during the event: only when no car is on it', (
   s.command(1, 'stop');
   s.command(1, 'accept');
   const before = hall.results().find((r: Any) => r.stage === 1).measuredUs;
-  assert.equal(hall.cfgOf(1).run.startType, 'flying', 'a DS: from now on a flying start');
+  assert.equal(hall.cfgOf(1).run.startType, 'standing', 'a DS: the lights are on the screen from now on');
   assert.equal(s.scene(1).source(1).kind, 'ds');
   assert.equal(hall.audit().find((a: Any) => a.action === 'stageSource').reason, 'Timed by DS-200');
   // the run that was driven with the lights keeps its time, also when everything is worked out again

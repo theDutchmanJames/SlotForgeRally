@@ -200,6 +200,7 @@ const StageHwView = (() => {
           rest = src.roles.filter(x => !(x.role === r.role && (x.lane || 0) === (r.lane || 0)));
         return change({ roles: t.value ? [...rest, { ...r, device: src.device, input: t.value }] : rest });
       }
+      if (t.dataset.shFly !== undefined) return change({ flying: t.checked });
       if (t.dataset.shOutput) return change({ outputs: { ...src.outputs, [t.dataset.shOutput]: t.checked } });
     };
     d.onclick = async ev => {
@@ -235,7 +236,7 @@ const StageHwView = (() => {
     draw();
   }
   const flyingOk = (s: SF.RallyStage, unit: string) =>
-    Dialog.confirm(`${s.name} has a standing start, and ${unit} cannot run start lights.\n\nWhile ${unit} times it, ${s.name} has a flying start: the clock starts at the first crossing.`, { title: 'Make it a flying start?', ok: 'Flying start', cancel: 'Leave it' }); // prettier-ignore
+    Dialog.confirm(`${unit[0].toUpperCase() + unit.slice(1)} cannot do the start that ${s.name} has now.\n\nWhile ${unit} times it, ${s.name} has a flying start: the clock starts at the first crossing.`, { title: 'Make it a flying start?', ok: 'Flying start', cancel: 'Leave it' }); // prettier-ignore
 
   // ---- a new device ----
   const used = () =>

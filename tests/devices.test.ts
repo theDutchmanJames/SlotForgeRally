@@ -54,7 +54,7 @@ test('a kind registers once, has several instances, and every one of them is con
   assert.deepEqual(R.all(), []);
 });
 
-test('facts: a lap counter is a lap line with a flying start, a board does everything, a device that says nothing has no outputs', () => {
+test('facts: a lap counter is a lap line with the lights on the screen, a board does everything, a device that says nothing has no outputs', () => {
   const f = (id: string) => DF.of(id);
   assert.equal(f('ds').inputs, 'lapLine');
   assert.deepEqual([f('ds').lights, f('ds').power, f('ds').marshal], [false, false, false]);
@@ -66,7 +66,7 @@ test('facts: a lap counter is a lap line with a flying start, a board does every
   assert.match(DF.cannot(f('ds'), STAGES[1]), /only has lap lines: Quarry Climb needs a start and a finish sensor/);
   assert.equal(DF.cannot(f('ds'), STAGES[3]), '');
   assert.deepEqual(
-    [DF.needsFlying(f('ds'), 'standing'), DF.needsFlying(f('ds'), 'flying'), DF.needsFlying(f('board'), 'standing')],
+    [DF.needsFlying(f('ds'), 'power'), DF.needsFlying(f('ds'), 'standing'), DF.needsFlying(f('board'), 'standing')],
     [true, false, false]
   );
 });

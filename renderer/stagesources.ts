@@ -3,7 +3,7 @@
 //   check()       what is wrong with a source: a role or an input used twice, a lap counter on a point-to-point stage, a DS asked for lights …
 //   view()        a stage with its device, roles and issues, as the pages and the Status Light show it
 //   assign() …    the changes, as a new settings.stageSources (nothing is saved here)
-//   apply()       the stage as its source makes it (a flying start for a lap counter): the engine must get this one
+//   apply()       the stage as its source makes it (no lights on a lap counter): the engine must get this one
 //   bindAll()     every stage of an evening bound to its device, with the backup keys: what Hall Control uses
 // Pure: no page.
 const StageSourcesLib = (function (root: any) {
@@ -113,7 +113,7 @@ const StageSourcesLib = (function (root: any) {
     if (!s.splits || !facts || facts.virtual || facts.inputs === 'next') return s.splits;
     return Math.min(s.splits, Math.max(0, ...src.roles.map(r => (r.role.startsWith('split') ? Number(r.role.slice(5)) : 0))));
   }
-  // The stage as its source makes it. A lap counter needs a flying start, and what gives the lights, the power and the marshal's button is the source.
+  // The stage as its source makes it. A person can make it a flying start for this source, and what gives the lights, the power and the marshal's button is the source.
   // (two cars at once need start lights per lane: a device with one set for both leaves them to the screen)
   function apply(s: SF.RallyStage, src: SF.StageSource | null, facts?: SF.DeviceFacts | null, get?: Find): SF.RallyStage {
     if (!src) return s;
@@ -380,7 +380,9 @@ const StageSourcesLib = (function (root: any) {
       marshal: !!f?.marshal && src.roles.some(r => r.role === 'marshal')
     };
     if (Object.values(outputs).some(Boolean)) src.outputs = outputs;
-    if (f ? Facts.needsFlying(f, startOf(s)) : next.flying) src.flying = true;
+    // (a flying start only while this device times it: asked for, or the device can do no other)
+    const asked = next.flying ?? (src.device === old?.device && old.flying);
+    if (f ? Facts.needsFlying(f, startOf(s)) || (asked && startOf(s) !== 'flying' && f.starts.includes('flying')) : next.flying) src.flying = true; // prettier-ignore
     const key = next.key ?? old?.key;
     if (key) src.key = key;
     map[s.id] = src;

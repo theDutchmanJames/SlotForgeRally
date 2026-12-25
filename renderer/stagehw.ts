@@ -375,14 +375,14 @@ const StageHwLib = (function (root: any) {
     const n = d.inputs().filter(i => !i.role).length,
       ds = d.kind === 'ds',
       li = (ok: boolean, t: string, more = '') => `<li>${mark(ok)}<span>${t}${more ? `<small>${more}</small>` : ''}</span></li>`;
-    return `<div class="sh-can"><div><h5>${mark(true)}What a ${ds ? 'DS lane' : 'Trackmate sensor'} can do</h5><ul>${ds ? li(true, 'Be the <b>lap line</b> of one lap-loop stage', `Each lane a different stage: up to ${n} stages on a ${esc(d.name)}.`) : li(true, 'Be the <b>lap line</b>, <b>start</b>, <b>split</b> or <b>finish</b> of a stage', `The ${n} sensors run on one clock. Share them out as you like: ${n} lap loops, or 2 stages with a start, 2 splits and a finish.`)}${li(true, '<b>Flying start</b>: the clock starts at the first crossing')}${li(true, 'Lap times and the stage time to 0.01 s', ds ? 'Measured by the box itself.' : 'By the clock of the box itself.')}${ds ? '' : li(true, 'Trackcall as the marshal button of all its stages')}</ul></div><div><h5>${mark(false)}What it cannot do</h5><ul>${li(false, 'No start lights or standing start', ds ? 'The box takes no commands from the app.' : 'The box has no outputs for lights.')}${li(false, 'No power control and no max-time cut', `${ds ? '' : 'It has one relay for the whole box: switching it would stop every stage it times. '}At max time the app stops the clock; the car must be taken off by hand.`)}${ds ? li(false, 'No point-to-point stage and no splits', 'That needs more sensors on the same stage, on one clock.') : ''}</ul></div></div>`;
+    return `<div class="sh-can"><div><h5>${mark(true)}What a ${ds ? 'DS lane' : 'Trackmate sensor'} can do</h5><ul>${ds ? li(true, 'Be the <b>lap line</b> of one lap-loop stage', `Each lane a different stage: up to ${n} stages on a ${esc(d.name)}.`) : li(true, 'Be the <b>lap line</b>, <b>start</b>, <b>split</b> or <b>finish</b> of a stage', `The ${n} sensors run on one clock. Share them out as you like: ${n} lap loops, or 2 stages with a start, 2 splits and a finish.`)}${li(true, '<b>Standing start</b>, with the lights on the screen', 'The car waits before the sensor. A crossing before the green is a jump start.')}${li(true, '<b>Flying start</b>: the clock starts at the first crossing')}${li(true, 'Lap times and the stage time to 0.01 s', ds ? 'Measured by the box itself.' : 'By the clock of the box itself.')}${ds ? '' : li(true, 'Trackcall as the marshal button of all its stages')}</ul></div><div><h5>${mark(false)}What it cannot do</h5><ul>${li(false, 'No start lights at the stage', ds ? 'The box takes no commands from the app.' : 'The box has no outputs for lights.')}${li(false, 'No power control and no max-time cut', `${ds ? '' : 'It has one relay for the whole box: switching it would stop every stage it times. '}At max time the app stops the clock; the car must be taken off by hand.`)}${ds ? li(false, 'No point-to-point stage and no splits', 'That needs more sensors on the same stage, on one clock.') : ''}</ul></div></div>`;
   }
   // a lap counter nobody connected yet
   function boxEmptyHtml(d: Device) {
     const ds = d.kind === 'ds',
       name = ds ? 'DS' : 'Trackmate',
       warn = (t: string) => `<span>${mark(false)} ${t}</span>`;
-    return `<section class="sh-ec two"><div class="sh-ecl"><span class="sh-ectile">${ic('box', 'l')}</span><h4>No ${name} yet</h4><p>${ds ? 'Connect a DS to time lap-loop stages with a flying start, one stage per lane.' : 'Connect a Trackmate to time your stages with a flying start: every sensor can be a lap line, a start, a split or a finish.'}</p><ul class="sh-ecadds"><li>${ic('check', 's')}${ds ? 'A lane per stage: 2 on a DS-200, up to 8 on a DS-300' : 'Sensors A–H: up to 8 lap loops from one box, or fewer stages with a start, splits and a finish'}</li><li>${ic('check', 's')}Lap and stage times, flying start</li>${ds ? '' : `<li>${ic('check', 's')}Trackcall as a marshal button for all its stages</li>`}</ul><div class="row">${btn(`data-sh-add="${esc(d.kind)}"`, `Connect a ${name}`, { cls: 'primary', icon: 'usb' })}${btn(`data-sh-tryvirtual="${esc(d.kind)}"`, `Try the virtual ${ds ? 'DS box' : name}`, { cls: 'ghost' })}</div></div><div class="sh-ecr"><b>Good to know</b>${ds ? warn('The box takes no commands from the app: no start lights, no power.') : warn('The Trackmate has <b>one power relay</b> for the whole box: cutting it stops every stage it times.')}${warn(ds ? 'No point-to-point stages.' : 'No start lights.')}<span>A Rally board does both, per stage.</span></div></section>`;
+    return `<section class="sh-ec two"><div class="sh-ecl"><span class="sh-ectile">${ic('box', 'l')}</span><h4>No ${name} yet</h4><p>${ds ? 'Connect a DS to time lap-loop stages, one stage per lane.' : 'Connect a Trackmate to time your stages: every sensor can be a lap line, a start, a split or a finish.'}</p><ul class="sh-ecadds"><li>${ic('check', 's')}${ds ? 'A lane per stage: 2 on a DS-200, up to 8 on a DS-300' : 'Sensors A–H: up to 8 lap loops from one box, or fewer stages with a start, splits and a finish'}</li><li>${ic('check', 's')}Lap and stage times, with a standing or a flying start</li>${ds ? '' : `<li>${ic('check', 's')}Trackcall as a marshal button for all its stages</li>`}</ul><div class="row">${btn(`data-sh-add="${esc(d.kind)}"`, `Connect a ${name}`, { cls: 'primary', icon: 'usb' })}${btn(`data-sh-tryvirtual="${esc(d.kind)}"`, `Try the virtual ${ds ? 'DS box' : name}`, { cls: 'ghost' })}</div></div><div class="sh-ecr"><b>Good to know</b>${ds ? warn('The box takes no commands from the app: no start lights, no power.') : warn('The Trackmate has <b>one power relay</b> for the whole box: cutting it stops every stage it times.')}${warn(ds ? 'No point-to-point stages.' : 'No start lights at the stage: they are on the screen.')}<span>A Rally board does both, per stage.</span></div></section>`;
   }
   function lanesHtml(d: Device, views: readonly View[], o: Pick<Now, 'now' | 'last'>) {
     const lanes = d.inputs().filter(i => !i.role),
@@ -401,7 +401,7 @@ const StageHwLib = (function (root: any) {
             Src.describe(mine.v.stage, mine.v.startType)
               .replace(/ · [^·]*$/, '')
               .toLowerCase()
-          )} · flying start${mine.v.source?.flying ? ` <span class="lock">${ic('lock', 's')}set by ${esc(d.facts.unit)}</span>` : ''}`
+          )} · ${mine.v.startType === 'flying' ? 'flying start' : mine.v.startType === 'standing' ? 'standing start, lights on the screen' : 'started by hand'}`
         : i === lanes.findIndex(l => !places.some(p => p.r.device === d.id && p.r.input === l.id))
           ? `${free.length ? `Can time: <b>${esc([...new Set(free)].join(', '))}</b>. ` : ''}${no.length ? `Not: ${esc(no.join(', '))} (point-to-point).` : ''}`
           : '';
@@ -410,7 +410,7 @@ const StageHwLib = (function (root: any) {
     if (d.status.text === 'Not set up' && !views.some(v => v.roles.some(r => r.device === d.id)))
       return `<div class="sh sh-in" id="sh-lanes">${boxEmptyHtml(d)}</div>`;
     const cross = views.find(v => v.stage.type === 'crossover');
-    return `<div class="sh sh-in" id="sh-lanes">${canHtml(d)}${views.length ? `<div class="sh-lanes">${rows.join('')}</div>` : emptyHtml()}<div class="sh-info">${ic('info')}<span>Giving a ${ds ? 'lane' : 'sensor'} to a stage with a <b>standing start</b> makes it a <b>flying start</b> after you say yes, because ${esc(d.facts.unit)} cannot run lights.${cross ? ` ${esc(cross.stage.name)} can use two ${ds ? 'lanes' : 'sensors'}, one per lane, with a flying start.` : ''}</span></div></div>`;
+    return `<div class="sh sh-in" id="sh-lanes">${canHtml(d)}${views.length ? `<div class="sh-lanes">${rows.join('')}</div>` : emptyHtml()}<div class="sh-info">${ic('info')}<span>With a <b>standing start</b> the lights count down on the screen and the car waits <b>before</b> the sensor. Where the car stands on the sensor its start is missed.${cross ? ` ${esc(cross.stage.name)} can use two ${ds ? 'lanes' : 'sensors'}, one per lane.` : ''}</span></div></div>`;
   }
 
   // ---- the backup keys ----
@@ -457,7 +457,7 @@ const StageHwLib = (function (root: any) {
       .map(x => {
         const no = Facts.cannot(x.facts, s),
           on = x.id === draft?.device,
-          sub = no || (x.facts.inputs === 'lapLine' ? 'Lap line, flying start' : x.facts.inputs === 'sensors' ? 'Any sensor of the stage, flying start' : x.id === Keys.ID ? `${v.key || 'A key'} is every sensor in turn` : x.imaginary ? 'Imaginary cars, to try it out: the rally does not count' : x.about || x.detail); // prettier-ignore
+          sub = no || (x.facts.inputs === 'lapLine' ? 'Lap line · lights on the screen' : x.facts.inputs === 'sensors' ? 'Any sensor of the stage · lights on the screen' : x.id === Keys.ID ? `${v.key || 'A key'} is every sensor in turn` : x.imaginary ? 'Imaginary cars, to try it out: the rally does not count' : x.about || x.detail); // prettier-ignore
         return `<label class="sh-pick${on ? ' on' : ''}${no ? ' no' : ''}"><input type="radio" name="sh-source" value="${esc(x.id)}"${on ? ' checked' : ''}${no ? ' disabled' : ''}><span class="ti">${ic(iconOf(x))}</span><span><b>${esc(x.name)}</b><small>${esc(sub)}</small></span>${pill(x.status.state === 'ok' ? 'ok' : x.status.state === 'off' ? 'off' : 'warn', x.status.text)}</label>`;
       })
       .join('');
@@ -486,9 +486,15 @@ const StageHwLib = (function (root: any) {
             )
             .join('')
         : '';
-    const flying = draft?.flying
+    // (a lap counter has no start lights: they are on the screen, or the stage gets a flying start while it is timed by this)
+    const start = draft && d && Src.startOf(raw),
+      forced = !!start && Facts.needsFlying(d!.facts, start),
+      choice = !!start && start !== 'flying' && !byName && !d!.facts.lights && d!.facts.starts.includes('flying') && !forced;
+    const flying = forced
       ? `<div class="sh-info">${ic('info')}<span>${esc(s.name)} gets a <b>flying start</b> while ${esc(d!.facts.unit)} times it: the clock starts at the first crossing.</span></div>`
-      : '';
+      : choice
+        ? `<h4 class="sh-gh">The start</h4><div class="sh-ticks"><label class="sh-tick"><input type="checkbox" data-sh-fly${draft!.flying ? ' checked' : ''}> Flying start while ${esc(d!.facts.unit)} times it</label></div><p class="hint">${draft!.flying ? 'The first crossing starts the clock, without start lights.' : start === 'standing' ? 'Now: a standing start. The lights count down on the screen, and the car waits <b>before</b> the sensor.' : 'Now: the start is given by hand.'}</p>`
+        : '';
     const unreal = d?.imaginary
       ? `<div class="sh-amb">${ic('alert')}<span><b>With this the rally does not count.</b> Its cars are imaginary: a rally with even one stage like that never counts for a championship, a record or a personal best, also when it was planned as a normal rally.</span></div>`
       : '';

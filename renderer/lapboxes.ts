@@ -1,5 +1,5 @@
 // The lap counters as timing devices of a stage: the Trackmate and the DS Electronics boxes. A lane of a DS is the lap line of one stage; a sensor of a
-// Trackmate can be any timing point. Both only with a flying start (devicefacts.ts); their own pages (hardwareui.ts, dsui.ts) keep the connection. This file turns what their links report
+// Trackmate can be any timing point. Neither has start lights: those are on the screen (devicefacts.ts); their own pages (hardwareui.ts, dsui.ts) keep the connection. This file turns what their links report
 // into the registry's events, with the box's own clock: the Trackmate counts the milliseconds between its messages, a DS measures every lap itself.
 // How the boxes talk (dsprotocol.ts, dstiming.ts, trackmate.ts, hardware.ts) is kept by SlotForge Timing and is not changed here.
 const LapBoxesLib = (function (root: any) {

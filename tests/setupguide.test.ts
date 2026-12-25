@@ -142,7 +142,7 @@ test('timing: a lap counter only where it fits, with the reason; without hardwar
   assert.equal(html.match(/data-v="keyboard" aria-pressed="true"/g).length, 4, 'nothing chosen: the keys');
   assert.match(html, /<b>F1<\/b> is every beam/);
   const why = (n: number) => G.cannot(D.get('ds'), Src.views(settings, stages)[n - 1]);
-  assert.match(why(1), /flying start/);
+  assert.equal(why(1), '', 'a standing start: the lights are on the screen');
   assert.ok(why(2), 'point-to-point');
   assert.equal(why(4), '', 'a lap loop with a flying start');
   settings = { stageSources: Src.assign(settings, stages[1], { device: 'board:A' }, stages) };

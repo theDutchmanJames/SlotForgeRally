@@ -85,11 +85,12 @@ test('checks: a role or a sensor used twice, also by two stages', () => {
   assert.match(i.text, /already times stage 4 Snow Pass/);
 });
 
-test('checks: a DS times a lap line with a flying start, nothing else; a Trackmate every timing point, with a flying start', () => {
+test('checks: a DS times a lap line, nothing else; a Trackmate every timing point; with a standing or a flying start', () => {
   for (const d of ['ds', 'trackmate']) {
     const lap = at('lap', d, 'lane:1');
     assert.deepEqual(codes(SNOW, { device: d, roles: [lap] }), []);
-    assert.deepEqual(codes(FOREST, { device: d, roles: [lap] }), ['needsFlying'], 'a standing start');
+    assert.deepEqual(codes(FOREST, { device: d, roles: [lap] }), [], 'a standing start: the lights are on the screen');
+    assert.deepEqual(codes({ ...FOREST, overrides: { run: { startType: 'power' } } }, { device: d, roles: [lap] }), ['needsFlying']);
     assert.deepEqual(codes(FOREST, { device: d, roles: [lap], flying: true }), []);
     const p2p = codes(QUARRY, { device: d, roles: [at('start', d, 'lane:1'), at('finish', d, 'lane:2')] });
     if (d === 'ds') {
@@ -97,7 +98,6 @@ test('checks: a DS times a lap line with a flying start, nothing else; a Trackma
       assert.deepEqual(codes(HARBOUR, { device: d, roles: [] })[0], 'lapLineOnly', 'a point-to-point stage, whatever is set');
     } else {
       assert.equal(p2p.includes('lapLineOnly'), false);
-      assert.ok(p2p.includes('needsFlying'), 'its sensors cannot give a standing start');
     }
     assert.deepEqual(
       codes(TWIN, { device: d, roles: [at('lap', d, 'lane:1', 1)], flying: true }),
@@ -169,8 +169,13 @@ test('a stage of the Database keeps its length, its lights and its own start and
   assert(roles.includes('start') && roles.includes('finish') && !roles.includes('lap'), roles.join());
 });
 
-test('a lap counter makes its stage a flying start, only while it is the source', () => {
+test('a stage is a flying start for a lap counter when somebody asks for it, only while it is the source', () => {
   let s = give([[FOREST, 'ds']]);
+  assert.equal(Src.view(FOREST, s, STAGES).startType, 'standing');
+  assert.equal(Src.view(FOREST, s, STAGES).source.flying, undefined);
+  s = { stageSources: Src.assign(s, FOREST, { flying: true }, STAGES) };
+  assert.equal(Src.assign(s, FOREST, { roles: s.stageSources!['forest-loop'].roles }, STAGES)['forest-loop'].flying, true, 'kept'); // prettier-ignore
+  assert.equal(Src.assign(s, FOREST, { flying: false }, STAGES)['forest-loop'].flying, undefined);
   assert.equal(s.stageSources!['forest-loop'].flying, true);
   assert.equal(Src.view(FOREST, s, STAGES).startType, 'flying');
   assert.equal(Src.startOf(FOREST), 'standing', 'the stage itself is not changed');

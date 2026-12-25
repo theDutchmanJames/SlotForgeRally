@@ -43,7 +43,7 @@ function evening(run: Any = {}) {
     [1, 'ds'],
     [3, 'trackmate']
   ] as [number, string][]) {
-    settings = { ...settings, stageSources: Src.assign(settings, list[stage - 1], { device }, list) };
+    settings = { ...settings, stageSources: Src.assign(settings, list[stage - 1], { device, flying: true }, list) };
     settings = { ...settings, stageSources: Src.patch(settings, list[stage - 1], { tested: 1 }) };
   }
   ds.setConnected(true, 'ds200');

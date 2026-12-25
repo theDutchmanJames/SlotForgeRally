@@ -40,7 +40,7 @@ function evening(on: [number, string][], o: { run?: Any; stages?: (s: Any) => An
   settings = { dsType: 'ds200', tmLanes: 8 };
   const list = event.stages.map(Tm.own);
   for (const [stage, device] of on) {
-    settings = { ...settings, stageSources: Src.assign(settings, list[stage - 1], { device }, list) };
+    settings = { ...settings, stageSources: Src.assign(settings, list[stage - 1], { device, flying: o.run?.startType !== 'standing' }, list) };
     settings = { ...settings, stageSources: Src.patch(settings, list[stage - 1], { tested: 1 }) };
   }
   ds.setConnected(false);
@@ -257,4 +257,41 @@ test('a DS at another speed is not "listening"; one that says nothing for a whil
   bytes = 100;
   assert.equal(D.get('ds').status.text, 'Not readable');
   bytes = 0;
+});
+
+test('a standing start on a DS and a Trackmate: the lights are on the screen, the car waits before the sensor, an early crossing is a jump start', () => {
+  for (const kit of ['ds', 'trackmate']) {
+    const run = { startType: 'standing', standingClockFrom: 'green', practice: { mode: 'none' }, jump: { mode: 'penalty', penaltySec: 5 } };
+    const e = evening([[1, kit]], { run }),
+      cfg = e.hall.cfgOf(1),
+      state = () => e.stateOf(1);
+    assert.deepEqual([cfg.run.startType, cfg.stage.lightsBy], ['standing', 'software'], kit);
+    let last = 0,
+      n = -1;
+    const pass = () => {
+      n++;
+      if (kit === 'ds') e.dsLap(1, n, n ? ms - last : null);
+      else e.tmPass('A');
+      last = ms;
+    };
+    e.call(1);
+    assert.equal(e.s.command(1, 'start').error, undefined);
+    while (state() === 'Countdown') e.wait(1);
+    e.wait(350);
+    pass();
+    for (const l of [9000, 9100, 9200]) (e.wait(l), pass());
+    assert.equal(state(), 'Finished', kit);
+    const t = e.hall.runs().find((r: Any) => r.stage === 1).attempts.at(-1).timing;
+    assert.ok(Math.abs(t.measuredUs - 27650000) <= 2000, `${kit}: from the green, ${t.measuredUs}`);
+    assert.ok(Math.abs(t.reactionUs - 350000) <= 2000);
+    // over the sensor while the lights are red
+    const j = evening([[1, kit]], { run });
+    j.call(1);
+    j.s.command(1, 'start');
+    j.wait(3000);
+    if (kit === 'ds') j.dsLap(1, 0, null);
+    else j.tmPass('A');
+    j.wait(8000);
+    assert.equal(j.hall.runs().find((r: Any) => r.stage === 1).attempts.at(-1).jump?.ledTo, 'penalty', kit);
+  }
 });
