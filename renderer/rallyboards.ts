@@ -40,27 +40,52 @@ const RallyBoardsLib = (function (root: any) {
       .toUpperCase()
       .padStart(8, '0');
 
+  // The board's own cut at max time: after how long on the board's clock, how much later, and why not when it cannot (then the app cuts alone).
+  // It can only cut a run it sees begin: not one that the engine's own lights start, nor one that starts with a power that is on already, nor one that
+  // starts at a beam the board does not know as such. And its timer goes to an hour: a longer max time is the app's.
+  const MAX_CUT_MS = 3600000,
+    MAX_ADD_MS = 5000;
+  type NoCut = '' | 'start' | 'lights' | 'power' | 'long';
+  function cutOf(s: Setup, maxCutUs: number | null, factor = 1): { maxMs: number; addMs: number; why: NoCut } {
+    const at = s.startType === 'standing' ? s.clockFrom === 'departure' : s.startType === 'flying',
+      addMs = s.cutMarginMs ?? CUT_MARGIN_MS,
+      ms = Math.ceil((maxCutUs || 0) / 1000 / factor),
+      // (an hour on a board whose clock runs a little fast: the rest goes with the margin)
+      over = Math.max(0, ms - MAX_CUT_MS),
+      why: NoCut =
+        s.startElsewhere && at
+          ? 'start'
+          : s.startType === 'standing' && s.boardLights === false
+            ? 'lights'
+            : s.startType !== 'standing' && s.startType !== 'flying' && s.power === 'always'
+              ? 'power'
+              : (maxCutUs || 0) > MAX_CUT_MS * 1000 || addMs + over > MAX_ADD_MS
+                ? 'long'
+                : '';
+    return why || s.boardCut === false ? { maxMs: 0, addMs, why } : { maxMs: Math.min(MAX_CUT_MS, ms), addMs: addMs + over, why };
+  }
   // ARM for a stage: what begins and ends the run on the board, for its own max-time cut. factor: PC time per board time
   function armFor(s: Setup, maxCutUs: number | null, o: { factor?: number } = {}): SF.RallyBoardArm {
     const p2p = s.type === 'pointToPoint',
       standing = s.startType === 'standing',
       line = p2p ? 's' : 'l',
       beg = standing ? (s.clockFrom === 'departure' ? line : 'g') : s.startType === 'flying' ? line : 'p';
-    // laps at the line after the run began; a car that starts behind the line passes it once more, when the clock runs already
-    const laps = s.type === 'crossover' ? 2 * (s.laps || 1) : s.type === 'longLoop' ? 1 : s.laps || 1,
-      n = p2p ? 1 : laps + ((beg === 'g' || s.startType === 'power') && s.standingLine !== 'past' ? 1 : 0);
-    // the board can only cut a run it sees begin: not one that the engine's own lights start, nor one that starts with a power that is on already
-    // (nor one whose sensors have other roles in the app than on the board)
-    const blind = s.mapped || (standing && s.boardLights === false) || (beg === 'p' && s.power === 'always');
-    const maxMs = blind || s.boardCut === false ? 0 : Math.min(3600000, Math.ceil((maxCutUs || 0) / 1000 / (o.factor || 1)));
+
+    // The board ends a run by itself only at a finish of its own, from point to point. Without a finish (fin=-) its max time stays armed until the app says
+    // STOP, and the power at the finish is the app's.
+    // - A lap line: the board would count every pulse, also the second one of a car, a ghost and the departure, which the engine leaves out (blackout,
+    //   shortest lap). It would then be done too soon and drop its cut at max time, with the car still driving.
+    // - A stage with a beam somewhere else: the finish on this slot may be another stage's.
+    const ends = p2p && !s.mapped;
+    const { maxMs, addMs } = cutOf(s, maxCutUs, o.factor || 1);
     return {
       beg,
-      fin: n > 255 ? '-' : p2p ? 'f' : 'l',
-      n: n > 255 ? 1 : n,
+      fin: ends ? 'f' : '-',
+      n: 1,
       maxMs,
-      addMs: s.cutMarginMs ?? CUT_MARGIN_MS,
+      addMs,
       cut: maxMs > 0,
-      powerOffAtFinish: s.powerOffAtFinish ?? p2p,
+      powerOffAtFinish: ends && (s.powerOffAtFinish ?? true),
       waitForGo: standing && s.boardLights !== false
     };
   }
@@ -74,7 +99,9 @@ const RallyBoardsLib = (function (root: any) {
       reds: Math.min(5, reds),
       stepMs: intervalMs,
       holdMs: delayMs + Math.max(0, reds - 5) * intervalMs,
-      jump: s.jumpToleranceMs || s.mapped ? '-' : c.onJump === 'abort' ? 'a' : 'r',
+      // (a board that stops the countdown by itself always cuts the power with it. When the rulebook leaves the power on, the board only reports the jump, and
+      // sync() stops its lights)
+      jump: s.jumpToleranceMs || s.startElsewhere ? '-' : c.onJump === 'abort' && s.cutOnJump !== false ? 'a' : 'r',
       // (a beam that counts when it clears: the car stands on it)
       jumpEdge: start && start.edge === 'c' ? 'c' : 'b',
       power: s.power === 'always' ? '-' : s.power === 'green' ? 'g' : 'n'
@@ -87,15 +114,15 @@ const RallyBoardsLib = (function (root: any) {
       p2p = s.startFinish;
     return {
       type: p2p ? 'pointToPoint' : s.type,
-      laps: s.laps,
       startType: run.startType,
-      standingLine: run.standingLine,
       clockFrom: run.standingClockFrom,
       boardCut: run.power.boardMaxCut,
       powerOffAtFinish: p2p && run.power.cutAt === 'finishAndMax',
       power: run.power.mode,
       boardLights: s.lightsBy === 'board',
       jumpToleranceMs: run.jump.toleranceMs,
+      cutOnJump: run.power.cutOnJump,
+      ignoreMarshal: run.marshalButton === 'ignore',
       parallel: s.type === 'crossover' && s.crossoverMode === 'parallel'
     };
   }
@@ -121,8 +148,9 @@ const RallyBoardsLib = (function (root: any) {
     const now = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
     // a slot of a board that is connected
     type SlotState = {
-      // how this run's board times go to the PC clock: the last moment that counted, on both (us, pcUs). By lane when two cars share the pins, else 0
-      anchors: Map<number, { us: number; pcUs: number; factor: number }>;
+      // how this run's board times go to the PC clock: the last moment that counted, on both (us, pcUs). By lane when two cars share the pins, else 0; a beam
+      // on another board has that board's own (its uid and start)
+      anchors: Map<number | string, { us: number; pcUs: number; factor: number }>;
       timing: Set<number>; // two cars on one group of pins: the lanes with a run (the board itself is not armed then)
       lastAt: number;
       power: boolean | null; // the relay, as the last command or the board said (null: none, or not known)
@@ -188,6 +216,9 @@ const RallyBoardsLib = (function (root: any) {
       for (const [stage, s] of sources) if (uid && s.uid === uid && (s.slot === slot || s.lane2 === slot)) return stage;
       return null;
     };
+    // the stages that have this beam from another slot or board than their own
+    const lentTo = (uid: string | null, slot: number, role: string) =>
+      [...sources].filter(([, s]) => s.far?.some(f => f.uid === uid && f.slot === slot && f.role === role)).map(([stage]) => stage);
     // two cars at once with a slot for each lane: whose slot it is, and what the board has to know of one lane (a lap loop of its own)
     const perLane = (stage: number) => !!setups.get(stage)?.parallel && !!sources.get(stage)?.lane2,
       laneOf = (stage: number, slot: number): SF.RallyLane | undefined =>
@@ -229,10 +260,12 @@ const RallyBoardsLib = (function (root: any) {
 
     // ---- from a board to the engine ----
     // (µs)
-    function pcTime(u: Unit, e: SF.RallyBoardEvent, shared: boolean) {
-      const x = u.slots[e.slot - 1],
-        st = u.link.slots[e.slot - 1],
-        key = shared && e.type === 'pass' ? (e.role === 'lap2' ? 2 : e.role === 'lap1' ? 1 : 0) : 0,
+    // (home: the slot of the stage, when the beam is on another one. The slots of one board have one clock; another board gets a mapping of its own)
+    function pcTime(u: Unit, e: SF.RallyBoardEvent, shared: boolean, home = { u, slot: e.slot }) {
+      const x = home.u.slots[home.slot - 1],
+        st = home.u.link.slots[home.slot - 1],
+        key =
+          home.u !== u ? `${uidOf(u)}#${e.boot}` : shared && e.type === 'pass' ? (e.role === 'lap2' ? 2 : e.role === 'lap1' ? 1 : 0) : 0,
         busy = (!!st && ['armed', 'countdown', 'running'].includes(st.state)) || x.timing.size > 0;
       // (between runs, practice laps: a new start of the mapping after a pause)
       if (!busy && e.at - x.lastAt > 30000) x.anchors.clear();
@@ -244,7 +277,39 @@ const RallyBoardsLib = (function (root: any) {
       if (e.type === 'pass' || e.type === 'green' || (e.type === 'begin' && x.byPower)) Object.assign(a, { us: e.boardUs, pcUs });
       return pcUs;
     }
+    // a beam or a button of a stage that has its lights and power on another slot, or on another board
+    function onFar(u: Unit, e: SF.RallyBoardEvent, stage: number) {
+      const role = 'role' in e ? e.role : 'marshal',
+        src = sources.get(stage)!,
+        hu = src.uid === uidOf(u) ? u : unitOf(src.uid),
+        x = hu && hu.slots[src.slot - 1],
+        input = slotLayout(u, e.slot)?.inputs[role];
+      if (e.type === 'held')
+        hint(e.on ? 'held' : 'clear', u, e.on ? `A car stands on ${role}` : `${role} is clear`, { stage, role: e.role });
+      if (e.type === 'double') hint('double', u, `${role}: a second pulse inside the blackout`, { stage, role: e.role });
+      if (e.type !== 'pass' && !(e.type === 'marshal' && e.on)) return;
+      if (e.type === 'pass' && x && e.at < x.since + (x.asked ? ON_WAY_MS : 0)) return;
+      const beam =
+        e.type === 'marshal'
+          ? { role: 'marshal' as const }
+          : roleOf(e.role, setups.get(stage)?.type === 'crossover' || e.role === 'lap2' || !!slotLayout(u, e.slot)?.inputs.lap2);
+      // (the board with the lights of the stage is away: the pass still counts)
+      const t = x ? pcTime(u, e, false, { u: hu!, slot: src.slot }) : tUs(e.at);
+      sayCrossing({
+        stage,
+        ...beam,
+        tUs: t,
+        source: sourceName(u),
+        ...(input ? { input: input.pin } : {}),
+        ...(hu !== u && uidOf(u) ? { uid: uidOf(u)! } : {})
+      });
+    }
     function onEvent(u: Unit, e: SF.RallyBoardEvent) {
+      const lent = e.type === 'marshal' ? 'marshal' : 'role' in e ? e.role : '',
+        others = lent ? lentTo(e.uid, e.slot, lent) : [];
+      for (const n of others) onFar(u, e, n);
+      // (a beam that times another stage is not one of this slot's stage; a marshal's button does cut the power of this slot too)
+      if (others.length && lent !== 'marshal') return;
       const stage = stageOf(e.uid, e.slot),
         x = u.slots[e.slot - 1];
       if (stage === null || !x) return;
@@ -275,6 +340,7 @@ const RallyBoardsLib = (function (root: any) {
             return;
           }
           // (the board has done this already, before its Q line tells)
+          const start = x.phase === 'countdown' && (!lay || lay.mb === 'cut');
           if (!lay || lay.mb === 'cut') {
             x.stopped = x.lit = true;
             if (x.power) x.power = false;
@@ -287,6 +353,8 @@ const RallyBoardsLib = (function (root: any) {
             cross({ role: 'marshal', lane: 1 });
             cross({ role: 'marshal', lane: 2 });
           } else cross({ role: 'marshal' });
+          // (a desk that lets the press pass still waits for a green that does not come)
+          if (start) sayStatus({ stage, kind: 'countdownLost', by: 'marshal', ...(lane ? { lane } : {}), tUs: t, source });
           return;
         case 'green':
           x.phase = 'running';
@@ -407,9 +475,9 @@ const RallyBoardsLib = (function (root: any) {
           countdownLost(u);
           return;
         case 'noisy': {
-          const stage = stageOf(uid, m.slot),
+          const own = stageOf(uid, m.slot),
             name = K.IN_ROLES.find((r: { key: string; label: string }) => r.key === m.role)?.label || m.role;
-          if (stage !== null)
+          for (const stage of new Set([...lentTo(uid, m.slot, m.role), ...(own === null ? [] : [own])]))
             hint(m.on ? 'noisy' : 'quiet', u, m.on ? `Stage ${stage}, ${name}: this sensor keeps switching. Check its wire and the light on it` : `Stage ${stage}, ${name}: the sensor is quiet again`, { stage, role: m.role }); // prettier-ignore
           return;
         }
@@ -420,9 +488,13 @@ const RallyBoardsLib = (function (root: any) {
             if (/^refused: safe/.test(m.text)) countdownLost(u);
             return;
           }
-          for (const stage of feeds(uid)) {
-            const { slot, lane2 } = sources.get(stage)!,
-              busy = [slot, lane2].some(n => n && ['armed', 'countdown', 'running', 'finished'].includes(u.link.slots[n - 1]?.state || ''));
+          for (const [stage, src] of [...sources].sort((a, b) => a[0] - b[0])) {
+            if (src.uid !== uid && !src.far?.some(f => f.uid === uid)) continue;
+            const { slot, lane2 } = src,
+              home = src.uid === uid ? u : unitOf(src.uid),
+              busy = [slot, lane2].some(
+                n => n && ['armed', 'countdown', 'running', 'finished'].includes(home?.link.slots[n - 1]?.state || '')
+              );
             if (busy) hint('checkRun', u, `Stage ${stage}: a pass may be missing, check this run`, { stage });
           }
           return;
@@ -437,7 +509,7 @@ const RallyBoardsLib = (function (root: any) {
         L = u.link,
         t0 = now(),
         // (the engine judges a jump by itself then: its tolerance, or a start seen by another box)
-        quiet = !!setup.jumpToleranceMs || !!setup.mapped,
+        quiet = !!setup.jumpToleranceMs || !!setup.startElsewhere,
         reds = Math.min(5, c.schedule.reds),
         lane = laneOf(stage, slot),
         goAt = t0 + Math.max(0, c.schedule.reds - 1) * c.schedule.intervalMs + c.schedule.delayMs,
@@ -466,7 +538,7 @@ const RallyBoardsLib = (function (root: any) {
       a.jumped = true;
       if (a.abort) {
         x.app = null;
-        u.link.send(K.C.power(e.slot, false));
+        if (setups.get(stage)?.cutOnJump !== false) u.link.send(K.C.power(e.slot, false));
         u.link.send(K.C.lights(e.slot, 'S'));
       }
       const lane = laneOf(stage, e.slot);
@@ -474,7 +546,8 @@ const RallyBoardsLib = (function (root: any) {
     }
 
     function command(c: Command): SF.RallyBoardAnswer {
-      if (c.cmd === 'power') wanted.set(wantKey(c.stage, c.lane), c.on);
+      // (off for the marshal: the engine wants it on, and restorePower() gives it back)
+      if (c.cmd === 'power' && !c.stop) wanted.set(wantKey(c.stage, c.lane), c.on);
       const src = sources.get(c.stage),
         u = src && unitOf(src.uid);
       if (!src) return { ok: false, text: `Stage ${c.stage} is not timed by a Rally board` };
@@ -562,8 +635,9 @@ const RallyBoardsLib = (function (root: any) {
         }
         case 'power': {
           const on = c.on || (!!setup.parallel && [1, 2].some(l => wanted.get(c.stage + '/' + l)));
-          relay(on);
-          return put(K.C.power(slot, on));
+          relay(on && !c.stop);
+          if (c.stop) x.off = false;
+          return put(K.C.power(slot, on && !c.stop));
         }
         case 'lights':
           x.lit = c.green || c.reds > 0;
@@ -596,9 +670,21 @@ const RallyBoardsLib = (function (root: any) {
       if (desk.state === 'JumpStart' && (x.app || (['countdown', 'running'].includes(x.phase) && !x.jumpStops))) {
         x.app = null;
         x.phase = 'idle';
-        x.lit = x.off = true;
-        if (x.power) x.power = false;
-        put(K.C.abort(slot));
+        x.lit = true;
+        if (setups.get(stage)?.cutOnJump === false) {
+          // (ABORT cuts the power; STOP leaves it, and puts the lamps out)
+          put(K.C.stop(slot));
+          put(K.C.lights(slot, 'S'));
+          // (a jump just before the green: the board may have switched on already, while the engine did not)
+          if (!wanted.get(wantKey(stage, lane)) && x.power !== null) {
+            x.power = false;
+            put(K.C.power(slot, false));
+          }
+        } else {
+          x.off = true;
+          if (x.power) x.power = false;
+          put(K.C.abort(slot));
+        }
       }
       // (after max time the board's own timer may go on: its cut is told as well)
       if (['Finished', 'Idle', 'CarCalled', 'Practice', 'Void', 'Closed'].includes(desk.state)) {
@@ -612,8 +698,9 @@ const RallyBoardsLib = (function (root: any) {
         }
       }
       // the rulebook lets a marshal press pass: the board did not know that
-      if (x.stopped && desk.state === 'Running' && !desk.held) x.off = true;
-      if (x.off && (!x.stopped || desk.state === 'Running') && desk.state !== 'JumpStart') {
+      const pass = !!setups.get(stage)?.ignoreMarshal && desk.state !== 'Countdown';
+      if (x.stopped && (pass || (desk.state === 'Running' && !desk.held))) x.off = true;
+      if (x.off && (!x.stopped || pass || desk.state === 'Running') && desk.state !== 'JumpStart') {
         x.off = false;
         if (x.power === false && wanted.get(wantKey(stage, lane))) restorePower(stage);
       }
@@ -726,7 +813,7 @@ const RallyBoardsLib = (function (root: any) {
         const other = n ? stageOf(s.uid, n) : null;
         if (other !== null) sources.delete(other);
       }
-      sources.set(stage, { uid: s.uid, slot: s.slot, ...(s.lane2 ? { lane2: s.lane2 } : {}) });
+      sources.set(stage, { uid: s.uid, slot: s.slot, ...(s.lane2 ? { lane2: s.lane2 } : {}), ...(s.far?.length ? { far: s.far } : {}) });
     }
 
     function tick() {
@@ -870,7 +957,7 @@ const RallyBoardsLib = (function (root: any) {
     };
   }
 
-  const api = { USB_VENDORS, CUT_MARGIN_MS, SILENT_MS, nextLetter, newUid, armFor, startFor, setupOf, roleOf, create, connect };
+  const api = { USB_VENDORS, CUT_MARGIN_MS, SILENT_MS, nextLetter, newUid, cutOf, armFor, startFor, setupOf, roleOf, create, connect };
   root.RallyBoards = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

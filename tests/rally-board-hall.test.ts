@@ -22,7 +22,8 @@ const TWIN = { board: 'nano', layout: K.readyLayouts('nano').find((x: Any) => x.
 
 // run: the rulebook's run settings; stage: changes per stage number; ppm: how far the boards' clocks run off
 // twin: stage 3 is two cars at once on a board of its own kind, a slot for each lane
-function rig(o: { run?: object; timing?: object; stage?: Record<number, object>; ppm?: number; twin?: boolean } = {}) {
+// mb: what the marshal's buttons of the Mega do
+function rig(o: { run?: object; timing?: object; stage?: Record<number, object>; ppm?: number; twin?: boolean; mb?: 'cut' | 'rep' } = {}) {
   let ms = 0,
     frozen = false;
   const start = W.at('20:00'),
@@ -37,6 +38,10 @@ function rig(o: { run?: object; timing?: object; stage?: Record<number, object>;
     },
     { board: 'esp32', layout: K.readyLayouts('esp32')[0].layout, id: 'B', uid: UID_B, ppm: o.ppm && -o.ppm }
   ].map(b => {
+    if (o.mb) {
+      b.layout = structuredClone(b.layout);
+      for (const s of b.layout.slots) s.mb = o.mb;
+    }
     const sim = Sim.createSim({ now, ...b }),
       link = K.createLink({ now });
     return { sim, link, toApp: [] as Any[], toBoard: [] as Any[], cut: false };
@@ -246,6 +251,41 @@ test('the tolerance of the rulebook: the engine judges the jump, and stops the b
   t.clean();
 });
 
+test('a jump that has to start again, in a rulebook that leaves the power on: it never goes off, and the lights still stop', () => {
+  // (toleranceMs: the engine judges the jump instead of the board)
+  for (const mode of ['always', 'countdown', 'green'])
+    for (const [early, toleranceMs] of [
+      [0.13, 0],
+      [0.002, 0],
+      [0.3, 100]
+    ]) {
+      const t = rig({
+          run: { jump: { mode: 'restart', restarts: 1, penaltySec: 5, toleranceMs }, power: { mode, cutAt: 'maxOnly', cutOnJump: false, boardMaxCut: true } } // prettier-ignore
+        }),
+        what = `${mode}, ${early} s early`,
+        on = mode !== 'green';
+      t.call(2, 7);
+      t.press(2, 'start');
+      t.wait(0.1);
+      t.drive(2, [['start', -early]]);
+      let off = 0;
+      for (let i = 0; i < 70; i++) {
+        t.wait(0.1);
+        if (!t.slot(2).outputs.power) off++;
+      }
+      assert.equal(t.state(2), 'JumpStart', what);
+      assert.deepEqual([t.slot(2).state, t.slot(2).lights, t.slot(2).outputs.power], ['f', 'S', on], what);
+      if (on) assert.equal(off, 0, what);
+      t.press(2, 'restartJump');
+      t.wait(0.1);
+      assert.deepEqual([t.slot(2).state, t.slot(2).outputs.power], ['c', on], what);
+      t.drive(2, P2P);
+      t.wait(33);
+      near(t.time(2, 7), 26.31 * SEC, 5, what);
+      t.clean();
+    }
+});
+
 test('a jump with the power left on by the rulebook: the board has it on again for the restart', () => {
   const t = rig({ run: { power: { mode: 'always', cutAt: 'maxOnly', cutOnJump: false, boardMaxCut: true } } });
   t.call(2, 7);
@@ -406,6 +446,28 @@ test('a finish on the last moment of the max time counts, also when the message 
   t.clean();
 });
 
+test('a lap line with double pulses: the board does not take them for laps, and its own cut at max time stays', () => {
+  for (const startType of ['standing', 'flying']) {
+    const t = rig({ run: { maxTimeSec: 30, startType } });
+    t.call(1, 7);
+    if (startType === 'standing') t.press(1, 'start');
+    t.wait(0.1);
+    // (three laps to go; every pass gives a second pulse, 40 ms later: the board's own blackout is 20 ms)
+    const passes = [0.3, 0.34, 8, 8.04, 16, 16.04].map((s): [string, number] => ['lap1', s]);
+    t.drive(1, passes, startType === 'standing');
+    t.wait(startType === 'standing' ? 23 : 17);
+    assert.deepEqual([t.state(1), t.slot(1).state], ['Running', 'r'], startType);
+    t.wait(16);
+    assert.equal(t.state(1), 'MaxTime', startType);
+    assert.equal(t.slot(1).outputs.power, false, startType);
+    assert.ok(
+      t.hall.desk(1).data.log.some((l: Any) => l.kind === 'maxCut'),
+      startType + ': the board cut as well'
+    );
+    t.clean();
+  }
+});
+
 test('no cut by the board when the rulebook says so, and none after a stop by hand', () => {
   const t = rig({ run: { maxTimeSec: 10, power: { mode: 'countdown', cutAt: 'maxOnly', cutOnJump: true, boardMaxCut: true } } });
   t.call(2, 7);
@@ -496,6 +558,62 @@ test('a marshal press in practice stays a stop until somebody gives the power ba
   t.wait(0.1);
   assert.equal(t.slot(1).outputs.power, true);
   t.clean();
+});
+
+test('a marshal press during the start lights: no board and no rulebook leaves the desk waiting for a green', () => {
+  for (const marshalButton of ['askDirector', 'maxTime', 'ignore'])
+    for (const mb of ['cut', 'rep'] as const) {
+      const t = rig({ run: { marshalButton }, mb }),
+        what = `${marshalButton}, ${mb}`;
+      t.call(2, 7);
+      t.press(2, 'start');
+      t.wait(2);
+      t.sim(2).marshal(2, true);
+      t.wait(0.1);
+      t.sim(2).marshal(2, false);
+      t.wait(0.1);
+      if (marshalButton === 'ignore' && mb === 'rep') {
+        assert.equal(t.state(2), 'Countdown', what + ': nothing stopped it');
+        t.wait(6);
+        assert.equal(t.state(2), 'Running', what);
+        continue;
+      }
+      assert.deepEqual([t.state(2), t.slot(2).state, t.slot(2).outputs.power], ['Ready', 'a', false], what);
+      assert.deepEqual(t.notices.filter(n => n.kind === 'marshalStop').map(n => n.stopped), ['start'], what); // prettier-ignore
+      t.wait(20);
+      assert.ok(!t.notices.some(n => n.kind === 'noGreen'), what);
+      t.press(2, 'start');
+      t.wait(6.5);
+      assert.deepEqual([t.state(2), t.slot(2).outputs.power], ['Running', true], what);
+      t.clean();
+    }
+});
+
+test('a marshal press in practice on a board that only reports it, and in a rulebook that lets it pass', () => {
+  const run = { practice: { mode: 'laps', laps: 9 } };
+  const practice = (o: object) => {
+    const t = rig(o);
+    t.press(1, 'call', { entryId: 'e7' });
+    t.press(1, 'practice');
+    t.wait(0.1);
+    t.sim(1).marshal(1, true);
+    t.wait(0.3);
+    t.sim(1).marshal(1, false);
+    t.wait(0.5);
+    return t;
+  };
+  const t = practice({ run, mb: 'rep' });
+  assert.equal(t.slot(1).outputs.power, false);
+  assert.deepEqual(t.notices.filter(n => n.kind === 'marshalStop').map(n => n.stopped), ['practice']); // prettier-ignore
+  assert.equal(t.B.restorePower(1).ok, true);
+  t.wait(0.1);
+  assert.deepEqual([t.slot(1).outputs.power, t.hall.desk(1).data.powerLost], [true, undefined]);
+  t.clean();
+  for (const mb of ['cut', 'rep'] as const) {
+    const i = practice({ run: { ...run, marshalButton: 'ignore' }, mb });
+    assert.equal(i.slot(1).outputs.power, true, mb);
+    i.clean();
+  }
 });
 
 test('the port is lost during a run: the board times on, and the run keeps its time', () => {

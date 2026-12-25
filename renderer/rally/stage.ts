@@ -111,6 +111,8 @@ const RallyStageLib = (function (root: any) {
     // on a rally stage reaches, so a real lap is never taken for a start; below the 2 s of the setting it is never needed.
     const own = cfg.source?.['timing.minLapSec'] !== undefined && cfg.source['timing.minLapSec'] !== 'default' && t.minLapSec > 0,
       free = own ? t.minLapSec : Math.max(FREE_SEC, (s.lengthM || 0) / TOP_MS);
+    // (a long loop has no shortest lap unless the stage itself sets one)
+    const noShortest = s.type === 'longLoop' && cfg.source?.['timing.minLapSec'] !== 'stage';
     const rc: SF.RallyRunCfg = {
       kind,
       laps: kind === 'p2p' ? 1 : s.laps,
@@ -123,8 +125,8 @@ const RallyStageLib = (function (root: any) {
       maxUs: U.fromSec(run.maxTimeSec),
       atMax: run.atMaxTime,
       blackoutUs: U.fromMs(t.blackoutMs),
-      // (a long loop has no shortest lap unless the stage itself sets one)
-      minLapUs: s.type === 'longLoop' && cfg.source?.['timing.minLapSec'] !== 'stage' ? 0 : U.fromSec(t.minLapSec),
+      minLapUs: noShortest ? 0 : U.fromSec(t.minLapSec),
+      firstLapUs: noShortest ? U.fromSec(free) : 0,
       freeUs: U.fromSec(free),
       lateUs: t.lateStartSec > 0 ? U.fromSec(t.lateStartSec) : null,
       lateMinUs: U.fromSec(own ? t.minLapSec : FREE_SEC),

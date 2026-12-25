@@ -114,6 +114,17 @@ test('the Trackcall button with two cars driving: both are held and nobody gets 
   for (const n of [1, 4]) assert.match(e.says(n), /button of stages 1 and 4/);
   assert.ok(![a, b].some(id => [1, 4].some(n => e.resultOf(n, id)?.status === 'maxTime')));
 
+  // a car that practises on another stage may be the one that is meant
+  const p = evening([[1, 'trackmate'], [4, 'trackmate']], { run: { marshalButton: 'maxTime' } }); // prettier-ignore
+  p.call(1);
+  p.tmPass('A');
+  p.s.command(4, 'next');
+  if (p.stateOf(4) !== 'Practice') p.s.command(4, 'practice');
+  assert.equal(p.stateOf(4), 'Practice');
+  p.wait(1000);
+  p.tmPass('W');
+  assert.deepEqual([p.stateOf(1), p.hall.desk(1).data.held], ['Running', true]);
+
   const one = evening([[1, 'trackmate'], [4, 'trackmate']], { run: { marshalButton: 'maxTime' } }); // prettier-ignore
   one.call(1);
   one.tmPass('A');

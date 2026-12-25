@@ -1163,3 +1163,36 @@ test('a power the board switched off by itself: the desk shows it, and gives it 
   b.ok('call', { entryId: 'e8' });
   assert.equal(shows(), true, 'the next car has power');
 });
+
+test('a marshal press during the start lights stops the start, whatever the rulebook does with a run', () => {
+  for (const marshalButton of ['askDirector', 'maxTime'])
+    for (const mode of ['countdown', 'always']) {
+      const b = REACH.Countdown({ run: { marshalButton, power: { mode } } });
+      b.cross('marshal', b.now / SEC + 1);
+      assert.deepEqual([b.state(), b.desk.data.held, b.run().attempts[0].end, b.result().status], ['Ready', false, 'aborted', null]);
+      assert.equal(b.sent('abortCountdown').length, 1);
+      const n = b.notices.filter((x: Any) => x.kind === 'marshalStop');
+      assert.deepEqual([n.length, n[0].stopped], [1, 'start']);
+      assert.equal(b.power().pop(), false, 'no power until the next start');
+      b.wait(20);
+      assert.ok(!b.kinds().includes('noGreen'));
+      b.ok('start');
+      assert.deepEqual([b.state(), b.power().pop()], ['Countdown', true]);
+    }
+  const i = REACH.Countdown({ run: { marshalButton: 'ignore' } });
+  i.cross('marshal', i.now / SEC + 1);
+  assert.equal(i.state(), 'Countdown');
+});
+
+test('a marshal press in practice takes the power off and says so; the practice itself goes on', () => {
+  const b = REACH.Practice();
+  b.cross('marshal', b.now / SEC + 1);
+  assert.deepEqual([b.state(), b.power().pop()], ['Practice', false]);
+  assert.equal(b.notices.find((x: Any) => x.kind === 'marshalStop').stopped, 'practice');
+  b.ok('endPractice');
+  b.ok('start');
+  assert.equal(b.power().pop(), true);
+  const i = REACH.Practice({ run: { marshalButton: 'ignore' } });
+  i.cross('marshal', i.now / SEC + 1);
+  assert.deepEqual([i.power().pop(), i.kinds().includes('marshalStop')], [true, false]);
+});

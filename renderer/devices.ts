@@ -209,7 +209,7 @@ const DevicesLib = (function (root: any) {
         const d = get(id);
         if (!d || bound.has(id)) return;
         const mine = roles.filter(r => r.device === id);
-        bound.set(id, d.bindStage ? d.bindStage(stage, mine, sink, { ...o, cfg }) : bindInputs(d, stage, mine, sink));
+        bound.set(id, d.bindStage ? d.bindStage(stage, mine, sink, { ...o, cfg, all: roles }) : bindInputs(d, stage, mine, sink));
       };
       // a device that is not there yet is bound when it comes (a board that is plugged in later); one that goes or comes back is said on the desk
       const look = (first = false) => {

@@ -137,6 +137,8 @@ declare namespace SF {
     /** the instance that times the stage, also when it has no role by name (the keyboard, the virtual hall) */
     device?: string;
     outputs?: Partial<Record<StageOutput, boolean>>;
+    /** every sensor of the stage, also those of other devices */
+    all?: readonly StageRole[];
     /** for the virtual hall: who drives, and the seed of the evening */
     entries?: readonly { entryId: string }[];
     seed?: number;
@@ -203,6 +205,8 @@ declare namespace SF {
     /** the shortest time between two pulses of an input that counts (ms), and setting it */
     blackout?(input: string): number;
     setBlackout?(input: string, ms: number): Promise<unknown> | unknown;
+    /** what is wrong, or worth a look, with a stage on this device that only the device itself can tell */
+    issues?(stage: RallyStage, src: StageSource, cfg: RallyStageCfg): Pick<StageIssue, 'level' | 'text'>[];
   }
   /** a kind of device as it registers itself (Devices.register) */
   interface DeviceKind {
@@ -252,6 +256,7 @@ declare namespace SF {
       | 'noPower'
       | 'noMarshal'
       | 'keyTwice'
+      | 'board'
       | 'notConnected'
       | 'device'
       | 'notTested';

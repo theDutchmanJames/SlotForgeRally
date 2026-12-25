@@ -36,6 +36,7 @@ const RallyBoardLib = (function (root: any) {
   const KIND = 'board',
     HELLO_MS = 3200,
     RETRY_MS = 2000,
+    BY_MARSHAL = 'The marshal stopped it',
     READ_TRIES = 5; // (reading errors in a row before a port is given up)
   const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
@@ -72,6 +73,7 @@ const RallyBoardLib = (function (root: any) {
       retry = new Map<string, any>(), // any: timers of boards whose cable came loose
       bound = new Map<number, { id: string; hint: (h: SF.RallyBoardHint) => void }>(), // by the number of the stage
       held = new Map<number, string>(), // stages whose power the board keeps off
+      stops = new Set<number>(), // stages whose power the desk took off for the marshal, on a board that only reports the button
       pressed = new Map<string, Record<number, number>>(); // the marshal buttons that were seen, by board and slot
     let timer: any = 0, // any: an interval's id
       count = 0;
@@ -283,13 +285,14 @@ const RallyBoardLib = (function (root: any) {
       if (m.type === 'state') {
         // (a power that the board keeps off waits for a person)
         const n = B.stageOf(uidOf(u.id), m.state.slot),
-          why = { marshal: 'The marshal stopped it', safe: 'The board was in its safe state' }[m.state.cause as string];
+          why = { marshal: BY_MARSHAL, safe: 'The board was in its safe state' }[m.state.cause as string];
         if (n !== null) {
-          if (why && m.state.power === false) held.set(n, why);
+          if ((why || stops.has(n)) && m.state.power === false) held.set(n, why || BY_MARSHAL);
           else held.delete(n);
         }
       }
       if (u.id) tell(messages, u.id, m);
+      if (m.type === 'layout') replace(u.id);
       if (
         m.type === 'state' ||
         m.type === 'hello' ||
@@ -319,7 +322,7 @@ const RallyBoardLib = (function (root: any) {
         B.remember({ uid: v.uid, board: v.board, id: v.id, name: nameOf(id), ...(k.ppm === undefined ? {} : { ppm: k.ppm }), ...(k.layout ? { layout: k.layout } : {}) }); // prettier-ignore
         if (k.ppm !== undefined) u.link.clock.seed(k.ppm);
         void keep(id, { uid: v.uid, board: v.board, fw: v.fw, ...(k.name || !u.link.name ? {} : { name: u.link.name }), ...(u.usb ? { usb: u.usb } : {}), ...(u.name ? { port: u.name } : {}), ...(u.sim ? { virtual: true } : {}) }); // prettier-ignore
-        for (const [stage, b] of bound) if (b.id === id) place(stage);
+        replace(id);
       }
     }
     // every pass, for the lights of the pages and the sensor test (also of a stage that no event runs)
@@ -419,7 +422,8 @@ const RallyBoardLib = (function (root: any) {
         powerHeld: stage => (bound.get(stage)?.id === id && B.wantsPower(stage) && held.get(stage)) || '',
         powerBack,
         outputState: stage => outputState(id, stage),
-        testOutput: (stage, what) => testOutput(id, stage, what)
+        testOutput: (stage, what) => testOutput(id, stage, what),
+        issues: (stage, src, cfg) => issues(id, stage, src, cfg)
       };
       if (sim) Object.assign(it, { imaginary: true, walk: (stage: SF.RallyStage) => walk(id, stage) });
       return it;
@@ -444,10 +448,41 @@ const RallyBoardLib = (function (root: any) {
     }
 
     // ---- a stage on its slot ----
+    // (roles: all of them, also the ones on other slots, other boards and other devices)
     const binds = new Map<
       number,
       { id: string; slot: () => { slot: number; lane2?: number } | null; stage: SF.RallyStage; roles: readonly SF.StageRole[]; cfg: SF.RallyStageCfg; outputs: SF.StageSource['outputs'] }
     >(); // prettier-ignore
+    type Placed = Pick<NonNullable<ReturnType<typeof binds.get>>, 'id' | 'roles' | 'cfg' | 'outputs'>;
+    // what the board has to know of a stage on this slot, and which of its beams are somewhere else
+    function setupAt(b: Placed, at: { slot: number; lane2?: number }, lay: Layout) {
+      const { slot, lane2 } = at,
+        k = saved(b.id),
+        s = Boards.setupOf(b.cfg),
+        // (a relay on one lane only cannot switch the stage)
+        relays = Pins.outputsOf(lay, slot).power && (!lane2 || Pins.outputsOf(lay, lane2).power),
+        mine = Pins.inputs(lay).filter(i => i.group === String(slot) || i.group === String(lane2)),
+        // (with a slot for each lane the slot says which lane it is)
+        own = (r: SF.StageRole) => r.device === b.id && mine.some(i => i.id === r.input && i.role === r.role && (lane2 || (i.lane || 0) === (r.lane || 0))), // prettier-ignore
+        other = b.roles.filter(r => r.role !== 'marshal' && !own(r)),
+        far = b.roles.flatMap(r => {
+          const l = isBoard(r.device) ? layoutOf(r.device) : null,
+            p = l && Pins.used(l).get(r.input),
+            from = uidOf(r.device);
+          return !p || !from || !Pins.isIn(p.role) || (r.device === b.id && (p.slot === slot || p.slot === lane2)) ? [] : [{ uid: from, slot: p.slot, role: p.role }]; // prettier-ignore
+        });
+      const relay = relays && b.outputs?.power !== false;
+      const setup: SF.RallyBoardStageSetup = {
+        ...s,
+        ...(relay ? {} : { power: 'always' as const, powerOffAtFinish: false }),
+        boardCut: s.boardCut !== false && k.cut !== false && relay,
+        ...(k.marginMs === undefined ? {} : { cutMarginMs: k.marginMs }),
+        // (a sensor with another role in the app than on the slot, on another slot, or from another device: only the engine knows the run)
+        mapped: other.length > 0,
+        startElsewhere: other.some(r => r.role === 'start' || r.role === 'lap')
+      };
+      return { setup, far };
+    }
     // tells the boards which slot times this stage, when the board and its pins are known
     function place(stage: number): boolean {
       const b = binds.get(stage),
@@ -456,31 +491,85 @@ const RallyBoardLib = (function (root: any) {
         lay = b && layoutOf(b.id);
       if (!b || !uid || !at || !lay) return false;
       const { slot, lane2 } = at,
-        own = lay.slots[slot - 1],
-        k = saved(b.id),
-        s = Boards.setupOf(b.cfg),
-        // (a relay on one lane only cannot switch the stage)
-        relays = Pins.outputsOf(lay, slot).power && (!lane2 || Pins.outputsOf(lay, lane2).power),
-        mine = Pins.inputs(lay);
-      const relay = relays && b.outputs?.power !== false;
-      B.setStage(stage, {
-        ...s,
-        ...(relay ? {} : { power: 'always' as const, powerOffAtFinish: false }),
-        boardCut: s.boardCut !== false && k.cut !== false && relay,
-        ...(k.marginMs === undefined ? {} : { cutMarginMs: k.marginMs }),
-        // (a sensor with another role in the app than on the board, or from another device: only the engine knows the run)
-        mapped: lane2 ? false : b.roles.some(r => r.role !== 'marshal' && !mine.some(i => i.id === r.input && i.role === r.role && (i.lane || 0) === (r.lane || 0) && i.group === String(slot))) // prettier-ignore
-      });
+        { setup, far } = setupAt(b, at, lay);
+      B.setStage(stage, setup);
       const src = B.sourceOf(stage);
-      if (!src || src.uid !== uid || src.slot !== slot || src.lane2 !== lane2) B.setSource(stage, { uid, ...at });
-      return !!own;
+      if (!src || src.uid !== uid || src.slot !== slot || src.lane2 !== lane2 || JSON.stringify(src.far || []) !== JSON.stringify(far))
+        B.setSource(stage, { uid, ...at, far });
+      return !!lay.slots[slot - 1];
+    }
+    // a board is there, or has other pins: the stages with a sensor on it
+    function replace(id: string) {
+      for (const [stage, b] of [...binds]) if (b.id === id || b.roles.some(r => r.device === id)) place(stage);
+    }
+    // The board that has a stage (its lights, its power, its max time) when its sensors are on several devices: the one that was chosen, when it has a
+    // sensor of it; else the first board that has one.
+    const homeOf = (roles: readonly SF.StageRole[], device: string | undefined, id: string) =>
+      device && isBoard(device) && roles.some(r => r.device === device) ? device : roles.find(r => isBoard(r.device))?.device || id;
+    // the slots of a board that another stage cannot do without
+    function needed(id: string, lay: Layout, stage: string | undefined): Set<number> {
+      const out = new Set<number>();
+      for (const s of stage ? stageList() : []) {
+        const src = s.id === stage ? null : o.settings().stageSources?.[s.id];
+        if (!src || src.device !== id) continue;
+        const u = Pins.used(lay),
+          at = new Set((src.roles || []).filter(r => r.device === id && r.role !== 'marshal').map(r => u.get(r.input)?.slot || 0));
+        at.delete(0);
+        if (at.size === 1 || twoCars(s)) at.forEach(n => out.add(n));
+      }
+      return out;
+    }
+    // why the board does not cut this stage at max time by itself, while it would for another one ('' = it does, or it is not asked to)
+    function noCut(id: string, src: SF.StageSource, cfg: SF.RallyStageCfg): string {
+      const lay = layoutOf(id),
+        at = lay && slotsFor(id, cfg.stage, src.roles, lay);
+      if (!lay || !at) return '';
+      const { setup } = setupAt({ id, roles: src.roles, cfg, outputs: src.outputs }, at, lay);
+      if (!setup.boardCut) return '';
+      return {
+        '': '',
+        start: 'its start sensor is not the start of this group of pins, so the board does not see the car leave',
+        lights: 'its start lights are on the screen, so the board does not see the start',
+        power: 'its power is always on, so the board does not see the start',
+        long: 'its max time is over 1 hour, and the timer of the board goes no further'
+      }[Boards.cutOf(setup, cfg.run.maxTimeSec * 1e6).why];
+    }
+    // what is wrong, or worth a look, with a stage on this board
+    function issues(id: string, stage: SF.RallyStage, src: SF.StageSource, cfg: SF.RallyStageCfg): Pick<SF.StageIssue, 'level' | 'text'>[] {
+      const out: Pick<SF.StageIssue, 'level' | 'text'>[] = [],
+        lay = layoutOf(id),
+        at = lay && slotsFor(id, stage, src.roles, lay);
+      if (!lay || !at) return out;
+      const other = stageList().find(s => {
+        const x = s.id === stage.id ? null : o.settings().stageSources?.[s.id],
+          p = x?.device === id ? slotsFor(id, s, x.roles, lay) : null;
+        return !!p && [p.slot, p.lane2].some(n => n && (n === at.slot || n === at.lane2));
+      });
+      if (other)
+        out.push({ level: 'bad', text: `The lights and the power of this group of pins belong to stage ${other.stage} ${other.name}: a group can have one stage` }); // prettier-ignore
+      // (the relay of its own group: one of another stage does nothing here)
+      const relay = [at.slot, at.lane2 || at.slot].every(n => Pins.outputsOf(lay, n).power);
+      if (cfg.run.startType === 'power' && (!relay || src.outputs?.power === false))
+        out.push({ level: 'warn', text: `The start is on track power, but nothing switches it: ${relay ? 'the power of this stage is not given to the board' : 'its group of pins has no power relay'}` }); // prettier-ignore
+      else if (!relay && src.outputs?.power)
+        out.push({ level: 'warn', text: 'Its group of pins has no power relay: the power stays on after max time and after the marshal' });
+      const reds = cfg.run.lights.reds;
+      if (cfg.run.startType === 'standing' && reds > Pins.REDS.length && src.outputs?.lights && Pins.outputsOf(lay, at.slot).lights)
+        out.push({ level: 'warn', text: `The rulebook counts ${reds} red lights, a Rally board has ${Pins.REDS.length}: the last one burns until the green, which comes at the right moment` }); // prettier-ignore
+      const more = Array.from({ length: stage.splits }, (_, i) => i + 1).filter(n => n > 4 && !src.roles.some(r => r.role === 'split' + n));
+      if (more.length)
+        out.push({ level: 'warn', text: `A group of pins has 4 splits at most: for split ${more.join(', ')} choose a sensor of another group, or it is not timed` }); // prettier-ignore
+      if (src.roles.some(r => r.device !== id && isBoard(r.device) && r.role !== 'marshal'))
+        out.push({ level: 'warn', text: 'The sensors are on two boards, each with its own clock: a time from one to the other can be a few thousandths of a second off' }); // prettier-ignore
+      return out;
     }
     const twoCars = (s: SF.RallyStage) => s.type === 'crossover' && s.crossoverMode === 'parallel';
     // the slot of a stage on a board; two cars at once: of each lane, when each has its own
     function slotsFor(id: string, stage: SF.RallyStage | undefined, roles: readonly SF.StageRole[], lay = layoutOf(id)) {
       if (!lay) return null;
-      if (stage && twoCars(stage)) return Pins.slotsOf(lay, roles, id);
-      const slot = Pins.slotOf(lay, roles, id);
+      const avoid = needed(id, lay, stage?.id);
+      if (stage && twoCars(stage)) return Pins.slotsOf(lay, roles, id, avoid);
+      const slot = Pins.slotOf(lay, roles, id, avoid);
       return slot ? { slot } : null;
     }
     function bind(
@@ -493,15 +582,19 @@ const RallyBoardLib = (function (root: any) {
       // prettier-ignore
       const n = stage.stage,
         hall = registry().toHall(sink),
-        cfg = opts.cfg || S.cfgFor(stage);
-      binds.set(n, {
-        id,
-        stage,
-        roles,
-        cfg,
-        outputs: opts.outputs,
-        slot: () => slotsFor(id, stage, roles)
-      });
+        cfg = opts.cfg || S.cfgFor(stage),
+        // (every sensor of the stage)
+        all = opts.all || roles,
+        home = homeOf(all, opts.device, id) === id;
+      if (home)
+        binds.set(n, {
+          id,
+          stage,
+          roles: all,
+          cfg,
+          outputs: opts.outputs,
+          slot: () => slotsFor(id, stage, roles)
+        });
       const note = (kind: SF.DeviceNotice['kind'], text: string, more: Partial<SF.DeviceNotice> = {}) => sink.notice?.({ stage: n, device: id, kind, text, ...more }); // prettier-ignore
       const mine = {
         id,
@@ -514,20 +607,30 @@ const RallyBoardLib = (function (root: any) {
           changed();
         }
       };
+      // (the stage has its lights and power on another board, which passes on what this one sees too: only what is wrong with it is told here)
+      if (!home) return { off: B.listen({ onHint: h => h.uid === uidOf(id) && mine.hint(h) }), command() {} };
       bound.set(n, mine);
       place(n);
       const off = B.listen({
         onCrossing(c) {
           if (c.stage !== n) return;
           // (the role of the app, by the pin: it may have swapped two of them)
-          const r = roles.find(x => x.device === id && x.input === c.input);
+          const from = c.uid ? idOfUid(c.uid) : id,
+            r = all.find(x => x.device === from && x.input === c.input);
           if (!r) return;
-          sink.crossing({ stage: n, role: r.role, ...(c.lane && r.role === 'marshal' ? { lane: c.lane } : r.lane ? { lane: r.lane } : {}), tUs: hall(c.tUs / 1000), source: id, ...(unitOf(id)?.sim ? { sim: true as const } : {}) }); // prettier-ignore
+          sink.crossing({ stage: n, role: r.role, ...(c.lane && r.role === 'marshal' ? { lane: c.lane } : r.lane ? { lane: r.lane } : {}), tUs: hall(c.tUs / 1000), source: from, ...(unitOf(from)?.sim ? { sim: true as const } : {}) }); // prettier-ignore
         },
         onStatus(s) {
           if (s.stage !== n) return;
           if (s.kind === 'powerOn') held.delete(n);
-          sink.status({ stage: n, kind: s.kind, ...(s.lane ? { lane: s.lane } : {}), tUs: hall(s.tUs / 1000), source: id });
+          sink.status({
+            stage: n,
+            kind: s.kind,
+            ...(s.lane ? { lane: s.lane } : {}),
+            tUs: hall(s.tUs / 1000),
+            source: id,
+            ...(s.by ? { by: s.by } : {})
+          });
         },
         onHint: h => h.uid === uidOf(id) && mine.hint(h)
       });
@@ -544,6 +647,7 @@ const RallyBoardLib = (function (root: any) {
           bound.delete(n);
           binds.delete(n);
           held.delete(n);
+          stops.delete(n);
           B.setSource(n, null);
         },
         command(c) {
@@ -560,7 +664,13 @@ const RallyBoardLib = (function (root: any) {
           if (c.cmd === 'arm' || c.cmd === 'countdown') place(n);
           if (c.cmd === 'power') {
             if (relayOff()) return;
-            if (c.on || held.has(n)) held.delete(n);
+            held.delete(n);
+            stops.delete(n);
+            if (c.stop) {
+              held.set(n, BY_MARSHAL);
+              stops.add(n);
+              changed();
+            }
           }
           const a = B.command(c);
           if (!a.ok && c.cmd !== 'power') note('info', `${nameOf(id)}: ${a.text}.`);
@@ -577,6 +687,7 @@ const RallyBoardLib = (function (root: any) {
       const a = B.restorePower(stage);
       if (a.ok) {
         held.delete(stage);
+        stops.delete(stage);
         changed();
       }
       return a;
@@ -652,6 +763,11 @@ const RallyBoardLib = (function (root: any) {
     };
     // a virtual car breaks a beam of a stage
     function beam(id: string, stage: number, r: SF.RallyRoleAt, slot = slotFor(stage, r.lane), ms = 0) {
+      // (a beam on another slot or another board)
+      const own = binds.get(stage)?.roles.find(x => x.role === r.role && (x.lane || 0) === (r.lane || 0)),
+        there = own && isBoard(own.device) ? layoutOf(own.device) : null,
+        pin = there && Pins.used(there).get(own!.input);
+      if (pin && (own!.device !== id || pin.slot !== slot) && Pins.isIn(pin.role)) return void unitOf(own!.device)?.sim?.drive(pin.slot, [{ role: pin.role, ms }]); // prettier-ignore
       const lay = layoutOf(id),
         role = Pins.boardRole(r),
         has = slot && lay ? lay.slots[slot - 1].inputs : {},
@@ -764,7 +880,10 @@ const RallyBoardLib = (function (root: any) {
       const b = busy(id);
       if (b) return { ok: false, text: `${b}. The board takes its new pins when no stage on it is armed or running.` };
       const at = places(id),
-        lanes = new Map(Object.keys(at).map(n => [Number(n), laneAt(id, Number(n), d.layout)]));
+        lanes = new Map(Object.keys(at).map(n => [Number(n), laneAt(id, Number(n), d.layout)])),
+        before = structuredClone(base(id)),
+        // (where the stages were: one that is given another slot starts anew)
+        wasAt = Object.fromEntries(Object.entries(o.settings().stageSources || {}).map(([stage, src]) => [stage, src.device === id ? slotsFor(id, stageList().find(s => s.id === stage), src.roles || [], before) : null])); // prettier-ignore
       const r = await u.link.saveLayout(d.layout);
       if (!r.ok) {
         const e = r.errors[0];
@@ -781,6 +900,15 @@ const RallyBoardLib = (function (root: any) {
       let moved = false;
       for (const [stage, src] of Object.entries(map)) {
         const slot = Object.keys(at).find(s => at[Number(s)] === stage);
+        // (a stage of another board with a beam on this one)
+        if (src.device !== id && src.roles?.some(r => r.device === id)) {
+          const roles = Pins.follow(src.roles, id, before, lay, []);
+          if (JSON.stringify(roles) !== JSON.stringify(src.roles)) {
+            const { tested: _t, ...rest } = src;
+            map[stage] = { ...rest, roles };
+            moved = true;
+          }
+        }
         if (src.device === id && !slot) {
           delete map[stage];
           moved = true;
@@ -791,7 +919,24 @@ const RallyBoardLib = (function (root: any) {
         const lane2 = lanes.get(Number(slot)) && Object.keys(at).find(n => at[Number(n)] === stage && lanes.get(Number(n)) === 2);
         const next = lane2 ? Pins.sourceForLanes(lay, Number(slot), Number(lane2), id) : Pins.sourceFor(lay, Number(slot), id),
           old = map[stage],
-          { tested, flying: _f, ...rest } = old || { tested: undefined, flying: undefined },
+          here = wasAt[stage],
+          away =
+            old && here && here.slot === Number(slot) ? Pins.follow(old.roles, id, before, lay, [here.slot, here.lane2 || here.slot]) : [];
+        // (its beams on another slot or another board stay where they are)
+        // (and a beam of this slot that times another stage stays with that one)
+        const lent = Object.entries(map).flatMap(([n, x]) => {
+          const roles = (x.roles || []).filter(r2 => r2.device === id && r2.role !== 'marshal'),
+            its = wasAt[n];
+          return n === stage ? [] : Pins.follow(roles, id, before, lay, its ? [its.slot, its.lane2 || its.slot] : []);
+        });
+        next.roles = [
+          ...next.roles.filter(
+            r2 => !away.some(x => x.role === r2.role && (x.lane || 0) === (r2.lane || 0)) && !lent.some(x => x.input === r2.input)
+          ),
+          ...away
+        ];
+        if (away.some(r2 => r2.role === 'marshal')) next.outputs = { ...next.outputs, marshal: true };
+        const { tested, flying: _f, ...rest } = old || { tested: undefined, flying: undefined },
           sameRoles = old?.device === id && JSON.stringify([...old.roles].sort(order)) === JSON.stringify([...next.roles].sort(order));
         if (!next.roles.some(r2 => r2.role !== 'marshal')) {
           delete map[stage];
@@ -805,7 +950,7 @@ const RallyBoardLib = (function (root: any) {
         }
       }
       if (moved) await o.save({ stageSources: map });
-      for (const [stage, x] of bound) if (x.id === id) place(stage);
+      replace(id);
       changed();
       return { ok: true, text: `Saved. ${nameOf(id)} times with these pins now.` };
     }
@@ -934,6 +1079,7 @@ const RallyBoardLib = (function (root: any) {
       layoutOf,
       draftOf,
       places,
+      noCut,
       stageOn,
       laneAt,
       slotName,

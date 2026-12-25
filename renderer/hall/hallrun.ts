@@ -92,6 +92,8 @@ const HallRunLib = (function (root: any) {
           'bad'
         ];
       case 'marshalStop':
+        if (n.stopped === 'start') return ['The marshal stopped the start. Start again when the track is clear.', 'bad'];
+        if (n.stopped === 'practice') return ['The marshal stopped the practice: the power is off until you give it back.', 'bad'];
         return ['The marshal stopped the car: the power is off, the clock goes on.', 'bad'];
       case 'maxTimeWarning':
         return [`${Math.round((n.us || 0) / 1e6)} seconds to the max time.`, 'warn'];
@@ -463,7 +465,8 @@ const HallRunLib = (function (root: any) {
         const lane = c.lane ? undefined : laneOf(c.stage);
         // (one button for several stages: every car it may be about is held, and a person says which one it was)
         const runs = (n: number) => desksOf(n).some(d => d.state === 'Running'),
-          mates = c.role === 'marshal' && runs(c.stage) ? (timing?.sameButton(c.stage) || []).filter(runs) : [];
+          drives = (n: number) => desksOf(n).some(d => ['Practice', 'Countdown', 'Running'].includes(d.state)),
+          mates = c.role === 'marshal' && runs(c.stage) ? (timing?.sameButton(c.stage) || []).filter(drives) : [];
         for (const l of lane && c.role === 'marshal' ? [1, 2] : [lane])
           take(hall.crossing({ ...c, ...ofLane(l), ...(mates.length ? { shared: true as const } : {}) }));
         if (mates.length && hall.cfgOf(c.stage).run.marshalButton !== 'ignore')

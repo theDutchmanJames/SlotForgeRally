@@ -118,3 +118,52 @@ test('the outputs of a stage in the sensor test', () => {
   assert.ok(T.outputs({ lights: '0', power: true, testing: false, busy: 'Running' }).every((x: Any) => !x.tests.length));
   assert.deepEqual(T.outputs({ power: true, testing: true, busy: '' })[0].tests, [['off', 'Stop']]);
 });
+
+test('a stage that the board does not cut at max time is named, with why', () => {
+  const page = (o: object) => U.pageHtml(view({ tab: 'outputs', ...o }), SKETCH);
+  assert.match(
+    page({ noCut: { 1: 'its max time is over 1 hour' } }),
+    /: the app cuts, not the board<\/b><small>For this stage its max time is over 1 hour/
+  );
+  assert.ok(!page({ noCut: { 1: '' } }).includes('the app cuts, not the board'));
+  assert.ok(!page({ cut: false, noCut: { 1: 'x' } }).includes('the app cuts, not the board'), 'switched off for all');
+});
+
+test('the 74HC595 chips of a Mega or an ESP32: switched on in the page, their pins are kept, and what sat there is named', () => {
+  for (const board of ['mega', 'esp32']) {
+    const v = view({ board });
+    assert.match(U.pageHtml(v, SKETCH), /data-rb-chips="0" aria-pressed="true">None</);
+    v.layout = P.chips(
+      P.change(v.layout, () => {}),
+      2,
+      board
+    ).layout;
+    const h = U.pageHtml(v, SKETCH);
+    assert.match(h, /data-rb-chips="2" aria-pressed="true">2</);
+    assert.match(h, /16 more outputs, Q0–Q15/);
+    assert.match(h, /74HC595 chain<\/b><small>2 chips/);
+    const chain = K.chainPins(board),
+      free = P.free(v.layout, board);
+    assert.ok(![...free.fast, ...free.rest].some((p: string) => chain.includes(p)), board);
+    assert.equal(free.q.length, 16);
+    assert.ok(P.problem(v.layout, chain[0], 'red1', board));
+    // an output of the chain, and one chip less again
+    const on = P.setRole(P.setRole(v.layout, 1, 'red1', 'Q9'), 1, 'green', 'Q1'),
+      less = P.chips(on, 1, board);
+    assert.deepEqual(less.lost, [{ slot: 1, role: 'red1', pin: 'Q9' }]);
+    assert.equal(less.layout.slots[0].outputs.green.pin, 'Q1');
+  }
+  // a function on one of the four pins
+  const taken = P.setRole(view().layout, 4, 'power', 'D45');
+  assert.deepEqual(P.chips(taken, 1, 'mega').lost, [{ slot: 4, role: 'power', pin: 'D45' }]);
+  assert.ok(!U.pageHtml(view({ board: 'uno' }), SKETCH).includes('data-rb-chips'));
+});
+
+test('an amber lamp is not offered, as nothing lights it; a layout that has one keeps it', () => {
+  const v = view();
+  assert.ok(!U.pinHtml(v, 'D50', { slot: 1, role: '' }).includes('data-rb-prole="amber"'));
+  v.layout = P.setRole(v.layout, 1, 'amber', 'D50');
+  assert.equal(K.cleanLayout(v.layout, 'mega').slots[0].outputs.amber.pin, 'D50');
+  assert.ok(U.pinHtml(v, 'D50', { slot: 1, role: 'amber' }).includes('data-rb-prole="amber"'));
+  assert.match(U.pageHtml(v, SKETCH), /amber \(never lit\)/);
+});

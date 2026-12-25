@@ -235,3 +235,29 @@ test('flying start: from point to point a beam further on tells that the start b
   assert.deepEqual(X.walk([at('finish', 3), at('start', 9), at('split1', 17), at('split2', 26), at('finish', 35)], c, begin).flags, []);
   assert.deepEqual(X.walk([at('split1', 3)], rc({ ...LOOP, splits: 1 }, { run: { startType: 'flying' } }), begin).flags, [], 'on a loop the split comes before the line'); // prettier-ignore
 });
+
+test('a long loop with one line: a car behind it that leaves after the start does not finish at its first crossing', () => {
+  const LONG = { type: 'longLoop', lengthM: 45 }, // (3 s at the least)
+    manual = rc(LONG, { run: { startType: 'manual' } });
+  // started by the desk, and by a key
+  assert.deepEqual(verdicts([at('lap', 0.55), at('lap', 41)], manual, { manualUs: G }), ['ghost', 'finish']);
+  const w = X.walk([key(0), at('lap', 1.95), at('lap', 41)], manual, {});
+  assert.deepEqual([w.verdicts, w.finishUs - w.startUs], [['start', 'ghost', 'finish'], 41000000]);
+  // a car past the line, and one that a split saw: as they were
+  assert.deepEqual(verdicts([at('lap', 41)], manual, { manualUs: G }), ['finish']);
+  const split = rc({ ...LONG, splits: 1 }, { run: { startType: 'manual' } });
+  assert.deepEqual(verdicts([at('split1', 1.5), at('lap', 2.9)], split, { manualUs: G }), ['split', 'finish']);
+  // on the green or the power: past the line as the rulebook says, or behind it
+  for (const startType of ['standing', 'power']) {
+    const past = rc(LONG, { run: { startType, standingLine: 'past' } }),
+      behind = rc(LONG, { run: { startType, standingLine: 'behind' } });
+    assert.deepEqual(verdicts([at('lap', 0.4), at('lap', 41)], past), ['ghost', 'finish'], startType);
+    assert.deepEqual(verdicts([at('lap', 0.4), at('lap', 41)], behind), ['departure', 'finish'], startType);
+  }
+  // a flying start is a crossing itself: nothing changes
+  const flying = rc(LONG, { run: { startType: 'flying' } });
+  assert.deepEqual(verdicts([at('lap', 0), at('lap', 2.5)], flying, { armUs: G - 1 }), ['start', 'finish']);
+  // the shortest lap that the stage sets counts for it as before
+  const own = rc(LONG, { run: { startType: 'manual' }, timing: { minLapSec: 1 } });
+  assert.deepEqual(verdicts([at('lap', 0.55), at('lap', 1.5)], own, { manualUs: G }), ['ghost', 'finish']);
+});
