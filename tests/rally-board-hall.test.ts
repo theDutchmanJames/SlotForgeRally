@@ -446,6 +446,28 @@ test('a finish on the last moment of the max time counts, also when the message 
   t.clean();
 });
 
+test('a lap line with double pulses: the board does not take them for laps, and its own cut at max time stays', () => {
+  for (const startType of ['standing', 'flying']) {
+    const t = rig({ run: { maxTimeSec: 30, startType } });
+    t.call(1, 7);
+    if (startType === 'standing') t.press(1, 'start');
+    t.wait(0.1);
+    // (three laps to go; every pass gives a second pulse, 40 ms later: the board's own blackout is 20 ms)
+    const passes = [0.3, 0.34, 8, 8.04, 16, 16.04].map((s): [string, number] => ['lap1', s]);
+    t.drive(1, passes, startType === 'standing');
+    t.wait(startType === 'standing' ? 23 : 17);
+    assert.deepEqual([t.state(1), t.slot(1).state], ['Running', 'r'], startType);
+    t.wait(16);
+    assert.equal(t.state(1), 'MaxTime', startType);
+    assert.equal(t.slot(1).outputs.power, false, startType);
+    assert.ok(
+      t.hall.desk(1).data.log.some((l: Any) => l.kind === 'maxCut'),
+      startType + ': the board cut as well'
+    );
+    t.clean();
+  }
+});
+
 test('no cut by the board when the rulebook says so, and none after a stop by hand', () => {
   const t = rig({ run: { maxTimeSec: 10, power: { mode: 'countdown', cutAt: 'maxOnly', cutOnJump: true, boardMaxCut: true } } });
   t.call(2, 7);

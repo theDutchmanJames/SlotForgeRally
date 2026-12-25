@@ -192,9 +192,7 @@ declare namespace SF {
   /** what a stage needs of the board: from the stage record and tonight's rulebook */
   interface RallyBoardStageSetup {
     type: 'lapLoop' | 'pointToPoint' | 'crossover' | 'longLoop';
-    laps?: number;
     startType: 'standing' | 'flying' | 'power' | 'manual';
-    standingLine?: 'behind' | 'past';
     clockFrom?: 'green' | 'departure';
     /** the board cuts the power at max time itself */
     boardCut?: boolean;

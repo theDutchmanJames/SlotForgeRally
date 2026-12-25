@@ -70,22 +70,22 @@ const RallyBoardsLib = (function (root: any) {
       standing = s.startType === 'standing',
       line = p2p ? 's' : 'l',
       beg = standing ? (s.clockFrom === 'departure' ? line : 'g') : s.startType === 'flying' ? line : 'p';
-    // laps at the line after the run began; a car that starts behind the line passes it once more, when the clock runs already
-    const laps = s.type === 'crossover' ? 2 * (s.laps || 1) : s.type === 'longLoop' ? 1 : s.laps || 1,
-      n = p2p ? 1 : laps + ((beg === 'g' || s.startType === 'power') && s.standingLine !== 'past' ? 1 : 0);
 
-    // A board that has not all the beams of the stage must not end the run by itself: its own finish may be another stage's. Without a finish its max time
-    // stays armed until the app says STOP, and the power at the finish is the app's.
-    const ends = !s.mapped && n <= 255;
+    // The board ends a run by itself only at a finish of its own, from point to point. Without a finish (fin=-) its max time stays armed until the app says
+    // STOP, and the power at the finish is the app's.
+    // - A lap line: the board would count every pulse, also the second one of a car, a ghost and the departure, which the engine leaves out (blackout,
+    //   shortest lap). It would then be done too soon and drop its cut at max time, with the car still driving.
+    // - A stage with a beam somewhere else: the finish on this slot may be another stage's.
+    const ends = p2p && !s.mapped;
     const { maxMs, addMs } = cutOf(s, maxCutUs, o.factor || 1);
     return {
       beg,
-      fin: !ends ? '-' : p2p ? 'f' : 'l',
-      n: ends ? n : 1,
+      fin: ends ? 'f' : '-',
+      n: 1,
       maxMs,
       addMs,
       cut: maxMs > 0,
-      powerOffAtFinish: !s.mapped && (s.powerOffAtFinish ?? p2p),
+      powerOffAtFinish: ends && (s.powerOffAtFinish ?? true),
       waitForGo: standing && s.boardLights !== false
     };
   }
@@ -114,9 +114,7 @@ const RallyBoardsLib = (function (root: any) {
       p2p = s.startFinish;
     return {
       type: p2p ? 'pointToPoint' : s.type,
-      laps: s.laps,
       startType: run.startType,
-      standingLine: run.standingLine,
       clockFrom: run.standingClockFrom,
       boardCut: run.power.boardMaxCut,
       powerOffAtFinish: p2p && run.power.cutAt === 'finishAndMax',
