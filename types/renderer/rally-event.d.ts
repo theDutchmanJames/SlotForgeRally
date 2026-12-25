@@ -270,7 +270,7 @@ declare namespace SF {
     shownUs?: number | null;
     penalties?: RallyResultPenalty[];
     effects?: RallyEffect[];
-    marks?: { M?: boolean; R?: boolean; edited?: boolean; effects?: boolean };
+    marks?: { M?: boolean; R?: boolean; edited?: boolean; effects?: boolean; typed?: true };
     accepted?: boolean;
     reason?: string;
     /** cumulative split times from the start, by index (0 = split 1) */

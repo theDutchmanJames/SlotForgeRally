@@ -66,7 +66,7 @@ const LibraryRecordsLib = (function (root: any) {
         const cell = (classId: string): Cell | null => {
           if (view.practice) {
             const p = practice.find(x => x.stageId === stageId && x.variant === variant && (!classId || classOf.get(x.carId) === classId));
-            return p ? { classId, us: p.us, driverId: p.driverId, driverName: p.driverName, carName: p.carName, wall: p.wall, best: false, fresh: false, provisional: false, manual: false } : null; // prettier-ignore
+            return p ? { classId, us: p.us, driverId: p.driverId, driverName: p.driverName, carName: p.carName, wall: p.wall, best: false, fresh: false, provisional: false, manual: !!p.manual } : null; // prettier-ignore
           }
           const r = b.record(stageId, variant, classId);
           return r ? { classId, us: r.us, driverId: r.driverId, driverName: r.driverName, carName: r.carName, wall: r.wall, best: false, fresh: !!b.tonight && r.eventId === b.tonight.eventId, provisional: r.provisional, manual: r.manual } : null; // prettier-ignore

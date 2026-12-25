@@ -189,16 +189,17 @@ const RallyHallLib = (function (root: any) {
         return all.reduce<number | null>((m, us) => (us !== null && (m === null || us < m) ? us : m), null);
       },
       placing(o) {
-        const row = St.stageResults(event, results(), cfg, o.stage).find(r => r.entryId === o.entryId);
+        const all = St.stageResults(event, results(), cfg, o.stage),
+          row = all.find(r => r.entryId === o.entryId);
         if (!row || row.pos === null) return null;
-        const rest = St.stageResults(event, results(), cfg, o.stage).filter(
-          r => r.entryId !== o.entryId && r.us !== null && r.pos !== null
-        );
+        const rest = all.filter(r => r.entryId !== o.entryId && r.us !== null && r.pos !== null),
+          best = (among: typeof all) => St.isBest(row, among, cfg);
         return {
           us: row.us!,
           pos: row.pos,
           classPos: row.classPos ?? row.pos,
-          gapUs: rest.length ? row.us! - Math.min(...rest.map(r => r.us!)) : null
+          gapUs: rest.length ? row.us! - Math.min(...rest.map(r => r.us!)) : null,
+          best: best(all) ? 'stage' : best(all.filter(r => r.classId === row.classId)) ? 'class' : null
         };
       }
     };

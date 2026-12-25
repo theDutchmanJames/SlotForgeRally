@@ -160,7 +160,7 @@ const ResultsBookLib = (function (root: any) {
         c = run ? K.active(run) : [], // (a change that was undone, and put back, counts)
         typed = c.filter(x => x.kind === 'typeTime').pop(),
         out: string[] = [];
-      if (row.marks.M) out.push(['typed', typed && T.hm(typed.wall), typed?.reason].filter(Boolean).join(' · '));
+      if (row.marks.M) out.push([typed ? 'typed' : 'timed by hand', typed && T.hm(typed.wall), typed?.reason].filter(Boolean).join(' · '));
       if (row.marks.R) out.push('re-run' + (c.find(x => x.kind === 'void')?.reason ? ` · ${c.find(x => x.kind === 'void')!.reason}` : ''));
       if (row.marks.edited) out.push('time edited');
       if (row.status !== 'ok' && r.reason) out.push(REASON[r.reason] || r.reason);
@@ -196,7 +196,7 @@ const ResultsBookLib = (function (root: any) {
       const dns = has.filter(r => r.status === 'DNS').length,
         mt = has.filter(r => r.status === 'MT');
       rows.push({ id: 'maxTimes', level: maxTimes.level, title: maxTimes.count ? 'Max times and cars that did not start' : 'No max times', text: maxTimes.count ? `${plural(mt.length, 'max time')}${mt.length ? ` (${few(mt.map(r => car(r) + (r.reason ? `, ${REASON[r.reason] || r.reason}` : '')))})` : ''} · ${dns} DNS` : maxTimes.text, count: maxTimes.count || '', runIds: maxTimes.runIds }); // prettier-ignore
-      rows.push({ id: 'manual', level: manual.level, title: 'Manual times', text: manual.count ? `${manual.count} typed by hand, marked (M): ${few(of(manual.runIds).map(car))}` : manual.text, count: manual.count, runIds: manual.runIds }); // prettier-ignore
+      rows.push({ id: 'manual', level: manual.level, title: 'Manual times', text: manual.count ? `${manual.count} timed by hand, marked (M): ${few(of(manual.runIds).map(car))}` : manual.text, count: manual.count, runIds: manual.runIds }); // prettier-ignore
       const again = has.filter(r => r.marks?.R);
       rows.push({ id: 'changes', level: changes.level, title: 'Re-runs and changes', text: changes.count ? `${changes.text}${again.length ? ` Run again: ${few(again.map(car))}; the old run is kept in the audit trail.` : ''}` : changes.text, count: changes.count, go: 'audit', runIds: changes.runIds }); // prettier-ignore
       if (scrutineering) {

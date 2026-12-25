@@ -304,6 +304,31 @@ test('practice records follow the rulebook of the practice: not kept is left out
   assert.deepEqual(us({ top: true, kept: true }), [[27, 'kept', 2]], 'the Record Book');
 });
 
+test('a time made by hand: marked in the bests and the records, and left out of both when the rulebook says so', async (t: Ctx) => {
+  const b = await open(t),
+    book = (manualRecords?: boolean) => Rules.clean({ id: 'club', name: 'Club', timing: { ...(manualRecords === undefined ? {} : { manualRecords }) } }).rulebook, // prettier-ignore
+    typed = (sec: number) => K.apply(K.newRun('e1', 2), { kind: 'typeTime', value: { us: sec * 1e6, from: 'stopwatch' }, reason: 'by hand', accepts: true }, { by: 'Director', wall: DAY }, { cfg: require('../renderer/rally/stage.js').cfgFor({ stage: 2 }, {}) }).run; // prettier-ignore
+  b.send('rallyEventSave', { event: night('old'), rulebook: book() });
+  b.send('rallyEventSave', { event: night('strict'), rulebook: book(false) });
+  b.send('rallyRunSave', { eventId: 'old', run: typed(27) });
+  assert.deepEqual(b.read('records', { stageId: 'quarry-climb', classId: '' }).map((r: Any) => [r.us / 1e6, r.manual]), [[27, true]], 'a rulebook without the setting'); // prettier-ignore
+  assert.deepEqual(
+    b.read('bests', { stageId: 'quarry-climb' }).map((r: Any) => [r.us / 1e6, r.manual]),
+    [[27, true]]
+  );
+  b.send('rallyRunSave', { eventId: 'strict', run: typed(25) });
+  assert.deepEqual(recordsOf(b, 'quarry-climb')[''], [[27, 'old', 'e1']]);
+  assert.deepEqual(
+    b.read('bests', { stageId: 'quarry-climb' }).map((r: Any) => [r.us / 1e6, r.runs]),
+    [[27, 1]]
+  );
+  assert.deepEqual(b.read('runs', { stageId: 'quarry-climb' }).runs.map((r: Any) => [r.eventId, r.counts, r.manual]).sort(), [['old', true, true], ['strict', false, true]]); // prettier-ignore
+  assert.equal(Object.values(b.read('counts').stages as Record<string, Any>)[0].runs, 2, 'it is still a run with a time');
+  // a time of the sensors under the same rulebook is a record
+  b.send('rallyRunSave', { eventId: 'strict', run: runOf('e2', 2, 26, DAY + 60000) });
+  assert.deepEqual(recordsOf(b, 'quarry-climb')[''], [[26, 'strict', 'e2']]);
+});
+
 test('the progress of a driver: best and average per stage and month, rallies and practice apart', async (t: Ctx) => {
   const b = await open(t),
     month = (m: number, d = 5) => new Date(2026, m, d, 20).getTime();

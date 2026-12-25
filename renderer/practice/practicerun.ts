@@ -153,7 +153,9 @@ const PracticeRunLib = (function (root: any) {
                 : r.status === 'ok'
                   ? r.counts
                     ? ''
-                    : 'jump start'
+                    : r.manual
+                      ? 'timed by hand'
+                      : 'jump start'
                   : r.status || 'no time';
         return `<li class="${r === best ? 'pb' : ''}${state ? ' off' : ''}"><span>${v.today.indexOf(r) + 1}</span><span>${T.hm(r.wall)}</span><em>${esc([r.setupName !== v.setup ? r.setupName : '', r.conditions].filter(Boolean).join(' · '))}</em><b>${r.shownUs !== null && r.status !== 'DNF' ? time(r.shownUs, v) : '–'}</b><i class="${state ? '' : TONE(d).trim()}">${state || (d === null ? 'first' : gap(d, v))}</i></li>`; // prettier-ignore
       };

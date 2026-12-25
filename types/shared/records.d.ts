@@ -280,6 +280,8 @@ declare namespace SF {
     "timing.lateCrossingGraceMs"?: unknown;
     /** Practice records */
     "timing.practiceRecords"?: unknown;
+    /** A time made by hand can be a record */
+    "timing.manualRecords"?: unknown;
     /** Rotation */
     "groups.mode"?: unknown;
     /** Drivers per group */

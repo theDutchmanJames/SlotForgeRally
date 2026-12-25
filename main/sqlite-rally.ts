@@ -468,7 +468,7 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
       measuredUs: r?.measuredUs ?? null,
       stageUs: r?.stageUs ?? null,
       shownUs: r?.shownUs ?? null,
-      bestUs: timed && !out.has(x.entryId) ? q(r.measuredUs!, cfg.timing) : null,
+      bestUs: timed && !out.has(x.entryId) && engine('standings').canBest(r, cfg) ? q(r.measuredUs!, cfg.timing) : null,
       ...driven,
       wall: r?.wall ?? null,
       result: r ? JSON.stringify(r) : null
@@ -908,15 +908,16 @@ function bests(s: Store, o: SF.RallyBestsRequest): SF.RallyBestRow[] {
     out = new Map<string, SF.RallyBestRow>();
   const rows = s
     .statement(
-      `SELECT context,driverId,driverName,carId,carName,stageId,stageName,variant,lapM,stage,bestUs us,coalesce(wall,acceptedAt,0) wall,eventId,runId,setupName,runs FROM (
+      `SELECT context,driverId,driverName,carId,carName,stageId,stageName,variant,lapM,stage,bestUs us,coalesce(json_extract(result,'$.marks.M'),0) manual,coalesce(wall,acceptedAt,0) wall,eventId,runId,setupName,runs FROM (
         SELECT *,row_number() OVER part place,count(*) OVER (PARTITION BY context,driverId,carId,stageId,variant,lapM) runs FROM (SELECT *,${LAP_M} lapM FROM rally_runs)
         WHERE bestUs IS NOT NULL${w.sql}${crews}${kept}${except} WINDOW part AS (PARTITION BY context,driverId,carId,stageId,variant,lapM ORDER BY bestUs,wall,id)
        ) WHERE place=1 ORDER BY stageId,variant,us`
     )
     .all(...w.args, ...(o.crews ? [JSON.stringify(o.crews)] : []), ...(o.except ? [o.except] : []));
   // (a typed time has no laps: its stage says how long a lap was, and it joins the others of that length)
-  for (const { stage, ...r } of rows) {
+  for (const { stage, manual, ...r } of rows) {
     r.lapM ??= lap(r.eventId, stage);
+    if (manual) r.manual = true;
     const key = JSON.stringify([r.context, r.driverId, r.carId, r.stageId, r.variant, r.lapM]),
       had = out.get(key);
     if (had) had.runs += r.runs;
@@ -965,13 +966,15 @@ function progress(s: Store, driverId: string): SF.RallyProgressRow[] {
   }
   return [...out.values()].map(({ sum, ...x }) => ({ ...x, avgUs: Math.round(sum / x.runs) }));
 }
+// a good time made by hand that the rulebook keeps out of the bests
+const LEFT_OUT = "(bestUs IS NULL AND status='ok' AND accepted=1 AND simulated=0 AND json_extract(result,'$.marks.M')=1)";
 /** how many runs with a time there are, and when the last one was */
 function counts(s: Store): SF.RallyCounts {
   const of = (column: string) =>
     Object.fromEntries(
       s
         .statement(
-          `SELECT ${column} id,count(*) runs,max(coalesce(wall,acceptedAt,0)) last FROM rally_runs WHERE bestUs IS NOT NULL GROUP BY ${column}`
+          `SELECT ${column} id,count(*) runs,max(coalesce(wall,acceptedAt,0)) last FROM rally_runs WHERE bestUs IS NOT NULL OR ${LEFT_OUT} GROUP BY ${column}`
         )
         .all()
         .map(({ id, ...n }: any) => [id, n])
@@ -1050,7 +1053,7 @@ function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
   const wall = o.tries ? '(coalesce(r.wall,(SELECT max(a.wall) FROM rally_attempts a WHERE a.run=r.id)))' : 'r.wall';
   const rows = s
     .statement(
-      `SELECT r.id,${wall} at,r.bestUs IS NOT NULL counts,${LAP_M.replace(/laps|distanceM/g, 'r.$&')} lapM,${RUN_ROW} FROM rally_runs r JOIN rally_events e ON e.id=r.eventId WHERE ${wall} IS NOT NULL AND r.simulated=0${w.sql}${o.after ? ` AND (${wall},r.id)<(?,?)` : ''}
+      `SELECT r.id,${wall} at,r.bestUs IS NOT NULL counts,coalesce(json_extract(r.result,'$.marks.M'),0) manual,${LAP_M.replace(/laps|distanceM/g, 'r.$&')} lapM,${RUN_ROW} FROM rally_runs r JOIN rally_events e ON e.id=r.eventId WHERE ${wall} IS NOT NULL AND r.simulated=0${w.sql}${o.after ? ` AND (${wall},r.id)<(?,?)` : ''}
        ORDER BY 2 DESC,r.id DESC LIMIT ?`
     )
     .all(...w.args, ...(o.after ? [o.after.wall, o.after.id] : []), limit + 1);
@@ -1065,8 +1068,9 @@ function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
     };
   return {
     // any: a row of SQLite with the columns of RUN_ROW -- prettier-ignore
-    runs: page.map(({ id, at: _at, ...r }: any) => ({
+    runs: page.map(({ id, at: _at, manual, ...r }: any) => ({
       ...runRow(r),
+      ...(manual ? { manual: true as const } : {}),
       counts: !!r.counts,
       lapM: r.lapM ?? lap(r.eventId, r.stage),
       ...(o.points ? { points: pointsOf(s, id, () => cfgOf(r.eventId, r.stage)) } : {}),

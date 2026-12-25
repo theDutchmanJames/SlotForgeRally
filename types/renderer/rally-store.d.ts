@@ -312,6 +312,8 @@ declare namespace SF {
     eventId: string;
     runId: string;
     setupName: string;
+    /** a time made by hand */
+    manual?: true;
     /** how many runs with a time */
     runs: number;
   }
@@ -345,6 +347,8 @@ declare namespace SF {
     conditions: string;
     /** in the run history: whether it can be a personal best */
     counts?: boolean;
+    /** a time made by hand: the rulebook can keep it out of the personal bests */
+    manual?: true;
     lapM?: number | null;
     /** every point it passed with its time from the start, when they were asked for (RallyRun.points) */
     points?: { key: string; cumUs: number }[];

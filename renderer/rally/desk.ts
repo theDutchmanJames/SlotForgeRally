@@ -318,8 +318,8 @@ const RallyDeskLib = (function (root: any) {
         p = host.placing(o),
         us = p?.us ?? o.stageUs ?? undefined;
       tell('finished', { us, ...(p ? { pos: p.pos, classPos: p.classPos, gapUs: p.gapUs ?? undefined } : {}) });
-      if (p && p.pos === 1) tell('fastestOnStage', { us });
-      else if (p && p.classPos === 1) tell('fastestInClass', { us });
+      if (p?.best === 'stage') tell('fastestOnStage', { us });
+      else if (p?.best === 'class') tell('fastestInClass', { us });
     }
     // over the max time: by the timer, the board's cut, or a crossing that was too late
     function timeUp(a: SF.RallyAttempt, us: number, by: string) {

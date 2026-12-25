@@ -295,6 +295,7 @@ const RallyRulebookLib = (function (root: any) {
     ['apart', 'Kept apart'],
     ['notKept', 'Not kept']
   ]);
+  bool('timing.manualRecords', 'A time made by hand can be a record', true);
   // Groups & rotation
   pick('groups.mode', 'Rotation', 'golf', [
     ['golf', 'Golf rotation'],
@@ -932,7 +933,8 @@ const RallyRulebookLib = (function (root: any) {
       say(
         `Times show to ${{ 1: '0.1', 2: '0.01', 3: '0.001' }[t.dp]} s, ${t.display === 'truncate' ? 'the rest is cut off' : 'rounded'}.`,
         t.totals === 'stored' ? 'Totals add up the stored times.' : 'Totals add up the times as shown.',
-        t.practiceRecords === 'notKept' && 'Practice times are not kept as records.'
+        t.practiceRecords === 'notKept' && 'Practice times are not kept as records.',
+        !t.manualRecords && 'A time made by hand is no record and no personal best.'
       )
     );
     // Groups & rotation

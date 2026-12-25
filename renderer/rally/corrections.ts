@@ -134,6 +134,7 @@ const RallyCorrectionsLib = (function (root: any) {
       measured: number | null = null,
       reason: string | undefined,
       M = false,
+      typed: true | undefined,
       edited = false;
     if (a && ended && timing) {
       if (timing.end === 'finished') {
@@ -156,7 +157,7 @@ const RallyCorrectionsLib = (function (root: any) {
         measured = (c.value as { us: number }).us;
         status = 'ok';
         reason = undefined;
-        if (c.kind === 'typeTime') M = true;
+        if (c.kind === 'typeTime') M = typed = true;
         else edited = true;
       } else if (c.kind === 'penalty' || c.kind === 'bonus') {
         const v = c.value as { us: number; label: string; source?: string };
@@ -205,7 +206,8 @@ const RallyCorrectionsLib = (function (root: any) {
         M: M && status === 'ok',
         R: !!a && active(run).some(c => c.kind === 'void' && c.attempt !== null && c.attempt < a.n),
         edited,
-        effects: counts && used.length > 0
+        effects: counts && used.length > 0,
+        ...(typed && status === 'ok' ? { typed } : {})
       },
       accepted: run.accepted,
       ...(reason ? { reason } : {}),

@@ -161,7 +161,9 @@ const MyPagesLib = (function (root: any) {
     const tr = (r: Row) => {
       const id = `${r.eventId}|${r.runId}`,
         d = then.get(r) ?? null,
-        state = F.isBad(r) ? 'bad run' : word[r.status || ''] || (r.counts ? '' : r.status ? 'jump start' : 'no time');
+        state = F.isBad(r)
+          ? 'bad run'
+          : word[r.status || ''] || (r.counts ? '' : r.manual ? 'timed by hand' : r.status ? 'jump start' : 'no time');
       const menu = K.menu(`Run of ${day(r.wall)} ${T.hm(r.wall)}`, r.context === 'practice' ? [K.btn('run-edit', 'Note and setup…', { id }), r.points?.length && r.status === 'ok' ? K.btn('run-ghost', 'Race it as the ghost', { id }) : '', K.btn(F.isBad(r) ? 'run-good' : 'run-bad', F.isBad(r) ? 'Not a bad run' : 'Mark as bad run', { id }), K.btn('run-del', 'Delete this run…', { id, cls: 'sm ru-del' })].filter(Boolean) : [K.btn('run-edit', 'Note and setup…', { id })]); // prettier-ignore
       return `<tr class="${r === pb ? 'pb-row' : ''}${state ? ' off' : ''}"><td>${day(r.wall)} <small>${T.hm(r.wall)}</small></td><td>${r.context === 'practice' ? nr.get(r) : `<span class="rq-tag">${esc(r.eventName)}</span>`}</td>${cols.map(s => `<td class="rq-n rh-mono${s.key === 'F' ? ' rq-strong' : ''}${s.key === 'F' && r === pb ? ' rh-best' : ''}">${s.key === 'F' ? (r.status === 'DNF' || r.shownUs === null ? '–' : time(r.shownUs)) : time(r.points?.find(p => p.key === s.key)?.cumUs)}</td>`).join('')}<td class="rq-n rh-mono ${state ? '' : tone(d)}">${state || (d === null ? 'first' : gap(d))}</td><td>${r.setupName ? `${dot(r.setupName)} ${esc(r.setupName)}` : '–'}</td><td class="ru-wrap">${esc(r.conditions)}</td><td class="ru-acts">${menu}</td></tr>`; // prettier-ignore
     };
