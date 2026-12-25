@@ -713,3 +713,37 @@ test('a start on track power without a relay on its own group of pins is said', 
   assert.match(say(1, 'standing', { power: true })[0], /^warn Its group of pins has no power relay/);
   await b.boards.closeAll();
 });
+
+test('a Mega with a 74HC595 chip: saved to the board, and a relay on the chain switches', async () => {
+  const p = port(A),
+    b = bench([p]);
+  await b.boards.kind.usePort(p.port, {});
+  await until(() => b.boards.layoutOf('board:A')?.slots[1].inputs.start, 'the pins');
+  const { layout, lost } = P.chips(b.boards.draftOf('board:A'), 1, 'mega');
+  assert.deepEqual(lost, []);
+  b.boards.edit('board:A', P.setRole(layout, 2, 'power', 'Q3'));
+  assert.ok(b.boards.changesOf('board:A').includes('The 74HC595 chain has 1 chip'));
+  assert.equal((await b.boards.save('board:A')).ok, true);
+  assert.deepEqual([p.sim.saved().options.sr, p.sim.saved().slots[1].outputs.power.pin], [1, 'Q3']);
+  b.boards.link('board:A').send('P 2 1');
+  await until(() => p.sim.slot(2).outputs.power, 'the relay on the chain');
+  await b.boards.closeAll();
+});
+
+test('more red lights or splits than a board has: said on its stage', async () => {
+  const p = port(A),
+    b = bench([p]);
+  await b.boards.kind.usePort(p.port, {});
+  await until(() => b.boards.layoutOf('board:A')?.slots[1].inputs.start, 'the pins');
+  const src = P.sourceFor(b.boards.layoutOf('board:A'), 2, 'board:A'),
+    say = (more: object, roles: Any[] = []) =>
+      Src.check({ ...STAGES[1], ...more }, { ...src, roles: [...src.roles, ...roles] }, { settings: b.settings, get: D.get })
+        .filter((x: Any) => x.code === 'board')
+        .map((x: Any) => x.level + ' ' + x.text);
+  assert.deepEqual(say({}), []);
+  assert.match(say({ overrides: { run: { lights: { reds: 8 } } } })[0], /^warn The rulebook counts 8 red lights, a Rally board has 5/);
+  assert.deepEqual(say({ overrides: { run: { startType: 'flying', lights: { reds: 8 } } } }), []);
+  assert.match(say({ splits: 5 })[0], /^warn A group of pins has 4 splits at most: for split 5 /);
+  assert.deepEqual(say({ splits: 5 }, [{ role: 'split5', device: 'board:A', input: 'A13' }]), [], 'a sensor of another group');
+  await b.boards.closeAll();
+});

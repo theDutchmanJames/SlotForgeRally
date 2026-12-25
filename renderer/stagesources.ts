@@ -210,14 +210,15 @@ const StageSourcesLib = (function (root: any) {
     }
 
     if (f) {
-      const start = o.startType || startOf(apply(s, src, f, get));
+      const cfg = cfgFor(apply(s, src, f, get)),
+        start = o.startType || cfg.run.startType;
       if (Facts.needsFlying(f, start) && !why(out))
         say('bad', 'needsFlying', `${Facts.the(f)} cannot run a ${START[start]}: this stage needs a flying start`);
       if (src.outputs?.lights && !f.lights) say('bad', 'noLights', `${Facts.the(f)} has no start lights`);
       if (src.outputs?.power && !f.power) say('bad', 'noPower', `${Facts.the(f)} cannot switch the power of a stage`);
       if (src.outputs?.marshal && !f.marshal) say('bad', 'noMarshal', `${Facts.the(f)} has no marshal button`);
       // (what only the device itself can tell: how its pins and its relays are divided)
-      for (const x of main?.issues?.(s, src, start) || []) say(x.level, 'board', x.text);
+      for (const x of main?.issues?.(s, src, { ...cfg, run: { ...cfg.run, startType: start } }) || []) say(x.level, 'board', x.text);
     }
     if (o.settings && o.stages) {
       const key = Keys.keyOf(s, o.settings),

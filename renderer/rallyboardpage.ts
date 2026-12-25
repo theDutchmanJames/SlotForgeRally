@@ -311,6 +311,12 @@ const RallyBoardPage = (() => {
       edit(RallyPins.ready(now, r.layout));
       return suggestPlaces();
     }
+    if (x.rbChips) {
+      const { layout, lost } = RallyPins.chips(B.draftOf(id), Number(x.rbChips), B.boardOf(id)),
+        what = lost.map(l => `${RallyLink.pinLabel(l.pin)}: ${B.slotName(id, l.slot)}, ${RallyPins.label(B.draftOf(id), l.slot, l.role).toLowerCase()}`); // prettier-ignore
+      if (what.length && !(await Dialog.confirm(`These lose their pin and need another one:\n\n${what.join('\n')}\n\nNothing goes to the board until you save.`, { title: '74HC595 chips', ok: 'Change the chips', cancel: 'Cancel' }))) return; // prettier-ignore
+      return edit(layout);
+    }
     if (has('print')) return print();
     if (has('finder')) {
       finder = !finder;

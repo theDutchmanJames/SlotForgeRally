@@ -59,7 +59,7 @@ const RallyPinsLib = (function (root: any) {
       if (lit.length) add(lit, lit.length === 1 ? 'Start light · red' : `Start lights · reds 1–${lit.length}`);
       if (s.outputs.green) add(['green'], 'Start lights · green');
     }
-    if (s.outputs.amber) add(['amber'], 'Start lights · amber');
+    if (s.outputs.amber) add(['amber'], 'Start lights · amber (never lit)');
     if (s.outputs.power) add(['power'], 'Power relay');
     if (s.outputs.beep) add(['beep'], 'Beeper');
     // (the relay before the marshal's button, as people wire it)
@@ -136,6 +136,14 @@ const RallyPinsLib = (function (root: any) {
         pin = at && isIn(at.role) ? to.slots[at.slot - 1]?.inputs[at.role]?.pin : undefined;
       return !at || slots.includes(at.slot) || !pin ? [] : [{ ...r, input: pin }];
     });
+  }
+
+  // A 74HC595 chain of so many chips. Its four wires take pins of the board, and an output needs a chip: what sat there loses its pin (lost: in words).
+  function chips(l: Layout, n: number, board: unknown): { layout: Layout; lost: { slot: number; role: Role; pin: string }[] } {
+    const layout = change(l, x => (x.options.sr = Math.max(0, Math.min(K.SR_MAX, n)))),
+      lost = [...used(l)].filter(([pin, at]) => problem(layout, pin, at.role, board)).map(([pin, at]) => ({ ...at, pin }));
+    for (const x of lost) freePin(layout, x.pin);
+    return { layout, lost };
   }
 
   // what differs from the board, one line each
@@ -332,7 +340,7 @@ const RallyPinsLib = (function (root: any) {
       return !!p && p !== x.pin;
     });
 
-  const api = { REDS, isIn, label, span, rows, used, chainOwns, free, problem, setRole, without, change, ready, changes, boardRole, stageRole, inputs, slotOf, slotsOf, follow, oneLane, sourceForLanes, sourceFor, outputsOf, findStart, nextRole, findHit, findAgain, findDone, findUse, findOther }; // prettier-ignore
+  const api = { REDS, isIn, label, span, rows, used, chainOwns, free, problem, setRole, without, change, ready, chips, changes, boardRole, stageRole, inputs, slotOf, slotsOf, follow, oneLane, sourceForLanes, sourceFor, outputsOf, findStart, nextRole, findHit, findAgain, findDone, findUse, findOther }; // prettier-ignore
   root.RallyPins = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

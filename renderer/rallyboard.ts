@@ -423,7 +423,7 @@ const RallyBoardLib = (function (root: any) {
         powerBack,
         outputState: stage => outputState(id, stage),
         testOutput: (stage, what) => testOutput(id, stage, what),
-        issues: (stage, src, startType) => issues(id, stage, src, startType)
+        issues: (stage, src, cfg) => issues(id, stage, src, cfg)
       };
       if (sim) Object.assign(it, { imaginary: true, walk: (stage: SF.RallyStage) => walk(id, stage) });
       return it;
@@ -535,12 +535,7 @@ const RallyBoardLib = (function (root: any) {
       }[Boards.cutOf(setup, cfg.run.maxTimeSec * 1e6).why];
     }
     // what is wrong, or worth a look, with a stage on this board
-    function issues(
-      id: string,
-      stage: SF.RallyStage,
-      src: SF.StageSource,
-      startType: SF.RallyCfg['run']['startType']
-    ): Pick<SF.StageIssue, 'level' | 'text'>[] {
+    function issues(id: string, stage: SF.RallyStage, src: SF.StageSource, cfg: SF.RallyStageCfg): Pick<SF.StageIssue, 'level' | 'text'>[] {
       const out: Pick<SF.StageIssue, 'level' | 'text'>[] = [],
         lay = layoutOf(id),
         at = lay && slotsFor(id, stage, src.roles, lay);
@@ -554,10 +549,16 @@ const RallyBoardLib = (function (root: any) {
         out.push({ level: 'bad', text: `The lights and the power of this group of pins belong to stage ${other.stage} ${other.name}: a group can have one stage` }); // prettier-ignore
       // (the relay of its own group: one of another stage does nothing here)
       const relay = [at.slot, at.lane2 || at.slot].every(n => Pins.outputsOf(lay, n).power);
-      if (startType === 'power' && (!relay || src.outputs?.power === false))
+      if (cfg.run.startType === 'power' && (!relay || src.outputs?.power === false))
         out.push({ level: 'warn', text: `The start is on track power, but nothing switches it: ${relay ? 'the power of this stage is not given to the board' : 'its group of pins has no power relay'}` }); // prettier-ignore
       else if (!relay && src.outputs?.power)
         out.push({ level: 'warn', text: 'Its group of pins has no power relay: the power stays on after max time and after the marshal' });
+      const reds = cfg.run.lights.reds;
+      if (cfg.run.startType === 'standing' && reds > Pins.REDS.length && src.outputs?.lights && Pins.outputsOf(lay, at.slot).lights)
+        out.push({ level: 'warn', text: `The rulebook counts ${reds} red lights, a Rally board has ${Pins.REDS.length}: the last one burns until the green, which comes at the right moment` }); // prettier-ignore
+      const more = Array.from({ length: stage.splits }, (_, i) => i + 1).filter(n => n > 4 && !src.roles.some(r => r.role === 'split' + n));
+      if (more.length)
+        out.push({ level: 'warn', text: `A group of pins has 4 splits at most: for split ${more.join(', ')} choose a sensor of another group, or it is not timed` }); // prettier-ignore
       if (src.roles.some(r => r.device !== id && isBoard(r.device) && r.role !== 'marshal'))
         out.push({ level: 'warn', text: 'The sensors are on two boards, each with its own clock: a time from one to the other can be a few thousandths of a second off' }); // prettier-ignore
       return out;

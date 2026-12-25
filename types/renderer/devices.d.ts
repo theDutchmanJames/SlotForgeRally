@@ -197,7 +197,7 @@ declare namespace SF {
     blackout?(input: string): number;
     setBlackout?(input: string, ms: number): Promise<unknown> | unknown;
     /** what is wrong, or worth a look, with a stage on this device that only the device itself can tell */
-    issues?(stage: RallyStage, src: StageSource, startType: RallyCfg['run']['startType']): Pick<StageIssue, 'level' | 'text'>[];
+    issues?(stage: RallyStage, src: StageSource, cfg: RallyStageCfg): Pick<StageIssue, 'level' | 'text'>[];
   }
   /** a kind of device as it registers itself (Devices.register) */
   interface DeviceKind {
