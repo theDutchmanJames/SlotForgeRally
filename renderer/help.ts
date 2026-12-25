@@ -3,6 +3,7 @@
 // tests/help.test.ts. Every page has an article (PAGE_LIST in helpview.ts).
 const Help = (() => {
   // the articles of the Rally board and its wiring, with drawings (rallywiring.ts)
+  const Limits = typeof module !== 'undefined' ? (require!('./stagelimits.js') as typeof StageLimitsLib) : StageLimits;
   const WIRING = (typeof module !== 'undefined' ? (require!('./rallywiring.js') as typeof RallyWiringLib) : RallyWiring).ARTICLES;
   // an article about one system has the colour of that system
   const SYSTEM_TONE = {
@@ -63,7 +64,7 @@ const Help = (() => {
             <li><b>A device does not answer.</b> The stage says so. Its key (<b>F1 to F5</b>) times it until the device is back: press when the car crosses each sensor. A board that had the start lights: <b>Space</b> starts them on the screen. When it stops during the lights, the car goes back to ready and you start again. Or type a stopwatch time with <b>T</b>. Check the cable; a known device connects by itself.</li>
             <li><b>A wrong time.</b> Click the run and choose <b>Edit time</b>, a penalty, or <b>Void · re-run</b>. Give the reason. The old time stays in the audit trail.</li>
             <li><b>The wrong car was called.</b> Before it starts: <b>Shift+C</b> and pick the right one; the first car is next again. After its run: give it a re-run.</li>
-            <li><b>Danger on the track.</b> <b>Shift+Esc</b> stops the hall: every stage loses its power and every countdown stops. Also keep a real switch in the track supply within reach.</li>
+            <li><b>Danger on the track.</b> <b>Shift+Esc</b> stops the hall: every countdown stops, and a stage with a relay loses its power. Other stages still have power: take the cars off by hand. Always keep a real switch in the track supply within reach.</li>
             <li><b>The app or the computer stopped.</b> Start it and press <b>Resume the rally</b> on Home. Every accepted time is there. The car that was running shows <b>call it again</b>: press <b>C</b>, or type its stopwatch time with <b>T</b>.</li>
             <li><b>The power fails.</b> Go on with stopwatches and paper time cards. Later: <b>Tools → Paper time cards</b>.</li>
             <li><b>A tie.</b> The rulebook decides: the best time on stage 1, else they share the place. <b>Final check</b> shows both.</li>
@@ -354,7 +355,7 @@ const Help = (() => {
           note: 'The fastest run per stage and class',
           body: `<ul>
             <li>One table: a row for every stage, a column for every class, and one for <b>Overall</b>. Click a time to see how the record fell, and the best time of every car.</li>
-            <li>The first accepted run on a stage is its first record. The time that was driven counts, without penalties. A max time and a run with a jump start never count.</li>
+            <li>The first accepted run on a stage is its first record. The time that was driven counts, without penalties. A max time and a run with a jump start never count. A time by hand counts, with an <b>M</b>, unless the rulebook says no.</li>
             <li>Another number of laps, type or start has records of its own.</li>
             <li><b>Tonight’s</b> shows only the stages of the open rally. Practice bests are kept apart from the records.</li>
             <li>Rallies on the virtual hall never set a record.</li>
@@ -399,7 +400,7 @@ const Help = (() => {
             <li>Each stage has a <b>desk</b>: the car, the clock, the next car, and ten buttons. The lit button is the next thing to do. A button you cannot use now is dimmed.</li>
             <li>One desk has the keys. Choose it with a click or <b>Ctrl+1</b> to <b>Ctrl+5</b>. <b>All stages</b> shows them together; the number of a stage shows it large.</li>
             <li><b>Next slot</b> sends the groups to their next stage. A group that is not done stays where it is, and the next group waits for it.</li>
-            <li><b>Announce</b> reads out the standings. <b>Run screen</b> fills the screen with the stages, for a guest or a second monitor. For a TV of its own, use <b>Live Screens</b>. <b>Hall stop</b> takes the power off every stage.</li>
+            <li><b>Announce</b> reads out the standings. <b>Run screen</b> fills the screen with the stages, for a guest or a second monitor. For a TV of its own, use <b>Live Screens</b>. <b>Hall stop</b> stops every stage, and takes the power off those with a relay.</li>
             <li><b>Tools</b> has the rest: call another car, paper time cards, close a stage, results, the final check, the audit trail, the whole rotation, the voice, and <b>Close this rally</b>.</li>
             <li>You can open other pages while the rally runs. The <b>Hall Control</b> tab and the strip on top bring you back.</li>
           </ul>`
@@ -415,8 +416,8 @@ const Help = (() => {
             <li><b>Jump start</b>: the desk stops the car and waits for <b>Restart</b>. Next time it is a penalty.</li><li>Is the car put back after an early start? When it then crosses the line just after the green, sooner than any lap, that is its start and not a lap. The desk says so. Not right? Say <b>It was a lap</b> on the desk.</li>
             <li><b>Running</b>: the clock, the splits, the gap to the best, and the seconds to the max time. <b>Max time</b> (B) is for a breakdown. <b>Note</b> (M) keeps what the marshal saw.</li>
             <li><b>Finished</b>: the time shows as provisional. <b>Accept</b> (Enter) makes it count. <b>Next car</b> (N) accepts it and calls the next.</li>
-            <li><b>Stopped by the marshal</b>: the power is off, the clock goes on. <b>Continue</b>, or give a <b>Re-run</b> with a reason.</li>
-            <li>When every run of a stage is done: <b>Tools → Close this stage</b>. Its power goes off. <b>Reopen this stage</b> is in the same place.</li>
+            <li><b>Stopped by the marshal</b>: the clock goes on. The power is off only when a relay switches this stage; the desk says which. <b>Continue</b>, or give a <b>Re-run</b> with a reason.</li>
+            <li>When every run of a stage is done: <b>Tools → Close this stage</b>. With a relay its power goes off. <b>Reopen this stage</b> is in the same place.</li>
           </ul>`
         },
         {
@@ -466,7 +467,7 @@ const Help = (() => {
           body: `<ul>
             <li>Open them with <b>Tools → Results</b> in Hall Control. An old rally: <b>Database → Rally results</b>. Everything is <b>Provisional</b> until the final check.</li>
             <li><b>Standings</b>: overall, per class or per group. While groups have driven different stages, only the stages they all have are compared.</li>
-            <li><b>Stage matrix</b>: every car and every stage in one table. <b>MT</b> is a max time, <b>M</b> a typed time, <b>R</b> a re-run.</li>
+            <li><b>Stage matrix</b>: every car and every stage in one table. <b>MT</b> is a max time, <b>M</b> a time by hand (a key or a stopwatch), <b>R</b> a re-run.</li>
             <li><b>Stage results</b>: one stage, with the splits. Click a time to see the run, and to correct it. <b>Show on Screen 2</b> puts these results on a live screen, until you take them off. A finish may still jump in there.</li>
             <li><b>Side awards</b>: best junior, best ready-to-run car, and the others your rulebook has on.</li>
             <li><b>Championship</b>: the points after this round.</li>
@@ -818,7 +819,7 @@ const Help = (() => {
             <li><b>Timing Desk</b> (App Settings, Timing Hardware): a card per stage with what times it, a live light per sensor, the last crossing and its backup key. Click the source to change it. A problem is said on the card, with the button that puts it right.</li>
             <li><b>Devices</b> work <b>at the same time</b>, and a known one connects by itself. <b>Add a device</b> asks what it is and which port it is on.</li>
             <li><b>Sensor test</b>: walk a car through a stage. Every sensor lights in turn, with the time between them; double pulses and swapped sensors are named. Reed switches do not work: rally cars have no magnets.</li>
-            <li>A lane of a <b>DS</b> or <b>Trackmate</b> can be the lap line of a lap-loop stage with a <b>flying start</b>: no start lights, no power per stage, no point-to-point. Set it on the page of the device, <b>Lanes and stages</b>.</li>
+            <li>A lane of a <b>DS</b> can be the lap line of a lap-loop stage. A sensor of a <b>Trackmate</b> can be a lap line, a start, a split or a finish. Both only with a <b>flying start</b>: no start lights, no power per stage. Set it on the page of the device, <b>Lanes and stages</b>.</li>
             <li><b>Keyboard backup</b>: F1 to F5 for stages 1 to 5. One key is every sensor of its stage in turn; it counts while the source fails, always, or never.</li>
             <li><b>Virtual hall</b>: imaginary cars on any stage, to try a rally night without hardware. A rally with even one stage on it never counts for a championship, a record or a personal best.</li>
           </ul>`
@@ -826,14 +827,26 @@ const Help = (() => {
         {
           id: 'hardware',
           title: 'Trackmate and DS Electronics',
-          note: 'A lane as the lap line of a stage',
+          note: 'Stages with a flying start from a lap counter',
           body: `<ul>
-            <li>A lane of a <b>Trackmate</b> or <b>DS Electronics</b> box can time a <b>lap-loop</b> stage with a <b>flying start</b>. It has no start lights, no power per stage and no start and finish beams: use a Rally board for those.</li>
+            <li>A lane of a <b>DS Electronics</b> box can time a <b>lap-loop</b> stage with a <b>flying start</b>. The sensors of a <b>Trackmate</b> can also time a stage from a start to a finish, with splits. Neither has start lights or power per stage: use a Rally board for those.</li>
             <li><b>App Settings → Timing Hardware → Devices → Add a device</b>: choose the box and the port it is on. After that it connects by itself.</li>
             <li>Then say which lane is which stage, on the page of the device under <b>Lanes and stages</b>.</li>
-            <li>The DS models are DS-030, DS-200, DS-200b, DS-300 and DS-300 RC. Check the speed and the other <b>serial settings</b> when nothing comes in. The DS-0045 can only be recorded, not used for timing.</li>
+            <li>The DS models are DS-030, DS-200, DS-200b, DS-300 and DS-300 RC. Check the speed and the other <b>serial settings</b> when nothing comes in. The DS-0045 can only be recorded, not used for timing. No DS has been tried on a real box in a rally yet: test yours first.</li>
             <li>Rally cars have no magnets, so reed switches do not see them.</li>
             <li>Only one program can use a port at a time. Close other timing software first.</li>
+          </ul>`
+        },
+        {
+          id: 'timingtable',
+          title: 'What works on which timing hardware',
+          note: 'A table: board, DS, Trackmate and keyboard',
+          body: `${Limits.tableHtml()}<ul>
+            <li><b>No relay:</b> the track always has power. At max time, after a jump start and at a hall stop, take the car off by hand.</li>
+            <li>The <b>DS</b> has never been tried on a real box in a rally. Test yours before the night, and keep the backup keys ready: a quiet DS looks the same as a dead one.</li>
+            <li>A DS has one timing bridge for all its lanes, and that is only a lap line. Two stages on one DS must both pass under it.</li>
+            <li>A time from a key is as exact as your finger, and has the mark <b>M</b>. Your rulebook says whether it can be a record.</li>
+            <li><b>What your timing does not do</b>, for your own stages: at the bottom of the <b>Timing Desk</b>, and in the check of a rally in <b>Rally Setup</b>.</li>
           </ul>`
         },
         ...WIRING,
