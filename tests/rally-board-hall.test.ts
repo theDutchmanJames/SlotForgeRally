@@ -251,6 +251,41 @@ test('the tolerance of the rulebook: the engine judges the jump, and stops the b
   t.clean();
 });
 
+test('a jump that has to start again, in a rulebook that leaves the power on: it never goes off, and the lights still stop', () => {
+  // (toleranceMs: the engine judges the jump instead of the board)
+  for (const mode of ['always', 'countdown', 'green'])
+    for (const [early, toleranceMs] of [
+      [0.13, 0],
+      [0.002, 0],
+      [0.3, 100]
+    ]) {
+      const t = rig({
+          run: { jump: { mode: 'restart', restarts: 1, penaltySec: 5, toleranceMs }, power: { mode, cutAt: 'maxOnly', cutOnJump: false, boardMaxCut: true } } // prettier-ignore
+        }),
+        what = `${mode}, ${early} s early`,
+        on = mode !== 'green';
+      t.call(2, 7);
+      t.press(2, 'start');
+      t.wait(0.1);
+      t.drive(2, [['start', -early]]);
+      let off = 0;
+      for (let i = 0; i < 70; i++) {
+        t.wait(0.1);
+        if (!t.slot(2).outputs.power) off++;
+      }
+      assert.equal(t.state(2), 'JumpStart', what);
+      assert.deepEqual([t.slot(2).state, t.slot(2).lights, t.slot(2).outputs.power], ['f', 'S', on], what);
+      if (on) assert.equal(off, 0, what);
+      t.press(2, 'restartJump');
+      t.wait(0.1);
+      assert.deepEqual([t.slot(2).state, t.slot(2).outputs.power], ['c', on], what);
+      t.drive(2, P2P);
+      t.wait(33);
+      near(t.time(2, 7), 26.31 * SEC, 5, what);
+      t.clean();
+    }
+});
+
 test('a jump with the power left on by the rulebook: the board has it on again for the restart', () => {
   const t = rig({ run: { power: { mode: 'always', cutAt: 'maxOnly', cutOnJump: false, boardMaxCut: true } } });
   t.call(2, 7);

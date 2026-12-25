@@ -207,6 +207,8 @@ declare namespace SF {
     boardLights?: boolean;
     /** leaving this long before the go is no jump: the board cannot know that, so the engine judges */
     jumpToleranceMs?: number;
+    /** false: the power stays on after a jump start that has to start again */
+    cutOnJump?: boolean;
     /** the rulebook lets a marshal press pass: a power that the board cut for it comes back */
     ignoreMarshal?: boolean;
     /** a beam of the stage is not where the board looks for it (another role, another slot, another board): the engine ends the run, not the board */

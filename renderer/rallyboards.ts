@@ -99,7 +99,9 @@ const RallyBoardsLib = (function (root: any) {
       reds: Math.min(5, reds),
       stepMs: intervalMs,
       holdMs: delayMs + Math.max(0, reds - 5) * intervalMs,
-      jump: s.jumpToleranceMs || s.startElsewhere ? '-' : c.onJump === 'abort' ? 'a' : 'r',
+      // (a board that stops the countdown by itself always cuts the power with it. When the rulebook leaves the power on, the board only reports the jump, and
+      // sync() stops its lights)
+      jump: s.jumpToleranceMs || s.startElsewhere ? '-' : c.onJump === 'abort' && s.cutOnJump !== false ? 'a' : 'r',
       // (a beam that counts when it clears: the car stands on it)
       jumpEdge: start && start.edge === 'c' ? 'c' : 'b',
       power: s.power === 'always' ? '-' : s.power === 'green' ? 'g' : 'n'
@@ -121,6 +123,7 @@ const RallyBoardsLib = (function (root: any) {
       power: run.power.mode,
       boardLights: s.lightsBy === 'board',
       jumpToleranceMs: run.jump.toleranceMs,
+      cutOnJump: run.power.cutOnJump,
       ignoreMarshal: run.marshalButton === 'ignore',
       parallel: s.type === 'crossover' && s.crossoverMode === 'parallel'
     };
@@ -537,7 +540,7 @@ const RallyBoardsLib = (function (root: any) {
       a.jumped = true;
       if (a.abort) {
         x.app = null;
-        u.link.send(K.C.power(e.slot, false));
+        if (setups.get(stage)?.cutOnJump !== false) u.link.send(K.C.power(e.slot, false));
         u.link.send(K.C.lights(e.slot, 'S'));
       }
       const lane = laneOf(stage, e.slot);
@@ -669,9 +672,21 @@ const RallyBoardsLib = (function (root: any) {
       if (desk.state === 'JumpStart' && (x.app || (['countdown', 'running'].includes(x.phase) && !x.jumpStops))) {
         x.app = null;
         x.phase = 'idle';
-        x.lit = x.off = true;
-        if (x.power) x.power = false;
-        put(K.C.abort(slot));
+        x.lit = true;
+        if (setups.get(stage)?.cutOnJump === false) {
+          // (ABORT cuts the power; STOP leaves it, and puts the lamps out)
+          put(K.C.stop(slot));
+          put(K.C.lights(slot, 'S'));
+          // (a jump just before the green: the board may have switched on already, while the engine did not)
+          if (!wanted.get(wantKey(stage, lane)) && x.power !== null) {
+            x.power = false;
+            put(K.C.power(slot, false));
+          }
+        } else {
+          x.off = true;
+          if (x.power) x.power = false;
+          put(K.C.abort(slot));
+        }
       }
       // (after max time the board's own timer may go on: its cut is told as well)
       if (['Finished', 'Idle', 'CarCalled', 'Practice', 'Void', 'Closed'].includes(desk.state)) {
