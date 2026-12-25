@@ -102,7 +102,7 @@ const RulebookWordsLib = (function (root: any) {
   const HINTS: Record<string, string> = {
     'show.layout': 'The layout a new live screen beside a stage starts with. Screens a rally already has stay as they are.',
     'show.audioSet': 'The voice and the calls of the hall and of practice. When it is not on a computer, the set of that computer speaks.',
-    'run.startType': 'A stage can have its own, such as a flying start. A lap counter without start sensors always has a flying start.',
+    'run.startType': 'A stage can have its own, such as a flying start.',
     'run.practice.mode': 'Practice is shown but never counted.',
     'run.maxTimeSec': 'The run stops and is recorded as max time.',
     'run.restartsAllowed': 'Given by the Director with a reason; logged.',

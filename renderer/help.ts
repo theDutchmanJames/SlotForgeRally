@@ -819,7 +819,7 @@ const Help = (() => {
             <li><b>Timing Desk</b> (App Settings, Timing Hardware): a card per stage with what times it, a live light per sensor, the last crossing and its backup key. Click the source to change it. A problem is said on the card, with the button that puts it right.</li>
             <li><b>Devices</b> work <b>at the same time</b>, and a known one connects by itself. <b>Add a device</b> asks what it is and which port it is on.</li>
             <li><b>Sensor test</b>: walk a car through a stage. Every sensor lights in turn, with the time between them; double pulses and swapped sensors are named. Reed switches do not work: rally cars have no magnets.</li>
-            <li>A lane of a <b>DS</b> can be the lap line of a lap-loop stage. A sensor of a <b>Trackmate</b> can be a lap line, a start, a split or a finish. Both only with a <b>flying start</b>: no start lights, no power per stage. Set it on the page of the device, <b>Lanes and stages</b>.</li>
+            <li>A lane of a <b>DS</b> can be the lap line of a lap-loop stage. A sensor of a <b>Trackmate</b> can be a lap line, a start, a split or a finish. Neither has start lights or power per stage: the lights count down on the screen, and the car waits before the sensor. Set it on the page of the device, <b>Lanes and stages</b>.</li>
             <li><b>Keyboard backup</b>: F1 to F5 for stages 1 to 5. One key is every sensor of its stage in turn; it counts while the source fails, always, or never.</li>
             <li><b>Virtual hall</b>: imaginary cars on any stage, to try a rally night without hardware. A rally with even one stage on it never counts for a championship, a record or a personal best.</li>
           </ul>`
@@ -827,9 +827,10 @@ const Help = (() => {
         {
           id: 'hardware',
           title: 'Trackmate and DS Electronics',
-          note: 'Stages with a flying start from a lap counter',
+          note: 'Stages timed by a lap counter',
           body: `<ul>
-            <li>A lane of a <b>DS Electronics</b> box can time a <b>lap-loop</b> stage with a <b>flying start</b>. The sensors of a <b>Trackmate</b> can also time a stage from a start to a finish, with splits. Neither has start lights or power per stage: use a Rally board for those.</li>
+            <li>A lane of a <b>DS Electronics</b> box can time a <b>lap-loop</b> stage. The sensors of a <b>Trackmate</b> can also time a stage from a start to a finish, with splits. Neither has start lights or power per stage: use a Rally board for those.</li>
+            <li><b>Standing start</b>: the lights count down on the screen and the car waits just before the sensor. Its first crossing is the start; before green it is a jump start. A <b>flying start</b> is a choice per stage.</li>
             <li><b>App Settings → Timing Hardware → Devices → Add a device</b>: choose the box and the port it is on. After that it connects by itself.</li>
             <li>Then say which lane is which stage, on the page of the device under <b>Lanes and stages</b>.</li>
             <li>The DS models are DS-030, DS-200, DS-200b, DS-300 and DS-300 RC. Check the speed and the other <b>serial settings</b> when nothing comes in. The DS-0045 can only be recorded, not used for timing. No DS has been tried on a real box in a rally yet: test yours first.</li>

@@ -61,7 +61,16 @@ test('the rules that do nothing on a stage follow from the facts, and only rules
   assert.deepEqual(ids(view(1, 'board', { outputs: { lights: true, marshal: true } })), ['power']);
   assert.deepEqual(ids(view(1, 'keyboard')), ['power', 'lights', 'jump', 'marshal']);
   assert.deepEqual(ids(view(1, null)), ids(view(1, 'keyboard')), 'nothing times it: by hand');
-  assert.deepEqual(ids(view(1, 'ds', { start: 'flying', flying: true })), ['start', 'power', 'marshal']);
+  assert.deepEqual(ids(view(1, 'ds', { start: 'flying', flying: true, device: { facts: { ...DF.of('ds'), starts: ['flying'] } } })), [
+    'start',
+    'power',
+    'marshal'
+  ]);
+  assert.deepEqual(
+    ids(view(1, 'ds', { start: 'flying', flying: true, device: { facts: { ...DF.of('ds'), starts: ['standing', 'flying'] } } })),
+    ['power', 'marshal'],
+    'chosen: no limit'
+  );
   assert.deepEqual(ids(view(1, 'ds', { start: 'flying' })), ['power', 'marshal'], 'a stage with a flying start of its own');
   assert.deepEqual(ids(view(1, 'ds', { start: 'flying' }), cfgOf(), { splits: 2 }), ['power', 'marshal', 'splits']);
   const off = cfgOf({

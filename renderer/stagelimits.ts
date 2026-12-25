@@ -67,7 +67,8 @@ const StageLimitsLib = (function (root: any) {
       out: Limit[] = [];
     if (f.virtual) return out;
     const say = (id: Limit['id'], title: string, text: string) => void out.push({ id, title, text });
-    if (v.source?.flying) say('start', 'Start type', `${F().the(f)} cannot do the start of the rulebook. Every car has a flying start: no start lights, and no jump start.`); // prettier-ignore
+    // (a flying start can also be a choice: only a device that has no other start is a limit)
+    if (v.source?.flying && !c.standing) say('start', 'Start type', `${F().the(f)} cannot do the start of the rulebook. Every car has a flying start: no start lights, and no jump start.`); // prettier-ignore
     if (!relay(v)) {
       say('power', 'Track power', 'No relay switches it: it stays on, also at max time and at a hall stop. Take the car off by hand.');
       if (start === 'power') say('start', 'Start on track power', 'No relay switches the power: the clock starts when you press Start.');
