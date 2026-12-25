@@ -580,6 +580,8 @@ declare namespace SF {
     flags?: string[];
     /** the start it was driven with, when its stage has another one since (hall.setStage) */
     startType?: RallyCfg['run']['startType'];
+    /** ... and the splits it was timed with */
+    splits?: number;
     /** said by hand (a correction): the first crossing of the start line after an early one, or a late one, is the start, or a lap */
     early?: 'start' | 'lap';
     /** the same, said on the desk before the run was accepted (a correction goes first) */
@@ -800,7 +802,7 @@ declare namespace SF {
     nth?: number;
     ledTo?: 'restart' | 'penalty' | 'note';
     /** marshalStop: what was stopped (not given: the run) */
-    stopped?: 'start' | 'practice';
+    stopped?: 'start' | 'practice' | 'ready';
     /** jumpStart: the seconds it costs */
     sec?: number;
     lateOffer?: boolean;
@@ -846,6 +848,8 @@ declare namespace SF {
     power: boolean | null;
     /** the power is on for the desk, but the board switched it off by itself (its safe state, a restart) */
     powerLost?: boolean;
+    /** ... and it was the marshal: a board that comes back does not give it again by itself */
+    powerStopped?: true;
     nowUs: number;
     /** the wall clock at 0 µs of the app clock */
     wallAt0: number;

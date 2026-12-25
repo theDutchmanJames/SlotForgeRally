@@ -103,7 +103,7 @@ const HomeFactsLib = (function (root: any) {
   function beat(sc: Scene, stage: number, cls: string | null = null): Beat {
     const s = sc.event.stages.find(x => x.stage === stage)!,
       record = (sc.records[stage] || []).find(r => r.classId === cls) || null,
-      rows = sc.rows(stage).filter(r => r.status === 'ok' && r.us !== null && (!cls || r.classId === cls)),
+      rows = sc.rows(stage).filter(r => r.status === 'ok' && r.us !== null && St.canBest(r, sc.cfg) && (!cls || r.classId === cls)),
       top = rows.length ? rows.reduce((a, b) => (b.us! < a.us! ? b : a)) : null;
     return {
       stage: s,
@@ -116,7 +116,8 @@ const HomeFactsLib = (function (root: any) {
   function overview(sc: Scene, stage: number) {
     const rows = sc.rows(stage).filter(r => r.status !== null && r.result.status !== null && !['DNS', 'WD'].includes(r.status)),
       ok = rows.filter(r => r.status === 'ok' && r.us !== null).map(r => r.us!),
-      best = ok.length ? Math.min(...ok) : null,
+      can = rows.filter(r => r.status === 'ok' && r.us !== null && St.canBest(r, sc.cfg)).map(r => r.us!),
+      best = can.length ? Math.min(...can) : null,
       average = ok.length ? Math.round(ok.reduce((a, b) => a + b, 0) / ok.length) : null,
       record = (sc.records[stage] || []).find(r => r.classId === null)?.us ?? null,
       to = record ?? best;

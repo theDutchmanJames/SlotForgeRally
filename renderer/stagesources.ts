@@ -421,8 +421,8 @@ const StageSourcesLib = (function (root: any) {
       get: Find = D.get,
       { cfgOf, ...rest } = o,
       last = new Map<number, number>(),
-      waits = new Map<number, number>(), // the stages that wait for a crossing of a box that says nothing in between: since when
-      asked = new Set<number>(); // and the ones the desk was asked about
+      // the desks (stage/lane) that wait for a crossing of a box that says nothing in between: since when, and whether the desk was asked about it
+      waits = new Map<string, { stage: number; lane: number | undefined; us: number; attempt: number | null; asked: boolean }>();
     const hear: SF.DeviceSink = {
       ...sink,
       nowUs: () => sink.nowUs(),
@@ -430,10 +430,12 @@ const StageSourcesLib = (function (root: any) {
       status: s => sink.status(s),
       crossing(c) {
         if (c.role !== 'marshal') last.set(c.stage, c.tUs);
-        if (c.role !== 'marshal' && c.source !== Keys.ID && waits.has(c.stage)) {
-          waits.set(c.stage, c.tUs);
-          asked.delete(c.stage);
-        }
+        if (c.role !== 'marshal' && c.source !== Keys.ID)
+          for (const w of waits.values())
+            if (w.stage === c.stage && (!c.lane || !w.lane || w.lane === c.lane)) {
+              w.us = c.tUs;
+              w.asked = false;
+            }
         sink.crossing(c);
       }
     };
@@ -459,7 +461,7 @@ const StageSourcesLib = (function (root: any) {
     // Nobody can tell a dead DS from one that no car passes. After a while without a crossing in a run the desk asks, and the key of the stage counts too
     // (a crossing that does come within a moment of the press is the same one: keyboardMergeMs).
     const DOUBT_US = 30e6;
-    const doubt = (n: number, nowUs = sink.nowUs()) => waits.has(n) && nowUs - waits.get(n)! >= DOUBT_US;
+    const doubt = (n: number, nowUs = sink.nowUs()) => [...waits.values()].some(w => w.stage === n && nowUs - w.us >= DOUBT_US);
     const hears = (n: number, src: SF.StageSource | null) => answers(src, get) && !doubt(n);
     // the backup keys: a press of a stage's key while its source does not answer (or always)
     const hall = D.toHall(sink),
@@ -509,26 +511,28 @@ const StageSourcesLib = (function (root: any) {
         made[i].bound?.off();
         made[i] = wire(list.find(s => s.stage === n)!);
         last.delete(n);
-        waits.delete(n);
+        for (const [id, w] of waits) if (w.stage === n) waits.delete(id);
       },
       command(c: SF.RallyDeskCommand, nowUs: number) {
-        if (c.cmd === 'arm' && get(at(c.stage)?.src?.device || '')?.facts.mute) {
-          waits.set(c.stage, nowUs);
-          asked.delete(c.stage);
-        } else if (c.cmd === 'disarm') waits.delete(c.stage);
         at(c.stage)?.bound?.command(c, nowUs);
       },
       desk(d: SF.DeviceDeskHint) {
-        if (d.state !== 'Ready' && d.state !== 'Running') waits.delete(d.stage);
-        at(d.stage)?.bound?.desk?.(d);
+        // (a crossing is due: the car drives, or it comes to the line for a flying start. A new attempt counts from its own beginning.)
+        const m = at(d.stage),
+          id = d.stage + '/' + (d.lane || ''),
+          due = !d.held && (d.state === 'Running' || (d.state === 'Ready' && startOf(m?.stage || list[0]) === 'flying'));
+        if (!due || !get(m?.src?.device || '')?.facts.mute) waits.delete(id);
+        else if (waits.get(id)?.attempt !== d.attempt)
+          waits.set(id, { stage: d.stage, lane: d.lane, us: sink.nowUs(), attempt: d.attempt, asked: false });
+        m?.bound?.desk?.(d);
       },
       tick(nowUs: number) {
-        for (const n of waits.keys())
-          if (doubt(n, nowUs) && !asked.has(n)) {
-            asked.add(n);
-            const src = at(n)!.src!,
-              key = Keys.keyOf(at(n)!.stage, settings());
-            sink.notice?.({ stage: n, device: src.device, kind: 'box', text: `${get(src.device)?.name || 'The box'} gave no crossing for ${DOUBT_US / 1e6} seconds. Is it still running?${key && settings().backupKeys !== 'never' ? ` ${key} counts too now.` : ''}` }); // prettier-ignore
+        for (const w of waits.values())
+          if (nowUs - w.us >= DOUBT_US && !w.asked) {
+            w.asked = true;
+            const src = at(w.stage)!.src!,
+              key = Keys.keyOf(at(w.stage)!.stage, settings());
+            sink.notice?.({ stage: w.stage, device: src.device, kind: 'box', text: `${get(src.device)?.name || 'The box'} gave no crossing${w.lane ? ` on lane ${w.lane}` : ''} for ${DOUBT_US / 1e6} seconds. Is it still running?${key && settings().backupKeys !== 'never' ? ` ${key} counts too now.` : ''}` }); // prettier-ignore
           }
         for (const m of made) m.bound?.tick?.(nowUs);
       },

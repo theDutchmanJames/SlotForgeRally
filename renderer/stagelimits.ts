@@ -15,6 +15,7 @@ const StageLimitsLib = (function (root: any) {
   // (asked when it is used: the Help and the hall load before the devices)
   const F = (): typeof DeviceFactsLib => (node ? require!('./devicefacts.js') : root.DeviceFacts);
   type Facts = SF.DeviceFacts;
+  const startOf = (s: SF.RallyStage) => ((node ? require!('./stagesources.js') : root.StageSources) as typeof StageSourcesLib).startOf(s);
   type View = Pick<SF.StageHardware, 'stage' | 'startType' | 'source' | 'device'>;
   type Rules = Pick<SF.RallyCfg, 'run' | 'timing'>;
   interface Limit {
@@ -50,6 +51,7 @@ const StageLimitsLib = (function (root: any) {
   const pins = new Map<string, boolean>();
   function relay(v: Pick<View, 'stage' | 'source' | 'device'>): boolean {
     const d = v.device;
+    if (d?.facts.virtual) return true;
     if (!v.source?.outputs?.power || !d?.facts.power) return false;
     if (!d.outputState) return true;
     const key = `${d.id}|${v.stage.id}`;
@@ -58,17 +60,21 @@ const StageLimitsLib = (function (root: any) {
   }
 
   /** raw: the stage as it was made, when its timing source changed it (its splits) */
-  function of(v: View, cfg: Rules, raw: Pick<SF.RallyStage, 'splits'> = v.stage): Limit[] {
+  function of(v: View, cfg: Rules, raw: Pick<SF.RallyStage, 'splits'> & Partial<SF.RallyStage> = v.stage): Limit[] {
     if (v.source && !v.device) return []; // (its device is gone: that is said already)
     const f = v.device?.facts || F().of('keyboard'),
       c = can(f),
       { run } = cfg,
       start = v.startType,
+      own = v.source?.flying && raw !== v.stage && raw.overrides ? startOf(raw as SF.RallyStage) : null,
       out: Limit[] = [];
     if (f.virtual) return out;
     const say = (id: Limit['id'], title: string, text: string) => void out.push({ id, title, text });
-    // (a flying start can also be a choice: only a device that has no other start is a limit)
-    if (v.source?.flying && !c.standing) say('start', 'Start type', `${F().the(f)} cannot do the start of the rulebook. Every car has a flying start: no start lights, and no jump start.`); // prettier-ignore
+    // (a flying start only while this times it: the device can do no other, or it is a choice, also one that an older version made for every lap counter)
+    if (v.source?.flying)
+      say('start', 'Start type', own && F().needsFlying(f, own)
+          ? `${F().the(f)} cannot do the start of the rulebook. Every car has a flying start: no start lights, and no jump start.`
+          : `It is set to a flying start while ${f.unit} times it: no start lights, and no jump start. For a standing start, take the tick off at "What times this stage".`); // prettier-ignore
     if (!relay(v)) {
       say('power', 'Track power', 'No relay switches it: it stays on, also at max time and at a hall stop. Take the car off by hand.');
       if (start === 'power') say('start', 'Start on track power', 'No relay switches the power: the clock starts when you press Start.');
@@ -112,7 +118,7 @@ const StageLimitsLib = (function (root: any) {
   function lines(
     views: readonly View[],
     cfgOf: (v: View) => Rules,
-    raws: readonly Pick<SF.RallyStage, 'id' | 'stage' | 'splits'>[] = []
+    raws: readonly (Pick<SF.RallyStage, 'id' | 'stage' | 'splits'> & Partial<SF.RallyStage>)[] = []
   ): { title: string; text: string }[] {
     const all = together(
       views.map(v => ({

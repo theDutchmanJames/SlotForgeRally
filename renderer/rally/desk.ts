@@ -145,6 +145,7 @@ const RallyDeskLib = (function (root: any) {
       if (d.power === on && !(on && d.powerLost && !alone)) return;
       d.power = on;
       delete d.powerLost;
+      delete d.powerStopped;
       send({ cmd: 'power', on });
     };
     // the lights of this countdown are on the board (onScreen: the board did not answer when it was started, so the app counts down)
@@ -469,9 +470,11 @@ const RallyDeskLib = (function (root: any) {
         a.raw.push(c);
         return stopStart(c.tUs, true);
       }
-      if (d.state === 'Practice' && !ignore && !d.powerLost) {
+      // (every press is said: nobody may think that it was not heard)
+      const rolls = d.state === 'Ready' && !!d.power; // it has power, or is on its way to the line of a flying start
+      if ((d.state === 'Practice' || rolls) && !ignore) {
         stopPower();
-        tell('marshalStop', { stopped: 'practice' });
+        tell('marshalStop', { stopped: rolls ? 'ready' : 'practice' });
       }
       if (d.state !== 'Running' || !a) return stray(c);
       a.raw.push(c);
@@ -505,7 +508,7 @@ const RallyDeskLib = (function (root: any) {
     function stopPower() {
       if (!d.power) return;
       send({ cmd: 'power', on: false, stop: true });
-      d.powerLost = touched = true;
+      d.powerLost = d.powerStopped = touched = true;
     }
     function hold() {
       d.held = true;
@@ -521,6 +524,7 @@ const RallyDeskLib = (function (root: any) {
       if (s.kind === 'powerOff' && d.power) d.powerLost = touched = true;
       else if (s.kind === 'powerOn' && d.powerLost) {
         delete d.powerLost;
+        delete d.powerStopped;
         touched = true;
       }
       switch (s.kind) {

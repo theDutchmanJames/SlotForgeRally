@@ -140,7 +140,7 @@ const ResultsShareLib = (function (root: any) {
         title: 'Stage winners',
         of: 'Stage winners',
         colour: '#b57aff',
-        rows: b.bests().map(x => ({ pos: String(x.stage), no: x.overall ? String(b.entry(x.overall.entryIds[0])?.no) : '', name: x.overall ? x.overall.entryIds.map(b.name).join(', ') : '–', sub: b.stageOf(x.stage).name, value: x.overall ? b.time(x.overall.us) : '–' })), // prettier-ignore
+        rows: b.winners().map(x => ({ pos: String(x.stage), no: x.overall ? String(b.entry(x.overall.entryIds[0])?.no) : '', name: x.overall ? x.overall.entryIds.map(b.name).join(', ') : '–', sub: b.stageOf(x.stage).name, value: x.overall ? b.time(x.overall.us) : '–' })), // prettier-ignore
         foot: ''
       };
     if (id.startsWith('car:')) {

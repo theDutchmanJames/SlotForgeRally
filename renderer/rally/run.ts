@@ -24,9 +24,15 @@ const RallyRunLib = (function (root: any) {
       ...(ends.length ? { endUs: Math.min(...ends) } : {})
     };
   };
-  // (an attempt keeps the start it was driven with when its stage got another one, with another timing source: hall.setStage)
+  // (an attempt keeps the start and the splits it was driven with when its stage got another one, with another timing source: hall.setStage)
   const cfgOf = (a: SF.RallyAttempt, cfg: SF.RallyStageCfg): SF.RallyStageCfg =>
-    a.startType ? { ...cfg, run: { ...cfg.run, startType: a.startType } } : cfg;
+    a.startType === undefined && a.splits === undefined
+      ? cfg
+      : {
+          ...cfg,
+          stage: { ...cfg.stage, splits: a.splits ?? cfg.stage.splits },
+          run: { ...cfg.run, startType: a.startType ?? cfg.run.startType }
+        };
   const readRaw = (a: SF.RallyAttempt, cfg: SF.RallyStageCfg) => C.walk(a.raw, S.runCfg(cfgOf(a, cfg)), beginOf(a));
 
   function derive(a: SF.RallyAttempt, cfg: SF.RallyStageCfg): SF.RallyTiming {

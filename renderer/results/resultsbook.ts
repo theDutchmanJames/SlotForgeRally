@@ -94,6 +94,7 @@ const ResultsBookLib = (function (root: any) {
     const matrix = (f?: Filter) => once('mx' + key(f), () => St.matrix(event, results, cfg, { ...opts(f), desks: sc.view.desks.map(d => ({ stage: d.stage, state: d.state, entryId: d.entryId })) })); // prettier-ignore
     const stageRows = (stage: number, f?: Filter) => (f ? once(`s${stage}${key(f)}`, () => St.stageResults(event, results, cfg, stage, { filter: f })) : sc.rows(stage)); // prettier-ignore
     const bests = () => once('bests', () => St.stageBests(event, results, cfg));
+    const winners = () => once('winners', () => St.stageBests(event, results, cfg, true));
     const awards = () => once('awards', () => St.awards(event, results, cfg));
     const check = () => once('check', () => St.finalCheck(event, results, cfg, { nowWall: src.wall }));
     const resultOf = (entryId: string, stage: number) => results.find(r => r.entryId === entryId && r.stage === stage) || null;
@@ -371,7 +372,7 @@ const ResultsBookLib = (function (root: any) {
     const fileName = (what: string) =>
       `${event.name} – ${what}${isFinal ? '' : ' (provisional)'}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').slice(0, 120); // eslint-disable-line no-control-regex -- prettier-ignore
 
-    return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, listed: list, stageWins, champ, roundNo, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, imaginary, partial, notYet, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
+    return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, winners, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, listed: list, stageWins, champ, roundNo, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, imaginary, partial, notYet, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
   }
   const juniors = (event: SF.RallyEvent) => event.entries.some((e: Entry) => e.tags.includes('junior'));
   // the other driver tags of a rally

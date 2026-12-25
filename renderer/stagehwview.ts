@@ -46,7 +46,10 @@ const StageHwView = (() => {
       y = b as Element;
     for (const { name } of [...x.attributes]) if (!y.hasAttribute(name)) x.removeAttribute(name);
     for (const { name, value } of [...y.attributes]) if (x.getAttribute(name) !== value) x.setAttribute(name, value);
+    // (a box that was clicked, or a list that was used, no longer follows its attribute)
+    if (x instanceof HTMLInputElement && (x.type === 'checkbox' || x.type === 'radio')) x.checked = x.defaultChecked;
     inside(x, y);
+    if (x instanceof HTMLSelectElement) x.value = (y as HTMLSelectElement).value;
   }
   function inside(x: Element, y: Element) {
     const from = [...x.childNodes],

@@ -159,6 +159,8 @@ declare namespace SF {
     classPos: number | null;
     gapUs: number | null;
     carId: string;
+    /** made by hand, and the rulebook of that rally keeps such times out of the bests */
+    noBest?: true;
   }
 }
 declare namespace SF {

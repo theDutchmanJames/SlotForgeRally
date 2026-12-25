@@ -104,15 +104,16 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       assert.match(await text('dialog[open]'), /The virtual DS Electronics is on/);
       await click('dialog[open] [data-sh-give]', 500);
       assert.equal(await run('return DsTiming.link.connected&&state.hwSub'), 'ds');
-      await pick('[data-sh-lane="lane:1"]', 'snow-pass|');
+      await pick('[data-sh-lane="lane:1"]', 'snow-pass||lap');
       assert.deepEqual(await run(`return state.settings.stageSources['snow-pass'].roles`), [{ role: 'lap', device: 'ds', input: 'lane:1' }]);
-      // a stage with a standing start asks first
-      await run(`const s=document.querySelector('[data-sh-lane="lane:2"]'); s.value='forest-loop|'; s.dispatchEvent(new Event('change',{bubbles:true}));`);
-      await wait(400);
-      assert.match(await text('dialog[open]'), /flying start/i);
-      await run(`[...document.querySelectorAll('dialog[open] button')].find(b=>/Leave it/.test(b.textContent)).click();`);
-      await wait(300);
-      assert.equal(await run(`return state.settings.stageSources['forest-loop'].device`), 'board:A', 'Leave it leaves it');
+      // a stage with a standing start keeps it, with the lights on the screen, and nothing is asked
+      const before = await run(`return state.settings.stageSources`);
+      await pick('[data-sh-lane="lane:2"]', 'forest-loop||lap');
+      assert.equal(await run(`return !!document.querySelector('dialog[open]')`), false);
+      assert.deepEqual(await run(`const s=state.settings.stageSources['forest-loop']; return [s.device,!!s.flying]`), ['ds', false]);
+      assert.match(await text('#sh-lanes'), /standing start, lights on the screen/);
+      await run(`state.settings=await api.setSettings({stageSources:${JSON.stringify(before)}}); document.querySelectorAll('dialog[open]').forEach(d=>d.close());`);
+      await page('ds');
       assert.ok(!(await run(`return [...document.querySelectorAll('[data-sh-lane="lane:1"] option')].some(o=>/Quarry|Harbour/.test(o.textContent))`)), 'no point-to-point stage on a lane'); // prettier-ignore
       await shot('ds');
       await page('trackmate');

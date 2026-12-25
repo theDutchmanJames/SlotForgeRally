@@ -53,7 +53,7 @@ const HallRunLib = (function (root: any) {
   }
 
   // what tells a run apart from how it was saved: its attempts, and how many corrections it has
-  const shapeOf = (r: SF.RallyRunRecord) => ({ attempts: r.attempts.map(a => [a.n, a.kind, a.end, a.raw.length, a.raw.filter(c => c.undone).length, a.startType ?? '', a.notes.length, a.stopUs ?? '', a.timing?.measuredUs ?? '', (a.penalties || []).length].join()).join(';'), corrections: r.corrections.length }); // prettier-ignore
+  const shapeOf = (r: SF.RallyRunRecord) => ({ attempts: r.attempts.map(a => [a.n, a.kind, a.end, a.raw.length, a.raw.filter(c => c.undone).length, a.startType ?? '', a.splits ?? '', a.notes.length, a.stopUs ?? '', a.timing?.measuredUs ?? '', (a.penalties || []).length].join()).join(';'), corrections: r.corrections.length }); // prettier-ignore
 
   // the words of a notice for the desk it is about (null: nothing to say); power: a relay switches the track power of its stage
   function words(n: SF.RallyNotice, no: (id: string | undefined) => string, power: boolean): [string, SF.HallMessage['tone']] | null {
@@ -95,6 +95,7 @@ const HallRunLib = (function (root: any) {
         ];
       case 'marshalStop':
         if (n.stopped === 'start') return ['The marshal stopped the start. Start again when the track is clear.', 'bad'];
+        if (n.stopped === 'ready') return [power ? 'The marshal stopped the car before its start: the power is off until you give it back.' : `The marshal stopped the car before its start. ${Limits().STILL_ON}`, 'bad']; // prettier-ignore
         if (n.stopped === 'practice') return [power ? 'The marshal stopped the practice: the power is off until you give it back.' : `The marshal stopped the practice. ${Limits().STILL_ON}`, 'bad']; // prettier-ignore
         return [power ? 'The marshal stopped the car: the power is off, the clock goes on.' : `The marshal stopped the car. ${Limits().STILL_ON} The clock goes on.`, 'bad']; // prettier-ignore
       case 'maxTimeWarning':
@@ -446,10 +447,14 @@ const HallRunLib = (function (root: any) {
         say(n, `Timed by ${name} from now on.`);
       }
     }
-    // the power as the desk has it, for a device that has just come (back)
+    // the power as the desk has it, for a device that has just come (back). What the marshal switched off stays off.
     function ready(stage: number) {
-      for (const { power: on, lane } of desksOf(stage))
-        if (on !== null && on !== undefined) timing?.command({ cmd: 'power', stage, ...ofLane(lane), on }, time.nowUs());
+      for (const { power: on, lane, powerStopped } of desksOf(stage))
+        if (on !== null && on !== undefined)
+          timing?.command(
+            { cmd: 'power', stage, ...ofLane(lane), ...(powerStopped ? { on: false, stop: true as const } : { on }) },
+            time.nowUs()
+          );
     }
     function told(n: SF.DeviceNotice) {
       if (n.kind === 'back') ready(n.stage);
@@ -460,6 +465,18 @@ const HallRunLib = (function (root: any) {
       say(n.stage, s?.keyNow && s.key ? `${n.text} ${s.key} times this stage until it is back.` : n.text, ({ lost: 'bad', missed: 'warn', covered: 'warn', box: 'warn' } as const)[n.kind as 'lost'] || 'info', n.kind === 'lost' || n.kind === 'covered' || n.kind === 'box' ? 20e6 : SAY_US); // prettier-ignore
     }
 
+    // The stages with a car that drives at the moment of a press. One button for several stages comes in once per stage, and the first of them can already have
+    // stopped its car when the next one hears it: so who drove is kept for the whole press.
+    let press = { tUs: -Infinity, drives: new Set<number>() };
+    function driving(tUs: number): Set<number> {
+      if (Math.abs(tUs - press.tUs) > 2000)
+        press = {
+          tUs,
+          drives: new Set(stages().filter(n => desksOf(n).some(d => ['Practice', 'Countdown', 'Running'].includes(d.state) || (d.state === 'Ready' && hall.cfgOf(n).run.startType === 'flying')))) // prettier-ignore
+        };
+      return press.drives;
+    }
+
     // ---- going in ----
     const sink: SF.DeviceSink = {
       // (two cars at once: a source that does not know lanes means the lane on the page, but a marshal stops both)
@@ -467,8 +484,8 @@ const HallRunLib = (function (root: any) {
         const lane = c.lane ? undefined : laneOf(c.stage);
         // (one button for several stages: every car it may be about is held, and a person says which one it was)
         const runs = (n: number) => desksOf(n).some(d => d.state === 'Running'),
-          drives = (n: number) => desksOf(n).some(d => ['Practice', 'Countdown', 'Running'].includes(d.state)),
-          mates = c.role === 'marshal' && runs(c.stage) ? (timing?.sameButton(c.stage) || []).filter(drives) : [];
+          drives = c.role === 'marshal' ? driving(c.tUs) : null,
+          mates = drives && runs(c.stage) ? (timing?.sameButton(c.stage) || []).filter(n => drives.has(n)) : [];
         for (const l of lane && c.role === 'marshal' ? [1, 2] : [lane])
           take(hall.crossing({ ...c, ...ofLane(l), ...(mates.length ? { shared: true as const } : {}) }));
         if (mates.length && hall.cfgOf(c.stage).run.marshalButton !== 'ignore')

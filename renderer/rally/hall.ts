@@ -698,7 +698,7 @@ const RallyHallLib = (function (root: any) {
     const unlock = (reason: string, ctx: Ctx) => change(e => Ev.unlock(e, ctx, reason), ctx);
 
     // Another timing source for a stage (why: for the audit trail; '' writes no line): the stage as that source makes it (its lights, power and start). Only while no car is on it. What was driven there
-    // keeps the start it had, so nothing is worked out again.
+    // keeps the start and the splits it had, so nothing is worked out again.
     function setStage(stage: number, to: Partial<SF.RallyEventStage>, ctx: Ctx, why = ''): Output {
       const own = desks.filter(d => d.stage.stage === stage),
         old = event.stages.find(s => s.stage === stage);
@@ -706,15 +706,19 @@ const RallyHallLib = (function (root: any) {
       if (event.state === 'final') return empty(K.LOCKED);
       if (own.some(d => ON_IT.includes(d.data.state))) return empty(`A car is on stage ${stage}: wait until it is done.`);
       see(ctx.nowUs, ctx.wall);
-      const start = cfgOf(stage).run.startType;
+      const start = cfgOf(stage).run.startType,
+        splits = cfgOf(stage).stage.splits;
       event = { ...event, stages: event.stages.map(s => (s === old ? { ...s, ...to, stage, id: s.id } : s)) };
       stageCfgs.delete(stage);
       const c = cfgOf(stage),
         kept: string[] = [];
-      if (c.run.startType !== start)
+      if (c.run.startType !== start || c.stage.splits !== splits)
         for (const r of runs.values()) {
           if (r.stage !== stage) continue;
-          for (const a of r.attempts) a.startType ??= start;
+          for (const a of r.attempts) {
+            a.startType ??= start;
+            a.splits ??= splits;
+          }
           if (r.attempts.length) kept.push(r.runId);
         }
       for (const d of own) desks[desks.indexOf(d)] = D.create({ stage: c.stage, cfg: c, host, context, ...(d.data.lane ? { lane: d.data.lane } : {}), data: d.snapshot() }); // prettier-ignore

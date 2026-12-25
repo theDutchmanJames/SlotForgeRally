@@ -243,7 +243,7 @@ const LibraryBookLib = (function (root: any) {
         timed: times.length,
         maxTimes: mine.filter(r => r.status === 'MT').length,
         events: new Set(mine.map(r => r.eventId)).size,
-        bestUs: times[0] ?? null,
+        bestUs: mine.reduce<number | null>((b, r) => (r.us === null || r.noBest || (b !== null && b <= r.us) ? b : r.us), null),
         avgUs: avg,
         medianUs: !times.length ? null : times.length % 2 ? times[mid] : Math.round((times[mid - 1] + times[mid]) / 2),
         slowestUs: times[times.length - 1] ?? null,

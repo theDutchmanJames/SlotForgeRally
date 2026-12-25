@@ -26,7 +26,7 @@ const MyStatsLib = (function (root: any) {
       cls = event.classes.find(c => c.id === entry.classId);
     const stages = per.flatMap(({ s, rows: l }): SF.MyStage[] => {
       const r = l.find(x => x.entryId === entry.entryId);
-      return r ? [{ stage: s.stage, stageId: s.id, name: s.name || '', ...(s.colour ? { colour: s.colour } : {}), type: s.type, surface: s.surface || '', us: r.us, status: r.status, pos: r.pos, classPos: r.classPos, gapUs: r.gapUs, carId: entry.carId }] : []; // prettier-ignore
+      return r ? [{ stage: s.stage, stageId: s.id, name: s.name || '', ...(s.colour ? { colour: s.colour } : {}), type: s.type, surface: s.surface || '', us: r.us, status: r.status, pos: r.pos, classPos: r.classPos, gapUs: r.gapUs, carId: entry.carId, ...(St.canBest(r, cfg) ? {} : { noBest: true as const }) }] : []; // prettier-ignore
     });
     // (of a rival with two cars the first one counts)
     const others = new Map<string, E['others'][number]>();
@@ -89,8 +89,9 @@ const MyStatsLib = (function (root: any) {
     for (const s of [...events].sort(oldFirst).flatMap(e => e.stages)) out.set(s.stageId, [...(out.get(s.stageId) || []), s]);
     return [...out.values()].map(l => {
       const ok = l.filter(s => s.status === 'ok' && s.us !== null),
+        best = ok.filter(s => !s.noBest),
         last = l[l.length - 1];
-      return { ...last, n: l.length, bestUs: ok.length ? Math.min(...ok.map(s => s.us!)) : null, bestPos: ok.reduce<number | null>((b, s) => (s.pos !== null && (b === null || s.pos < b) ? s.pos : b), null), wins: ok.filter(s => s.pos === 1).length, avgGapUs: mean(ok.filter(s => s.gapUs !== null).map(s => s.gapUs!)) }; // prettier-ignore
+      return { ...last, n: l.length, bestUs: best.length ? Math.min(...best.map(s => s.us!)) : null, bestPos: ok.reduce<number | null>((b, s) => (s.pos !== null && (b === null || s.pos < b) ? s.pos : b), null), wins: ok.filter(s => s.pos === 1).length, avgGapUs: mean(ok.filter(s => s.gapUs !== null).map(s => s.gapUs!)) }; // prettier-ignore
     });
   }
   function perCar(events: readonly E[]) {

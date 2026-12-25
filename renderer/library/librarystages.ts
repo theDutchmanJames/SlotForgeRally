@@ -199,9 +199,10 @@ const LibraryStagesLib = (function (root: any) {
     const roles = v.roles.map(r => { const d = r.device && Devices.get(r.device); return `<tr><td><span class="lib-role"><i style="--rc:${dot(r.at)}"></i>${esc(r.label)}</span></td><td>${r.input ? pin(d ? d.name : 'A device that is gone', r.where || r.input) : pin('Choose a sensor', '', true)}</td><td>${r.input ? seen : '<span class="lib-seen bad">Not mapped</span>'}</td><td class="lib-n">${go}</td></tr>`; }).join(''); // prettier-ignore
     const out = v.source?.outputs || {},
       flying = v.cfg.run.startType !== 'standing',
+      power = !!dev && StageLimits.relay(v),
       outputs = [
         ['Start lights', out.lights ? dev!.name : flying ? 'Not used with this start' : 'On the screen', !!out.lights],
-        ['Stage power relay', out.power ? dev!.name : 'Not switched by the app', !!out.power],
+        ['Stage power relay', power ? dev!.name : 'Not switched by the app', power],
         ['Marshal button', out.marshal ? dev!.name : 'None: the key of the desk', !!out.marshal]
       ].map(([a, t, on]) => `<tr><td><span class="lib-role">${esc(a)}</span></td><td>${pin(String(t), '', !on)}</td><td>${on ? '' : '<span class="lib-dim">–</span>'}</td><td class="lib-n">${on ? go : ''}</td></tr>`).join(''); // prettier-ignore
     const off = away(v),
@@ -303,7 +304,7 @@ ${row(
 ${s.type === 'crossover' ? '' : row('Split beams', 'Extra beams between start and finish, for split times.', step('splits', s.splits, { min: 0, max: 9, label: 'Split beams' }))}
 ${s.splits ? row('Names of the splits', 'Empty: Split 1, Split 2.', `<span class="lib-splits">${Array.from({ length: s.splits }, (_, i) => `<input type="text" class="lib-in sm" data-split="${i}" maxlength="24" value="${esc((d.splitNames || [])[i] || '')}" placeholder="Split ${i + 1}" aria-label="Name of split ${i + 1}">`).join('')}</span>`) : ''}
 ${row('Scale', 'For the speed at scale.', `<input type="text" class="lib-in sm" data-f="scale" maxlength="12" value="${esc(d.scale || '')}" aria-label="Scale">`)}</div>`;
-    const startStop = `<div class="ss-sheet">${row('Start type', ds ? `${esc(v.device!.name)} cannot do the start of this stage: it has a flying start while it times it.` : 'Standing: lights count down, the clock starts at green.', L.seg('start', (['standing', 'flying', 'power', 'manual'] as const).map((x): [string, string, boolean] => [x, L.START[x], ds && x !== 'flying']), v.cfg.run.startType, 'Start type'))}
+    const startStop = `<div class="ss-sheet">${row('Start type', ds ? `${esc(v.device!.name)} cannot do the start of this stage: it has a flying start while it times it.` : v.source?.flying ? `A flying start is set for ${esc(v.device?.name || 'its source')}. Take that tick off under Sensors first, in the window of what times this stage.` : 'Standing: lights count down, the clock starts at green.', L.seg('start', (['standing', 'flying', 'power', 'manual'] as const).map((x): [string, string, boolean] => [x, L.START[x], (ds || !!v.source?.flying) && x !== 'flying']), v.cfg.run.startType, 'Start type'))}
 ${s.type === 'longLoop' ? row('A start and a finish beam', 'Off: one lap line starts and ends the run.', sw('startFinish', d.startFinish === 'yes', 'A start and a finish beam')) : ''}
 ${row('Finish', 'Stopping by hand is always there as a fallback.', L.seg('finishBy', [['beam', s.startFinish ? 'At the finish beam' : 'At the line'], ['hand', 'Stopped by hand']], s.finishByHand ? 'hand' : 'beam', 'Finish'))}</div>`; // prettier-ignore
     const max = `<div class="ss-sheet">${row('Own max time for this stage', `Off: the max time of the rulebook (Default rulebook: ${Rules.resolve(null).cfg.run.maxTimeSec} s).`, sw('ownMax', own, 'Own max time for this stage'))}${row('Max time', 'The run ends by itself here.', step('max', own ? flat[MAX] : v.cfg.run.maxTimeSec, { min: 10, max: 7200, by: 5, label: 'Max time', unit: 's', off: !own }), own ? 'ss-sub' : 'ss-sub ss-off')}</div>`; // prettier-ignore

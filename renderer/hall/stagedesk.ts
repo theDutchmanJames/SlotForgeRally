@@ -11,12 +11,18 @@ const StageDeskLib = (function (root: any) {
   const R: typeof RallyRunLib = node ? require!('../rally/run.js') : root.RallyRun;
   const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
   const G: typeof RallyGameLib = node ? require!('../rallygame.js') : root.RallyGame;
+  const St: typeof RallyStandingsLib = node ? require!('../rally/standings.js') : root.RallyStandings;
   type Desk = SF.RallyHallDeskView;
   type Scene = SF.HallScene;
   const { esc, live, mono } = T;
   const RING = 2 * Math.PI * 22,
     RING_BIG = 2 * Math.PI * 52;
 
+  // the best run of a stage tonight (the rulebook can leave out the times made by hand)
+  const bestRow = (sc: Scene, stage: number) => {
+    const rows = sc.rows(stage);
+    return rows.find(r => St.isBest(r, rows, sc.cfg));
+  };
   const deskOf = (sc: Scene, stage: number) => sc.view.desks.find(d => d.stage === stage)!;
   const whereOf = (sc: Scene, stage: number) => sc.where.find(w => w.stage === stage)!;
   const stageOf = (sc: Scene, stage: number) => sc.event.stages.find(s => s.stage === stage)!;
@@ -256,7 +262,7 @@ const StageDeskLib = (function (root: any) {
     const cell = (label: string, us: number | null | undefined, now: boolean, name: string, more: Partial<Cell> = {}): Cell =>
       us !== null && us !== undefined ? { label, text: T.time(us, how), kind: '', ...more } : now ? { label, text: '', kind: 'run', live: name } : { label, text: '–', kind: 'empty', ...more }; // prettier-ignore
     if (!d.entryId) {
-      const best = sc.rows(d.stage).find(r => r.pos === 1);
+      const best = bestRow(sc, d.stage);
       if (!best) return [];
       const out: Cell[] = best.splits.slice(0, 4).map((x, i) => ({ label: `Best S${i + 1}`, text: T.time(x.us, how), kind: x.us === null ? 'empty' : 'best' })); // prettier-ignore
       return [...out, { label: 'Best', text: T.time(best.us, how), kind: 'best' }];
@@ -396,7 +402,7 @@ const StageDeskLib = (function (root: any) {
       case 'DNF':
         return { text: 'DNF', cls: 'rh-mx', small: 'Did not finish' };
       case 'Closed': {
-        const best = sc.rows(d.stage).find(r => r.pos === 1);
+        const best = bestRow(sc, d.stage);
         return { text: esc(T.time(best?.us, how)), cls: 'rh-best', small: 'Stage best' };
       }
       default:

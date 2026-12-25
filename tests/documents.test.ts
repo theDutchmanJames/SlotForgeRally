@@ -87,7 +87,8 @@ test('no e-mail address, no folder of a person', () => {
 });
 test('the version: the changelog is headed by the coming one, the README does not promise a download', () => {
   assert.match(read('CHANGELOG.md'), /^# Changelog\n\n## \d+\.\d+\.\d+( \(not released yet\))?\n/);
-  if (/## \S+ \(not released yet\)/.test(read('CHANGELOG.md'))) assert(read('README.md').includes('There are no downloads yet.'));
+  // (nothing was ever released: every version in the list is still to come)
+  if (!/\n## \S+\n/.test(read('CHANGELOG.md'))) assert(read('README.md').includes('There are no downloads yet.'));
 });
 test('nothing of a lap race is told as if Rally does it', () => {
   // (the open points name what goes out; the README lists the other apps of the collection; the changelog and "How it is built" say where the app comes from)

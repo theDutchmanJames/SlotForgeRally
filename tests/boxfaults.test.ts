@@ -295,3 +295,180 @@ test('a standing start on a DS and a Trackmate: the lights are on the screen, th
     assert.equal(j.hall.runs().find((r: Any) => r.stage === 1).attempts.at(-1).jump?.ledTo, 'penalty', kit);
   }
 });
+
+const STANDING = { startType: 'standing', standingLine: 'behind', standingClockFrom: 'green', practice: { mode: 'none' } };
+const bare = (s: Any) => ({ ...s, overrides: {} });
+type Evening = ReturnType<typeof evening>;
+const green = (e: Evening, n: number) => {
+  assert.equal(e.s.command(n, 'start').error, undefined);
+  while (e.stateOf(n) === 'Countdown') e.wait(50);
+  e.wait(300);
+};
+
+test('one press of the Trackcall is about every car that drove at that moment, also one that a start or a flying start had not begun yet', () => {
+  // the first stage goes back to ready by the press, before the second one hears it
+  for (const [first, other] of [[4, 1], [1, 4]]) {
+    const e = evening([[1, 'trackmate'], [4, 'trackmate']], { run: { ...STANDING, marshalButton: 'maxTime' }, stages: bare }); // prettier-ignore
+    e.call(first);
+    green(e, first);
+    e.tmPass(first === 1 ? 'A' : 'B');
+    e.wait(3000);
+    e.call(other);
+    e.s.command(other, 'start');
+    e.wait(500);
+    e.tmPass('W');
+    assert.deepEqual([e.stateOf(first), e.hall.desk(first).data.held, e.stateOf(other)], ['Running', true, 'Ready'], `stage ${first} runs`);
+  }
+  // a car on its way to the line of a flying start
+  const f = evening([[1, 'trackmate'], [4, 'trackmate']], { run: { marshalButton: 'maxTime' } }); // prettier-ignore
+  f.call(1);
+  f.tmPass('A');
+  f.wait(3000);
+  f.call(4);
+  f.tmPass('W');
+  assert.deepEqual([f.stateOf(1), f.hall.desk(1).data.held], ['Running', true]);
+  assert.match(f.says(4), /marshal stopped the car before its start/);
+});
+
+test('every press of the marshal in practice is said, not only the first', () => {
+  const e = evening([[1, 'trackmate']]);
+  e.s.command(1, 'next');
+  if (e.stateOf(1) !== 'Practice') e.s.command(1, 'practice');
+  e.tmPass('W');
+  assert.match(e.says(1), /marshal stopped the practice/);
+  e.wait(30000);
+  assert.doesNotMatch(e.says(1), /marshal/);
+  e.tmPass('W');
+  assert.match(e.says(1), /marshal stopped the practice/);
+});
+
+test('a DS that says nothing makes the desk ask after a standing start too, after a restart of the app, and per lane; not while the car waits for its lights', () => {
+  const e = evening([[4, 'ds']], { run: STANDING, stages: bare });
+  e.call(4);
+  e.wait(40000);
+  assert.doesNotMatch(e.says(4), /still running/, 'no crossing is due before the lights');
+  green(e, 4);
+  e.dsLap(1, 0, null);
+  e.wait(35000);
+  assert.match(e.says(4), /Is it still running\?/);
+  assert.equal(e.s.scene(4).source(4).keyNow, true);
+
+  // the app starts again in the middle of a run
+  const f = evening([[4, 'ds']]);
+  f.call(4);
+  f.dsLap(1, 0, null);
+  f.wait(1000);
+  const snap = f.hall.snapshot(),
+    hall = H.restore(JSON.stringify(snap), 0),
+    at = ms;
+  const again: Any = Run.create({ hall, clock: Run.clock({ wall: T0 + 9e4, us: snap.nowUs, steady: () => ms - at }), store: Store.memory(), timing: { settings: () => settings } }); // prettier-ignore
+  again.start();
+  open.push(again);
+  for (let i = 0; i < 7; i++) {
+    ms += 5000;
+    again.tick();
+  }
+  assert.equal(hall.desk(4).data.state, 'Running');
+  assert.match(again.scene(4).message(4)?.text || '', /Is it still running\?/);
+
+  // two cars at once: one lane that goes on says nothing about the other
+  const two = evening([[3, 'ds']], { stages: s => (s.stage === 3 ? { ...s, type: 'crossover', crossoverMode: 'parallel', splits: 0, overrides: { run: { startType: 'flying' } } } : s) }); // prettier-ignore
+  for (const lane of [1, 2]) {
+    two.s.command(3, 'next', { lane });
+    assert.equal(two.s.command(3, 'arm', { lane }).error, undefined);
+  }
+  two.dsLap(1, 0, null);
+  two.wait(500);
+  two.dsLap(2, 0, null);
+  for (let i = 1; i <= 5; i++) {
+    two.wait(7000);
+    two.dsLap(1, i, 7000);
+  }
+  assert.equal(two.hall.desk(3, 2).data.state, 'Running');
+  assert.match(two.says(3), /on lane 2 for 30 seconds/);
+});
+
+test('a standing start on a Trackmate with the car on the sensor: it is said before the lights and again during them, and never that the clock runs', () => {
+  const e = evening([[1, 'trackmate']], { run: STANDING, stages: bare });
+  e.call(1);
+  e.tmPass('A');
+  e.wait(3000, 'A');
+  assert.equal(e.stateOf(1), 'Ready');
+  assert.match(e.says(1), /stands on the start sensor/);
+  e.wait(25000, 'A');
+  e.s.command(1, 'start');
+  e.wait(300, 'A');
+  assert.equal(e.stateOf(1), 'Countdown');
+  assert.match(e.says(1), /stands on the start sensor/);
+});
+
+test('another timing source for a stage changes no time that was driven there, also when it has other splits', () => {
+  const split = (s: Any) => (s.stage === 4 ? { ...s, splits: 1, overrides: { run: { startType: 'flying' } } } : s);
+  const rule = (e: Evening) => e.hall.recalculate({ overrides: { run: { maxWarnBeforeSec: 9 } } }, { nowUs: 9e8, wall: T0 + 9e5, by: 'Director' }); // prettier-ignore
+  // by key, with its split; then a DS, which has none
+  const e = evening([[4, 'keyboard']], { stages: split }),
+    id = e.call(4);
+  for (let i = 0; e.stateOf(4) !== 'Finished' && i < 20; i++) {
+    e.s.key(4);
+    e.wait(6000);
+  }
+  assert.equal(e.s.command(4, 'accept').error, undefined);
+  const had = e.resultOf(4, id).measuredUs;
+  assert.ok(had > 40e6);
+  const list = e.hall.event().stages.map(Tm.own);
+  settings = { ...settings, stageSources: Src.assign(settings, list[3], { device: 'ds', flying: true }, list) };
+  e.s.rewire();
+  assert.equal(e.hall.cfgOf(4).stage.splits, 0);
+  assert.equal(rule(e).error, undefined);
+  assert.equal(e.resultOf(4, id).measuredUs, had);
+  // a DS run that the key ended; then by hand, with the split again
+  const f = evening([[4, 'ds']], { stages: split }),
+    who = f.call(4);
+  f.dsLap(1, 0, null);
+  ds.setConnected(false);
+  for (let i = 0; f.stateOf(4) !== 'Finished' && i < 20; i++) {
+    f.wait(9000);
+    f.s.key(4);
+  }
+  assert.equal(f.s.command(4, 'accept').error, undefined);
+  const was = f.resultOf(4, who).measuredUs;
+  settings = { ...settings, stageSources: {} };
+  f.s.rewire();
+  assert.equal(f.hall.cfgOf(4).stage.splits, 1);
+  assert.equal(rule(f).error, undefined);
+  assert.deepEqual([f.resultOf(4, who).status, f.resultOf(4, who).measuredUs], ['ok', was]);
+});
+
+test('what the marshal switched off stays off when the cable of the board was loose; what the board switched off itself comes back', () => {
+  const Facts = require('../renderer/devicefacts.js'),
+    sinks: Record<number, Any> = {},
+    changed = new Set<() => void>();
+  let on = true,
+    log: Any[] = [];
+  const board = () => ({ id: 'board:X', kind: 'board', name: 'Board X', detail: '', about: '', connected: on, status: { state: 'ok', text: 'ok', short: 'ok', health: [] }, facts: Facts.of('board'), inputs: () => [{ id: 'p1', label: 'p1', role: 'lap', group: '1' }, { id: 'p2', label: 'p2', role: 'marshal', group: '1' }], bindStage: (s: Any, _r: Any, sink: Any) => ((sinks[s.stage] = sink), { off() {}, command: (c: Any) => void log.push(c) }) }); // prettier-ignore
+  D.register({ id: 'board', name: 'B', short: 'B', what: '', icon: 'box', instances: () => [board()], onEvent: () => () => {}, onChange: (f: () => void) => (changed.add(f), () => changed.delete(f)), checklist: [] }); // prettier-ignore
+  const blip = (e: Evening) => {
+    log = [];
+    for (const x of [false, true]) {
+      on = x;
+      for (const f of changed) f();
+      e.wait(500);
+    }
+    return log.filter(c => c.cmd === 'power').map(c => c.on);
+  };
+  try {
+    const e = evening([[1, 'board:X']], { run: { startType: 'standing', power: { mode: 'always' } }, stages: bare });
+    e.call(1);
+    e.s.command(1, 'start');
+    e.wait(500);
+    sinks[1].status({ stage: 1, kind: 'powerOff', tUs: sinks[1].nowUs(), source: 'board:X' });
+    assert.ok(blip(e).every(x => x), 'its own safe state');
+    sinks[1].crossing({ stage: 1, role: 'marshal', tUs: sinks[1].nowUs(), source: 'board:X' });
+    assert.equal(e.hall.desk(1).data.powerStopped, true);
+    assert.deepEqual([...new Set(blip(e))], [false], 'the marshal');
+    e.s.command(1, 'start');
+    assert.equal(e.hall.desk(1).data.powerStopped, undefined, 'the next start gives it again');
+  } finally {
+    D.unregister('board');
+  }
+});

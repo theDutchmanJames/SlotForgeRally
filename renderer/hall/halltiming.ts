@@ -37,7 +37,7 @@ const HallTimingLib = (function (root: any) {
     const d = v.device,
       first = v.issues.find(i => i.level === v.level),
       byKey = !d || d.facts.inputs === 'next',
-      lights = !!v.source?.outputs?.lights,
+      lights = !!v.source?.outputs?.lights || !!d?.facts.virtual,
       power = Limits().relay(v),
       out = [lights ? 'lights' : v.startType === 'standing' ? 'lights on the screen' : '', power ? 'power' : ''].filter(Boolean);
     const short = {

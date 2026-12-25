@@ -118,7 +118,14 @@ const DevicesLib = (function (root: any) {
 
     // ---- a stage and its device ----
     // a device that only reports events: each one becomes the role its input has on this stage
-    function bindInputs(d: Instance, stage: SF.RallyStage, roles: readonly SF.StageRole[], sink: SF.DeviceSink): SF.DeviceBinding {
+    function bindInputs(
+      d: Instance,
+      stage: SF.RallyStage,
+      roles: readonly SF.StageRole[],
+      sink: SF.DeviceSink,
+      startType: string
+    ): SF.DeviceBinding {
+      // prettier-ignore
       const hall = toHall(sink),
         clock = runClock();
       const offE = on(events, (id, e) => {
@@ -143,7 +150,8 @@ const DevicesLib = (function (root: any) {
           });
         // (a marshal's button is no time of the run)
         const tUs = hall(mine.every(r => r.role === 'marshal') ? e.at : clock.at(e));
-        if (mine.some(r => r.role !== 'marshal')) {
+        // (a crossing before the lights of a standing start starts no clock: the stage still waits for the car to leave)
+        if (mine.some(r => r.role !== 'marshal') && !(waits && lit(mine))) {
           began = waits ? e.input : '';
           waits = false;
         }
@@ -164,6 +172,9 @@ const DevicesLib = (function (root: any) {
       let waits = false,
         stood = false,
         began = ''; // the sensor that started the run, until the next crossing
+      // the desk of a lane, when it is ready for a standing start: its clock starts at the lights
+      const desks = new Map<number, SF.RallyDeskState>(),
+        lit = (of: readonly SF.StageRole[]) => startType === 'standing' && of.some(r => desks.get(r.lane || 0) === 'Ready');
       function stand(on: boolean) {
         if (on && began) {
           began = '';
@@ -178,7 +189,9 @@ const DevicesLib = (function (root: any) {
           kind: 'covered',
           text: on
             ? 'The car stands on the start sensor: its start would be missed. Put it before the sensor.'
-            : 'The start sensor is free. Did the car drive off? Then its start was missed: put it before the sensor and let it go again.'
+            : lit(starts)
+              ? 'The start sensor is free.'
+              : 'The start sensor is free. Did the car drive off? Then its start was missed: put it before the sensor and let it go again.'
         });
       }
       return {
@@ -190,6 +203,12 @@ const DevicesLib = (function (root: any) {
           stood = false;
           began = '';
           if (waits && starts.some(r => d.covered?.(r.input))) stand(true);
+        },
+        desk(h) {
+          const was = desks.get(h.lane || 0);
+          desks.set(h.lane || 0, h.state);
+          // (the lights count down, and the car still stands there: said again, its start is about to be missed)
+          if (h.state === 'Countdown' && was !== h.state && stood && waits) stand(true);
         }
       };
     }
@@ -209,7 +228,10 @@ const DevicesLib = (function (root: any) {
         const d = get(id);
         if (!d || bound.has(id)) return;
         const mine = roles.filter(r => r.device === id);
-        bound.set(id, d.bindStage ? d.bindStage(stage, mine, sink, { ...o, cfg, all: roles }) : bindInputs(d, stage, mine, sink));
+        bound.set(
+          id,
+          d.bindStage ? d.bindStage(stage, mine, sink, { ...o, cfg, all: roles }) : bindInputs(d, stage, mine, sink, cfg.run.startType)
+        );
       };
       // a device that is not there yet is bound when it comes (a board that is plugged in later); one that goes or comes back is said on the desk
       const look = (first = false) => {

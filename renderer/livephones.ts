@@ -121,7 +121,7 @@ const LivePhonesLib = (function (root: any) {
       last = ran && F.wallAt(f, now) - ran.wall < FRESH_MS ? f.stages.find(s => s.stage === ran.stage) : null;
     if (last && f.event.state !== 'final') {
       const c = f.cells[id]?.[f.stages.indexOf(last)];
-      return { kind: 'done', k: 'Just finished', stage: last, title: `${last.name} ${resultCell(f, c)}`, text: `${c?.status === 'ok' && c.pos ? `P${c.pos} on the stage${c.pos === 1 ? ', the best time tonight' : ''}. ` : ''}${then}` }; // prettier-ignore
+      return { kind: 'done', k: 'Just finished', stage: last, title: `${last.name} ${resultCell(f, c)}`, text: `${c?.status === 'ok' && c.pos ? `P${c.pos} on the stage${c.pos === 1 && !(c.M && last.best && last.best.us !== c.us) ? ', the best time tonight' : ''}. ` : ''}${then}` }; // prettier-ignore
     }
     if (f.event.state === 'final') {
       const row = f.standings.overall.find(r => r.entryId === id);

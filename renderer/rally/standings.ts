@@ -526,11 +526,12 @@ const RallyStandingsLib = (function (root: any) {
   const canBest = (r: { marks?: Result['marks'] }, cfg: Pick<Cfg, 'timing'>) => !r.marks?.M || cfg.timing.manualRecords !== false;
   const isBest = (row: SF.RallyStageRow, among: readonly SF.RallyStageRow[], cfg: Pick<Cfg, 'timing'>) =>
     row.status === 'ok' && row.us !== null && canBest(row, cfg) && !among.some(x => x.status === 'ok' && x.us !== null && canBest(x, cfg) && x.us < row.us!); // prettier-ignore
-  // the fastest time per stage: overall and per class (equal times share it)
-  function stageBests(event: Ev, runs: readonly (Result | SF.RallyRunLike)[], cfg: Cfg) {
+  // the fastest time per stage: overall and per class (equal times share it). winners: who won the stage, so every time counts; else only the times that can
+  // be a best (canBest)
+  function stageBests(event: Ev, runs: readonly (Result | SF.RallyRunLike)[], cfg: Cfg, winners = false) {
     const rs = results(event, runs, cfg);
     const best = (list: SF.RallyStageRow[]): SF.RallyBest | null => {
-      const ok = list.filter(r => r.status === 'ok' && r.us !== null),
+      const ok = list.filter(r => r.status === 'ok' && r.us !== null && (winners || canBest(r, cfg))),
         us = Math.min(...ok.map(r => r.us!));
       return ok.length ? { us, entryIds: ok.filter(r => r.us === us).map(r => r.entryId) } : null;
     };

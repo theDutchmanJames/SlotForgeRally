@@ -68,8 +68,8 @@ test('the rules that do nothing on a stage follow from the facts, and only rules
   ]);
   assert.deepEqual(
     ids(view(1, 'ds', { start: 'flying', flying: true, device: { facts: { ...DF.of('ds'), starts: ['standing', 'flying'] } } })),
-    ['power', 'marshal'],
-    'chosen: no limit'
+    ['start', 'power', 'marshal'],
+    'chosen: said, for whoever does not know it any more'
   );
   assert.deepEqual(ids(view(1, 'ds', { start: 'flying' })), ['power', 'marshal'], 'a stage with a flying start of its own');
   assert.deepEqual(ids(view(1, 'ds', { start: 'flying' }), cfgOf(), { splits: 2 }), ['power', 'marshal', 'splits']);
@@ -277,6 +277,51 @@ test('the hall and the screens leave a time by hand out of the bests when the ru
   assert.deepEqual([yes.best, yes.stageBest, yes.record, yes.pos], [4e7, true, true, 1]);
   assert.deepEqual([no.best, no.stageBest, no.classBest, no.record, no.pos], [null, false, false, false, 1]);
   assert.ok(!no.kinds.includes('fastestOnStage'));
+});
+
+test('a time by hand is no stage best in the results, in Hall Control and on Home either, and still wins its stage', () => {
+  const event = { ...W.event('now'), id: 'x', groups: [], rotation: null, runOrders: {}, overrides: { groups: { mode: 'none' }, timing: { manualRecords: false } } }, // prettier-ignore
+    hall = H.create({ event, nowUs: 0, wall: 0 }),
+    [a, b] = event.entries.filter(
+      (x: Any) => x.checkIn === 'in' && x.classId === event.entries.find((y: Any) => y.checkIn === 'in').classId
+    );
+  const ctx = { nowUs: 2e6, wall: 2000, by: 'D' };
+  hall.command(1, 'call', { entryId: a.entryId }, ctx);
+  assert.equal(hall.command(1, 'typeTime', { us: 2e7, reason: 'x', from: 'stopwatch' }, ctx).error, undefined);
+  hall.command(1, 'accept', {}, ctx);
+  const cfg = hall.cfg(),
+    timed = {
+      ...hall.results().find((r: Any) => r.stage === 1),
+      entryId: b.entryId,
+      runId: 'r2',
+      measuredUs: 21e6,
+      officialUs: 21e6,
+      marks: {}
+    },
+    runs = [...hall.results(), timed];
+  const best = (winners?: boolean) => St.stageBests(hall.event(), runs, cfg, winners)[0].overall;
+  assert.deepEqual([best().us, best(true).us], [21e6, 2e7]);
+  const Facts = require('../renderer/home/homefacts.js'),
+    rows = St.stageResults(hall.event(), runs, cfg, 1),
+    sc: Any = {
+      cfg,
+      cfgOf: hall.cfgOf,
+      event: hall.event(),
+      records: {},
+      rows: () => rows,
+      view: { desks: [{ stage: 1, state: 'Closed', entryId: null }] }
+    };
+  assert.equal(Facts.overview(sc, 1).best, 21e6);
+});
+
+test('a flying start that only the source makes is said, with how to undo it; the virtual hall has lights and power', () => {
+  const start = (v: Any) => L.of(v, cfgOf()).find((x: Any) => x.id === 'start')?.text || '';
+  assert.match(start(view(1, 'ds', { start: 'flying', flying: true })), /set to a flying start.*take the tick off/);
+  assert.equal(start(view(1, 'ds', { start: 'standing' })), '');
+  const raw = { ...Demo.event(0).stages[0], overrides: { run: { startType: 'power' } } };
+  assert.match(L.of(view(1, 'ds', { start: 'flying', flying: true }), cfgOf(), raw).find((x: Any) => x.id === 'start').text, /cannot do the start of the rulebook/); // prettier-ignore
+  const hall = view(1, 'virtual', { device: { facts: { ...DF.of('board'), virtual: true } } });
+  assert.equal(L.relay(hall), true);
 });
 
 // ---- the Help ----
