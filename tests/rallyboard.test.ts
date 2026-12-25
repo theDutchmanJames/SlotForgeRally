@@ -689,3 +689,27 @@ test('a stage that is driven the other way round: the board keeps its cut at max
     await b.boards.closeAll();
   }
 });
+
+test('a start on track power without a relay on its own group of pins is said', async () => {
+  const layout = structuredClone(A.layout);
+  delete layout.slots[1].outputs.power;
+  const p = port({ ...A, layout }),
+    b = bench([p]);
+  await b.boards.kind.usePort(p.port, {});
+  await until(() => b.boards.layoutOf('board:A')?.slots[1].inputs.start, 'the pins');
+  const say = (i: number, startType: string, outputs?: object) =>
+    Src.check(
+      STAGES[i],
+      { ...P.sourceFor(b.boards.layoutOf('board:A'), i + 1, 'board:A'), ...(outputs ? { outputs } : {}) },
+      { settings: b.settings, get: D.get, startType }
+    ) // prettier-ignore
+      .filter((x: Any) => x.code === 'board')
+      .map((x: Any) => x.level + ' ' + x.text);
+  assert.match(say(1, 'power')[0], /^warn The start is on track power, but nothing switches it: its group of pins has no power relay/);
+  assert.deepEqual(say(1, 'standing'), []);
+  assert.deepEqual(say(0, 'power'), [], 'the group of the other stage has one');
+  assert.match(say(0, 'power', { lights: true, power: false })[0], /nothing switches it/);
+  // the app was told that this stage has a relay, as the board has some
+  assert.match(say(1, 'standing', { power: true })[0], /^warn Its group of pins has no power relay/);
+  await b.boards.closeAll();
+});
