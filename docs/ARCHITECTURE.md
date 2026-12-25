@@ -30,7 +30,7 @@ It began as a copy of SlotForge Timing 2.12.2. Comments that name `SlotForgeRest
 | `rally/` | The rally engine: no page, no clock of its own, no devices. `rally/systems/` has the optional game systems |
 | `hall/` | Hall Control: `hallrun.ts` is the running hall, `hallcontrol.ts` its page, `stagedesk.ts` a desk, `hallstore.ts` the storage, `hallphone.ts` the Director on a phone, `service*.ts` the service park |
 | `home/`, `setup/`, `library/`, `results/`, `practice/` | The pages of those names; `library/` is the Database |
-| `devices.ts`, `halldevices.ts`, `stagesources.ts`, `stagehw*.ts`, `stagetest.ts` | The timing devices, which one times which stage, their pages, and the sensor test |
+| `devices.ts`, `halldevices.ts`, `stagesources.ts`, `stagelimits.ts`, `stagehw*.ts`, `stagetest.ts` | The timing devices, which one times which stage, the rules that do nothing there, their pages, and the sensor test |
 | `rallylink.ts`, `rallyboards.ts`, `rallyboard*.ts`, `rallypins.ts`, `rallywiring.ts`, `rallysim.ts` | The Rally board: one link, all links together, its page, its pins, the wiring, and a virtual board |
 | `dsprotocol.ts`, `dstiming.ts`, `trackmate.ts`, `lapboxes.ts`, `keyboarddevice.ts`, `virtualhall.ts` | The other devices. `lapboxes.ts` makes a lap counter (DS, Trackmate) a device of a stage: a lane is a lap line. `dssim.ts` and `trackmatesim.ts` are the virtual boxes |
 | `rallyframe.ts`, `rallyshare.ts`, `rallygame.ts` | What a screen shows, how it gets to the other screens, and the game systems as screens see them |

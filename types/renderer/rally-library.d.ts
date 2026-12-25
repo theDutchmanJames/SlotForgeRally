@@ -18,6 +18,8 @@ declare namespace SF {
     status: RallyStatus;
     /** the measured time (the one records go by) */
     us: number | null;
+    /** made by hand, and its rulebook keeps such a time out of the bests */
+    noBest?: true;
     /** the counted time behind the stage winner */
     gapUs: number | null;
     win: boolean;

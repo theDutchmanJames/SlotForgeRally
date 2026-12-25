@@ -187,7 +187,7 @@ test('jump start, max time, DNF, void and closed', () => {
 test('a stop by the marshal holds the car, a car on the start beam gives a warning', () => {
   const { s } = session();
   s.take(s.hall.crossing({ stage: 4, role: 'marshal', tUs: s.clock.nowUs(), source: 'board:A' }));
-  has(text(s, 4), 'Stopped by the marshal', 'the clock goes on', 'Continue');
+  has(text(s, 4), 'Stopped by the marshal', 'The track still has power', 'The clock goes on', 'Continue');
   s.command(5, 'abort');
   s.take(s.hall.crossing({ stage: 5, role: 'start', tUs: s.clock.nowUs(), source: 'board:B' }));
   has(text(s, 5), 'Car on the start beam');

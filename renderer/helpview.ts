@@ -50,7 +50,7 @@ const HelpViewLib = (function (root: any) {
     [
       'hardware',
       'Timing hardware',
-      ['stagetiming', 'hardware', 'rallyboard', 'rallywiremega', 'rallywirenano', 'rallywireesp', 'rallysafety']
+      ['stagetiming', 'hardware', 'timingtable', 'rallyboard', 'rallywiremega', 'rallywirenano', 'rallywireesp', 'rallysafety']
     ],
     [
       'settings',
@@ -171,7 +171,7 @@ const HelpViewLib = (function (root: any) {
     custom: ['rallylayouts', 'rallywidgets'],
     layouteditor: ['rallylayouts', 'rallywidgets', 'arranging', 'widgetappearance'],
     laphighlights: ['widgetrules', 'widgetappearance'],
-    stagetiming: ['rallyboard', 'hardware'],
+    stagetiming: ['timingtable', 'rallyboard', 'hardware'],
     rallyboard: ['rallywiremega', 'rallywirenano', 'rallywireesp', 'rallysafety'],
     livescreens: ['network', 'phonepages', 'rallylayouts'],
     network: ['phonepages', 'directorphone', 'livescreens'],

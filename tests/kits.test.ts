@@ -208,7 +208,7 @@ const NEEDS: Record<string, Record<string, string>> = {
   }, // prettier-ignore
   timing: {
     dp: 'any', display: 'any', totals: 'any', longTimes: 'any', clockFromMin: 'any', splits: 'sensors', blackoutMs: 'any', minLapSec: 'any',
-    lateStartSec: 'starts', keyboardMergeMs: 'any', lateCrossingGraceMs: 'any', practiceRecords: 'any'
+    lateStartSec: 'starts', keyboardMergeMs: 'any', lateCrossingGraceMs: 'any', practiceRecords: 'any', manualRecords: 'any'
   }, // prettier-ignore
   game: { service: 'any', fuel: 'any', tyres: 'any', damage: 'any', weather: 'any', luck: 'any' }
 };

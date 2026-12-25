@@ -176,8 +176,8 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
               ? `slot ${t.slot} · from ${hm(f, t.wall)}`
               : 'not driven yet'
             : c.win
-              ? s.runs < s.of ? 'stage best so far' : 'stage best' // prettier-ignore
-              : [...(s.type === 'pointToPoint' && at.length ? [at.map(x => time(f, x)).join(' · ')] : [s.laps > 1 ? `${s.laps} laps` : '']), c.penaltyUs ? `+${time(f, c.penaltyUs)} penalty` : '', c.M ? 'stopwatch' : '', c.R ? 're-run' : ''].filter(Boolean).join(' · '); // prettier-ignore
+              ? s.runs < s.of ? 'fastest so far' : 'stage win' // prettier-ignore
+              : [...(s.type === 'pointToPoint' && at.length ? [at.map(x => time(f, x)).join(' · ')] : [s.laps > 1 ? `${s.laps} laps` : '']), c.penaltyUs ? `+${time(f, c.penaltyUs)} penalty` : '', c.M ? 'timed by hand' : '', c.R ? 're-run' : ''].filter(Boolean).join(' · '); // prettier-ignore
         return `<div class="lp-tc${c?.status ? '' : ' nx'}">${chip(s, 'sm')}<span>${esc(s.name)}<small>${esc(note)}</small></span><b class="${c?.win ? 'w' : ''}">${on && here.state === 'Running' ? running(here) : resultCell(f, c)}</b><span class="p${c?.win ? ' w' : ''}">${c?.pos ? 'P' + c.pos : ''}</span></div>`;
       })
       .join('');

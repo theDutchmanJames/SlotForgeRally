@@ -152,9 +152,9 @@ const HallBarLib = (function (root: any) {
     ['slot', 'Next slot', '', 'call groups on'],
     ['announce', 'Announce', '', 'standings'],
     ['screen', 'Run screen', 'F11', 'full screen'],
-    ['stop', 'Hall stop', 'Shift Esc', 'all power off']
+    ['stop', 'Hall stop', 'Shift Esc', 'every stage stops']
   ];
-  const buttons = () => BUTTONS.map(([id, label, key, sub]) => `<button type="button" class="btn${id === 'stop' ? ' rh-stop' : ''}" data-hall="${id}"${id === 'stop' ? ' title="Every stage off, every countdown aborted (Ctrl+Esc, or Shift+Esc)"' : ''}><span>${label}</span><small><kbd>${T.esc(key || HallKeys.keyOf(id as 'slot') || '–')}</kbd>${sub}</small></button>`).join(''); // prettier-ignore
+  const buttons = () => BUTTONS.map(([id, label, key, sub]) => `<button type="button" class="btn${id === 'stop' ? ' rh-stop' : ''}" data-hall="${id}"${id === 'stop' ? ' title="Every countdown stops, and the power goes off where a relay switches it (Ctrl+Esc, or Shift+Esc)"' : ''}><span>${label}</span><small><kbd>${T.esc(key || HallKeys.keyOf(id as 'slot') || '–')}</kbd>${sub}</small></button>`).join(''); // prettier-ignore
 
   const frame = (sc: Scene) =>
     `<div class="rh-hb-flag" data-bar="stripe"></div><div class="rh-hb-in"><div class="rh-hb-state" data-bar="state"></div><div class="rh-hb-rows">${sc.view.desks.map(d => `<div data-bar="row" data-stage="${d.stage}"></div>`).join('')}</div><div class="rh-hb-clock" data-bar="clock"></div><div class="rh-hb-ctl">${buttons()}<div class="rh-hb-pills"><span data-bar="pills"></span><button type="button" class="btn ghost" data-hall="tools" aria-haspopup="menu">${T.ico('sliders')}Tools</button><button type="button" class="btn ghost" data-hlp-open="hallcontrol" aria-label="Help: Hall Control" title="Help (Shift+F1)">?</button></div></div></div>`;

@@ -44,6 +44,7 @@ const LibraryBookLib = (function (root: any) {
           classId: e.classId,
           status: r.status,
           us: r.status === 'ok' ? r.measuredUs : null,
+          ...(St.canBest(r, cfg) ? {} : { noBest: true as const }),
           gapUs: r.status === 'ok' && r.us !== null ? (r.gapUs ?? (r.pos === 1 ? 0 : null)) : null,
           win: final && !!cell?.stageWin,
           classWin: final && !!cell?.classStageWin,
@@ -253,7 +254,7 @@ const LibraryBookLib = (function (root: any) {
     /** the fastest of a rally on a stage, in a class ('': of all) */
     const bestOf = (eventId: string, stageId: string, classId = '') =>
       runs
-        .filter(r => r.eventId === eventId && r.stageId === stageId && r.us !== null && (!classId || r.classId === classId))
+        .filter(r => r.eventId === eventId && r.stageId === stageId && r.us !== null && !r.noBest && (!classId || r.classId === classId))
         .sort((a, b) => a.us! - b.us!)[0] || null;
     // (there are thousands of them in a big club, and a page shows those of one car, one driver or one stage)
     const had: { f: Whose; rows: readonly SF.RallyBestRow[] }[] = src.ask

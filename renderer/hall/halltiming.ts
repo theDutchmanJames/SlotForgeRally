@@ -9,6 +9,7 @@ const HallTimingLib = (function (root: any) {
   const S: typeof RallyStageLib = node ? require!('../rally/stage.js') : root.RallyStage;
   // (these load after the hall)
   const Sources = (): typeof StageSourcesLib => (node ? require!('../stagesources.js') : root.StageSources);
+  const Limits = (): typeof StageLimitsLib => (node ? require!('../stagelimits.js') : root.StageLimits);
   const Keys = (): typeof KeyboardDeviceLib => (node ? require!('../keyboarddevice.js') : root.KeyboardDevice);
   type EventStage = SF.RallyEventStage;
   type Night = ReturnType<typeof StageSourcesLib.bindAll>;
@@ -37,7 +38,7 @@ const HallTimingLib = (function (root: any) {
       first = v.issues.find(i => i.level === v.level),
       byKey = !d || d.facts.inputs === 'next',
       lights = !!v.source?.outputs?.lights,
-      power = !!v.source?.outputs?.power,
+      power = Limits().relay(v),
       out = [lights ? 'lights' : v.startType === 'standing' ? 'lights on the screen' : '', power ? 'power' : ''].filter(Boolean);
     const short = {
       notConnected: keyNow && v.key ? `lost · ${v.key} times it` : 'not connected',

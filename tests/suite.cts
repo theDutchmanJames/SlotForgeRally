@@ -61,6 +61,7 @@ module.exports = [
   ['keyboarddevice.test.js', 'node-test'],
   ['stagesources.test.js', 'node-test'],
   ['stagehw.test.js', 'node-test'],
+  ['stagelimits.test.js', 'node-test'],
   ['rallyresults.test.js', 'node-test'],
   ['finalcheck.test.js', 'node-test'],
   ['rulebookui.test.js', 'node-test'],

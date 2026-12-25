@@ -16,6 +16,7 @@ html .wz-msg:empty{display:none}
 html .wz-note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--ink) 4%,var(--panel));font-size:12.5px;color:var(--muted)}
 html .wz-note>span{flex:1;min-width:220px}
 html .wz-note b{color:var(--ink);font-weight:600}
+html .wz-note ul{margin:6px 0 0;padding-left:18px}
 html .wz-card :is(button,input,select,.wz-pic):focus-visible{outline:3px solid #4c9aff;outline-offset:2px}
 /* the gantry */
 html .wz-band{margin:0 -28px 20px;padding:14px 28px 16px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 35%,var(--panel))}

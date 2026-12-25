@@ -79,7 +79,9 @@ declare namespace SF {
     /** in the rally: '2', 'C1', and the gap to the leader */
     overall: string;
     overallGapUs: number | null;
+    /** a time made by hand; typed: not with a key, somebody typed it */
     M: boolean;
+    typed?: true;
     R: boolean;
     edited: boolean;
     stageBest: boolean;
@@ -224,6 +226,8 @@ declare namespace SF {
     record: RallyFrameRecord | null;
     classRecords: Record<string, RallyFrameRecord>;
     device: RallyFrameDevice | null;
+    /** a relay switches the track power here; without one the track always has power */
+    relay: boolean;
     power: boolean | null;
     commands: RallyCommandName[];
   }

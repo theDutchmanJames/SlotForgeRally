@@ -538,22 +538,24 @@ const RallyWidgetsLib = (function (root: any) {
   const gapColour = (us: number | null) => (us === null ? 'mut' : us > 0 ? 'bad' : 'good');
   const resultBadge = (d: Draw, r: Result) =>
     r.stageBest
-      ? '<span class="badge best">P1 · stage best</span>'
+      ? `<span class="badge best">P${r.pos} · stage best</span>`
       : r.pos
         ? `<span class="badge ${r.classBest ? 'best' : 'ghost'}">P${r.pos} · ${G(d, r.gapUs)}</span>`
         : '';
   function resultWords(d: Draw, r: Result): string {
     const c = classOf(d, car(d, r.entryId).classId)?.name || '';
-    return [r.classPos ? `${ordinal(r.classPos)} in ${esc(c)}` : '', r.M ? 'typed in' : '', r.penalties.filter(p => !p.removed).map(p => `${esc(p.label)}${p.us ? ' ' + G(d, p.us) : ''}`).join(' · '), d.f.event.stamp].filter(Boolean).join(' · '); // prettier-ignore
+    return [r.classPos ? `${ordinal(r.classPos)} in ${esc(c)}` : '', r.M ? (r.typed ? 'typed in' : 'timed by hand') : '', r.penalties.filter(p => !p.removed).map(p => `${esc(p.label)}${p.us ? ' ' + G(d, p.us) : ''}`).join(' · '), d.f.event.stamp].filter(Boolean).join(' · '); // prettier-ignore
   }
   const stopWords = (d: Draw, r: Result | null | undefined) =>
     r ? `${REASON[r.reason || ''] || 'Over the max time'}${r.stoppedUs !== null ? ' at ' + T(d, r.stoppedUs) : ''}` : '';
+  // (without a relay nothing switches the track power of this stage)
+  const relay = (s: Stage) => s.relay;
   // the words under a stage's clock, for every state
   function under(d: Draw, s: Stage): string {
     const r = s.run,
       rec = s.record ? ` · record ${T(d, s.record.us)}` : '',
       res = r?.result;
-    if (s.held) return 'The marshal stopped the car · power off';
+    if (s.held) return `The marshal stopped the car · ${relay(s) ? 'power off' : 'the track still has power'}`;
     switch (s.state) {
       case 'CarCalled':
         return d.f.event.practiceLaps ? `Practice next · ${d.f.event.practiceLaps} laps${rec}` : `To the line, please${rec}`;
@@ -570,7 +572,7 @@ const RallyWidgetsLib = (function (root: any) {
       case 'Finished':
         return `Finished${res ? ' · ' + resultWords(d, res) : ''}`;
       case 'MaxTime':
-        return stopWords(d, res) + ' · power cut';
+        return stopWords(d, res) + (relay(s) ? ' · power cut' : ' · the track still has power');
       case 'DNF':
         return stopWords(d, res) || 'Did not finish';
       case 'Void':
@@ -695,7 +697,7 @@ const RallyWidgetsLib = (function (root: any) {
         r = s.run,
         res = r?.result,
         laps = r?.points.filter(p => p.lapUs !== null) || [];
-      const sub = s.state === 'Running' && isLap(s) && d.o.laps !== false ? `This lap ${lv(d, 'lap', s)}${laps.length ? ` · last lap ${T(d, laps[laps.length - 1].lapUs)}` : ''}` : s.state === 'Finished' && r ? (res?.M ? 'Typed in from the stopwatch · marked manual' : `Car ${car(d, r.entryId).no} · ${esc(car(d, r.entryId).name)} · held`) : under(d, s); // prettier-ignore
+      const sub = s.state === 'Running' && isLap(s) && d.o.laps !== false ? `This lap ${lv(d, 'lap', s)}${laps.length ? ` · last lap ${T(d, laps[laps.length - 1].lapUs)}` : ''}` : s.state === 'Finished' && r ? (res?.M ? `${res.typed ? 'Typed in from the stopwatch' : 'Timed by hand'} · marked manual` : `Car ${car(d, r.entryId).no} · ${esc(car(d, r.entryId).name)} · held`) : under(d, s); // prettier-ignore
       const right =
         s.state === 'Running' && r && isLap(s)
           ? `lap ${r.lap} / ${r.laps}`
@@ -895,7 +897,12 @@ const RallyWidgetsLib = (function (root: any) {
         can = (...c: SF.RallyCommandName[]) => c.find(x => s.commands.includes(x)),
         some = !!s.run?.result || !!s.last;
       const go = can('start', 'restartJump', 'continueRun', 'arm', 'practice'),
-        GO: Record<string, string> = { arm: 'To the line', practice: 'Practice', restartJump: 'Start again', continueRun: 'Power on' };
+        GO: Record<string, string> = {
+          arm: 'To the line',
+          practice: 'Practice',
+          restartJump: 'Start again',
+          continueRun: relay(s) ? 'Power on' : 'Continue'
+        };
       const list: [string, string | undefined, string?][] = [
         [s.state === 'CarCalled' ? 'Skip car' : 'Call car', s.state === 'CarCalled' ? can('skip') : can('call')],
         [GO[go || ''] || 'Start', go, 'go'],
@@ -906,7 +913,7 @@ const RallyWidgetsLib = (function (root: any) {
         [s.state === 'Finished' ? 'Accept, next' : 'Next car', can('next', 'accept')],
         ['Penalty', some ? 'penalty' : undefined],
         ['Edit time', some ? 'editTime' : undefined],
-        ['Power off', 'powerOff']
+        ['Power off', relay(s) ? 'powerOff' : undefined]
       ];
       return { html: `${head(d, `Run buttons · stage ${s.stage} ${keyOf(s) ? ` · key ${esc(keyOf(s))}` : ''}`)}<div class="ctl grow" style="--n:5">${list.map(x => button(d, x, s.stage, s.lane)).join('')}</div>`, cls: 'fill', stage: s }; // prettier-ignore
     },
@@ -1190,7 +1197,7 @@ const RallyWidgetsLib = (function (root: any) {
 
     rahallbuttons(d) {
       const keys = d.f.stages.length;
-      return { html: `${head(d, 'Hall · all stages')}<div class="ctl" style="--n:3">${button(d, ['Hall stop · all power off', 'hallStop', 'halt'], 0)}${button(d, ['Call next group', d.f.slot?.nextWall ? 'nextSlot' : undefined], 0)}${button(d, ['Announce', 'announce'], 0)}</div><span class="wsub foot">Keys: F1–F${keys} are the backup keys of the stages while Hall Control is open</span>` }; // prettier-ignore
+      return { html: `${head(d, 'Hall · all stages')}<div class="ctl" style="--n:3">${button(d, [d.f.stages.every(relay) ? 'Hall stop · all power off' : 'Hall stop · every stage', 'hallStop', 'halt'], 0)}${button(d, ['Call next group', d.f.slot?.nextWall ? 'nextSlot' : undefined], 0)}${button(d, ['Announce', 'announce'], 0)}</div><span class="wsub foot">Keys: F1–F${keys} are the backup keys of the stages while Hall Control is open</span>` }; // prettier-ignore
     },
 
     rastamp(d) {

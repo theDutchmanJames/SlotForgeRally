@@ -146,6 +146,8 @@ declare namespace SF {
       keyboardMergeMs: number;
       lateCrossingGraceMs: number;
       practiceRecords: 'apart' | 'notKept';
+      /** a time made by hand (the mark M) can be a record, a personal best and the best of the stage */
+      manualRecords: boolean;
     };
     groups: {
       mode: 'golf' | 'fixed' | 'free' | 'none';
@@ -659,7 +661,8 @@ declare namespace SF {
     shownUs: number | null;
     penalties: RallyPenaltyLine[];
     effects: RallyEffect[];
-    marks: { M: boolean; R: boolean; edited: boolean; effects: boolean };
+    /** M: a time made by hand, with a key or typed; typed: somebody typed it */
+    marks: { M: boolean; R: boolean; edited: boolean; effects: boolean; typed?: true };
     accepted: boolean;
     flags: string[];
     attempt: number | null;
@@ -871,6 +874,8 @@ declare namespace SF {
     classPos: number;
     /** to the fastest other run of the stage */
     gapUs: number | null;
+    /** the best of the stage, or only of its class (a time by hand can be left out by the rulebook: timing.manualRecords) */
+    best: 'stage' | 'class' | null;
   }
   /** what a desk needs from the hall */
   interface RallyDeskHost {

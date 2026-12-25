@@ -245,8 +245,10 @@ const RallyCallsLib = (function (root: any) {
       const ONE: Partial<Record<SF.RallyNotice['kind'], string>> = { called: 'rcall', calledAgain: 'rcallagain', practiceDone: 'rready', green: 'rgo', jumpStart: 'rjump', noGreen: 'rnogreen', beamHeld: 'rbeamheld', noisySensor: 'rsensor', maxTime: 'rmaxtime', rerunGiven: 'rrerun', marshalStop: 'rmarshal' }; // prettier-ignore
       const MOMENT: Partial<Record<SF.RallyNotice['kind'], string>> = { called: 'called', green: 'green', jumpStart: 'jump', maxTime: 'out', marshalStop: 'marshal', finished: 'finish', fastestOnStage: 'best' }; // prettier-ignore
       for (const n of notices) {
-        let id = ONE[n.kind];
-        const desk = at(n);
+        const desk = at(n),
+          // (a flying start has no lights: its clock starts at the line, long after a "Green!")
+          dull = n.kind === 'green' && desk?.startType === 'flying';
+        let id = dull ? undefined : ONE[n.kind];
         if (n.kind === 'noGreen' && desk && 'run' in desk) dark.add(tryOf(desk as ReturnType<typeof desksOf>[number]));
         if (n.kind === 'beamHeld') {
           const k = deskKey({ stage: n.stage, lane: n.lane }),
@@ -270,7 +272,7 @@ const RallyCallsLib = (function (root: any) {
         if (n.kind === 'notCalled')
           for (const e of n.entryIds || []) tell('rnotrun', { ...stageVars(at(n)), ...car(f, e) }, n.stage, f, factsOf(f, e));
         if (id) tell(id, vars(n), n.stage, f, factsOf(f, n.entryId));
-        const heard = MOMENT[n.kind];
+        const heard = dull ? undefined : MOMENT[n.kind];
         if (heard) sound(heard, f, n.entryId, n.stage);
         if (n.kind === 'called' && f.event.runsOf > 1 && f.event.runs === f.event.runsOf - 1)
           tell('rlastrun', vars(n), 0, f, factsOf(f, n.entryId));

@@ -156,7 +156,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
       2
     ),
     c('rmarshal', RUN, 'The marshal stopped the car', CAR, ['The marshal has stopped the car.', 'Stopped by the marshal. Please wait.'], 1),
-    c('rmarshalgo', RUN, 'The car may go on', CAR, ['You can go on, {driver}.', 'The power is back on. Go, {driver}!'], 1),
+    c('rmarshalgo', RUN, 'The car may go on', CAR, ['You can go on, {driver}.', 'The stage is yours again. Go, {driver}!'], 1),
     c(
       'rfirsttime',
       RESULT,

@@ -27,7 +27,7 @@ const DeviceFactsLib = (function (root: any) {
     // laps, a clock per lane: a lane can only be a lap line. Neither has start lights, so with a standing start they count down on the screen: the car waits
     // before the sensor, and its first crossing is its departure (an early one is a jump start).
     trackmate: { unit: 'the Trackmate', inputs: 'sensors', starts: ['standing', 'flying', 'manual'], marshal: true },
-    ds: { unit: 'the DS', inputs: 'lapLine', starts: ['standing', 'flying', 'manual'], mute: true },
+    ds: { unit: 'the DS', inputs: 'lapLine', starts: ['standing', 'flying', 'manual'], mute: true, oneBridge: true },
     // one key, for whatever the stage expects next; the start lights are on the screen
     keyboard: { unit: 'the keyboard', inputs: 'next', byHand: true },
     virtual: { unit: 'the virtual hall', lights: true, power: true, marshal: true, maxCut: true, virtual: true }

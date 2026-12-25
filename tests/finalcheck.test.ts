@@ -17,7 +17,7 @@ test('after the last run: what the Director reads, in the numbers of DATA §6', 
   assert.deepEqual(b.blocked(), []);
   assert.match(row(b, 'noResult').text, /110 of 110 runs/);
   assert.equal(row(b, 'maxTimes').text, '2 max times (car 9 on Stage 3, breakdown · car 20 on Stage 4, missed as a late entry) · 0 DNS');
-  assert.equal(row(b, 'manual').text, '2 typed by hand, marked (M): car 14 on Stage 2 · car 21 on Stage 5');
+  assert.equal(row(b, 'manual').text, '2 timed by hand, marked (M): car 14 on Stage 2 · car 21 on Stage 5');
   assert.match(row(b, 'changes').text, /Run again: car 16 on Stage 5; the old run is kept in the audit trail/);
   assert.equal(row(b, 'protests').text, 'Protest time 10 min · closed 21:35');
   assert.equal(row(b, 'scrutineering').text, '22 of 22 cars passed scrutineering. Car 9 failed at 18:38 and passed its re-check at 18:52.');

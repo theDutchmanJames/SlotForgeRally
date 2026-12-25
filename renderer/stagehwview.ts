@@ -61,6 +61,7 @@ const StageHwView = (() => {
     inside(el, t);
   }
 
+  const limitsOf = (v: readonly SF.StageHardware[]) => StageLimits.lines(v, x => StageSources.cfgFor(x.stage as SF.RallyStage), StageSources.stages()); // prettier-ignore
   const nowOf = () => ({ now: performance.now(), wall: wall(), last: Devices.last, live: StageSources.provider().live, advanced: !!settings().hwAdvanced, dp: Speed.timesOf(settings()).dp }); // prettier-ignore
   const offersNow = () =>
     (typeof HwDetect === 'undefined' ? [] : HwDetect.offers)
@@ -85,7 +86,14 @@ const StageHwView = (() => {
       case 'diag':
         return StageHw.diagHtml(Devices.all(), Devices.log(), v, wall());
       default:
-        return StageHw.deskHtml(v, S, { ...nowOf(), title: StageSources.provider().title?.() || '', doubles, pressed: pressedNow(), lost });
+        return StageHw.deskHtml(v, S, {
+          ...nowOf(),
+          title: StageSources.provider().title?.() || '',
+          doubles,
+          pressed: pressedNow(),
+          lost,
+          limits: limitsOf(v)
+        });
     }
   }
   function draw() {
@@ -182,7 +190,15 @@ const StageHwView = (() => {
     let map = { ...(settings().stageSources || {}) };
     const d = document.createElement('dialog');
     d.className = 'appdlg sh sh-dlg wide';
-    const drawIt = () => put(d, StageHw.sourceHtml(v, map[id]?.device ? map[id] : null, Devices.all(), { stages, settings: settings() }));
+    const drawIt = () =>
+      put(
+        d,
+        StageHw.sourceHtml(v, map[id]?.device ? map[id] : null, Devices.all(), {
+          stages,
+          settings: settings(),
+          limits: limitsOf([StageSources.view(raw, { ...settings(), stageSources: map })])
+        })
+      );
     const close = () => {
       d.close();
       d.remove();

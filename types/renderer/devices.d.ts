@@ -38,6 +38,8 @@ declare namespace SF {
     marshal: boolean;
     /** cuts the power at max time by itself */
     maxCut: boolean;
+    /** all its lanes pass under one timing bridge */
+    oneBridge?: true;
     /** its times are taken by hand (the result is marked M) */
     byHand: boolean;
     /** nothing real is timed */

@@ -419,8 +419,11 @@ const HallControlLib = (function (root: any) {
   }
   async function hallStop() {
     if (!session) return;
-    const ok = await Dialog.confirm('Every stage loses its power and every countdown is aborted. A car that is running keeps its clock: continue it, or give it a re-run.', { title: 'Stop the whole hall?', ok: 'Stop the hall', cancel: 'Keep running', danger: true }); // prettier-ignore
-    if (ok && session) session.take(session.hall.hallStop(session.ctx()));
+    const powerOf = () => session!.hall.event().stages.map(s => ({ ...s, power: !!session!.timing?.of(s.stage)?.power })),
+      ok = await Dialog.confirm(StageLimits.stopText(powerOf()), { title: 'Stop the whole hall?', ok: 'Stop the hall', cancel: 'Keep running', danger: true }); // prettier-ignore
+    if (!ok || !session) return;
+    session.take(session.hall.hallStop(session.ctx()));
+    for (const s of powerOf()) if (!s.power) session.say(s.stage, `Hall stop. ${StageLimits.STILL_ON}`, 'bad', 20 * SECOND_US);
   }
   async function nextSlot() {
     if (!session) return;
@@ -533,7 +536,7 @@ const HallControlLib = (function (root: any) {
     menu = document.createElement('div');
     menu.className = 'rh rh-menu';
     menu.setAttribute('role', 'menu');
-    menu.innerHTML = `<h4>Stage ${focus}</h4>${item('pick', 'Call another car…', 'Shift+C · any car that still has to run here')}${item('cards', 'Paper time cards…', 'type a stack of cards in one go')}${item('close', closed ? 'Reopen this stage' : 'Close this stage', closed ? '' : 'every run done: power off')}<h4>Hall</h4>${item('results', 'Results…', 'standings, matrix, awards, export')}${item('check', 'Final check…', 'make the results final')}${item('audit', 'Audit trail…', 'every change, who and why')}${ServicePark.tools(
+    menu.innerHTML = `<h4>Stage ${focus}</h4>${item('pick', 'Call another car…', 'Shift+C · any car that still has to run here')}${item('cards', 'Paper time cards…', 'type a stack of cards in one go')}${item('close', closed ? 'Reopen this stage' : 'Close this stage', closed ? '' : s.timing?.of(focus)?.power ? 'every run done: power off' : 'every run done')}<h4>Hall</h4>${item('results', 'Results…', 'standings, matrix, awards, export')}${item('check', 'Final check…', 'make the results final')}${item('audit', 'Audit trail…', 'every change, who and why')}${ServicePark.tools(
       s.hall.cfg()
     )
       .map(t => item(...t))

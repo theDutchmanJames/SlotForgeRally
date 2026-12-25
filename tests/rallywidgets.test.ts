@@ -285,7 +285,7 @@ test('names are escaped, colours are checked, and a title of the widget takes th
 test('run buttons: only what the engine allows now, and only where commands are', () => {
   const html = draw('rabuttons', {}, state('now', 4, { commands: true })),
     on = [...html.matchAll(/<button type="button" class="[^"]*"( disabled)? data-rally-cmd="(\w*)"/g)].filter(m => !m[1]).map(m => m[2]);
-  assert.deepEqual(on, ['stop', 'breakdown', 'dnf', 'penalty', 'editTime', 'powerOff']);
+  assert.deepEqual(on, ['stop', 'breakdown', 'dnf', 'penalty', 'editTime']); // (a DS: no relay, so no power to switch)
   assert.ok(!/<button(?![^>]* disabled)/.test(draw('rabuttons')), 'a screen that only shows has no live buttons');
   const button = { disabled: false, dataset: { rallyCmd: 'stop', rallyStage: '4' } };
   assert.deepEqual(R.commandOf({ closest: () => button }), { stage: 4, command: 'stop' });

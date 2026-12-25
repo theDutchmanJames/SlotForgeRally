@@ -7,6 +7,7 @@ const StageHwLib = (function (root: any) {
   const Src: typeof StageSourcesLib = node ? require!('./stagesources.js') : root.StageSources;
   const Facts: typeof DeviceFactsLib = node ? require!('./devicefacts.js') : root.DeviceFacts;
   const Keys: typeof KeyboardDeviceLib = node ? require!('./keyboarddevice.js') : root.KeyboardDevice;
+  const Limits: typeof StageLimitsLib = node ? require!('./stagelimits.js') : root.StageLimits;
   const Test: typeof StageTestLib = node ? require!('./stagetest.js') : root.StageTest;
   type View = SF.StageHardware;
   type Device = SF.DeviceInstance;
@@ -107,7 +108,7 @@ const StageHwLib = (function (root: any) {
       on.lights
         ? `<span class="sh-o">${gantry(live?.reds, live?.green)}</span>`
         : na('bulb', v.startType === 'standing' ? 'Lights on the screen' : 'No lights')
-    }${on.power ? yes('power', 'Power', live ? (live.power ? 'on' : 'off') : 'relay') : na('power', 'No power control')}${
+    }${on.power && (f.virtual || Limits.relay(v)) ? yes('power', 'Power', live ? (live.power ? 'on' : 'off') : 'relay') : na('power', 'No power control')}${
       on.marshal ? yes('hand', 'Marshal', 'ready') : f.maxCut ? '' : na('cut', 'Max time: clock only')
     }</div>`;
   }
@@ -204,7 +205,7 @@ const StageHwLib = (function (root: any) {
         : o.double
           ? `<div class="sh-out">${o.double.can ? btn(`data-sh-blackout="${esc(o.double.device)}|${esc(o.double.input)}"`, 'Raise its blackout to 50 ms') : ''}${btn(`data-sh-test="${esc(s.id)}"`, 'Test the sensors', { cls: 'sm ghost' })}</div>`
           : outputsHtml(v, live)
-    }<div class="sh-foot"><span class="lt">${took && d!.facts.maxCut && !d!.facts.virtual ? 'The board’s safe state: power off, lights red.' : lastText}</span>${cap(v.key, o.pressed)}</div></article>`;
+    }<div class="sh-foot"><span class="lt">${took && d!.facts.maxCut && !d!.facts.virtual ? 'In its safe state a board switches its relays off and its lights to red.' : lastText}</span>${cap(v.key, o.pressed)}</div></article>`;
   }
   const iconOf = (d: Pick<Device, 'kind'>): SF.DeviceIcon => (root.Devices?.kind?.(d.kind)?.icon as SF.DeviceIcon) || 'box';
 
@@ -235,10 +236,19 @@ const StageHwLib = (function (root: any) {
   }
   const emptyHtml = () =>
     `<section class="sh-ec"><div class="sh-ecl"><span class="sh-ectile">${ic('timer', 'l')}</span><h4>No stages yet</h4><p>Make the stages of your hall in the Database. Then each of them gets its own timing here: a Rally board, a lane of a DS or Trackmate, or a key.</p><ul class="sh-ecadds"><li>${ic('check', 's')}Several devices at the same time, each for its own stages</li><li>${ic('check', 's')}A live light for every sensor</li><li>${ic('check', 's')}A backup key per stage</li></ul><div class="row">${btn('data-sh-go="database"', 'Open the Database', { cls: 'primary' })}${btn('data-sh-page="devices"', 'Connect a device first', { cls: 'ghost' })}</div></div></section>`;
+  /** what the rulebook asks and the timing does not do: to know, nothing to put right */
+  const limitsHtml = (l: readonly { title: string; text: string }[], title: string) =>
+    l.length ? `<div class="sh-info sh-limits">${ic('info')}<div><b>${esc(title)}</b><ul>${l.map(x => `<li><b>${esc(x.title)}.</b> ${esc(x.text)}</li>`).join('')}</ul></div></div>` : ''; // prettier-ignore
   function deskHtml(
     views: readonly View[],
     settings: SF.Settings,
-    o: Now & { title?: string; doubles?: Record<string, Double>; pressed?: Record<string, boolean>; lost?: Record<string, number> }
+    o: Now & {
+      title?: string;
+      doubles?: Record<string, Double>;
+      pressed?: Record<string, boolean>;
+      lost?: Record<string, number>;
+      limits?: ReturnType<typeof Limits.lines>;
+    }
   ) {
     const top =
       head(
@@ -250,7 +260,7 @@ const StageHwLib = (function (root: any) {
     if (!views.length) return top + emptyHtml();
     return `${top}${heroHtml(views, settings, o.title || '')}<div class="sh-desk">${views
       .map(v => cardHtml(v, { ...o, double: o.doubles?.[v.stage.id] || null, pressed: o.pressed?.[v.stage.id] }))
-      .join('')}</div>`;
+      .join('')}</div>${limitsHtml(o.limits || [], 'What your timing does not do')}`;
   }
 
   // ---- Devices ----
@@ -446,7 +456,7 @@ const StageHwLib = (function (root: any) {
     v: View,
     draft: SF.StageSource | null,
     devices: readonly Device[],
-    o: { stages: readonly SF.RallyStage[]; settings: SF.Settings }
+    o: { stages: readonly SF.RallyStage[]; settings: SF.Settings; limits?: ReturnType<typeof Limits.lines> }
   ) {
     const s = v.stage,
       raw = o.stages.find(x => x.id === s.id) || s,
@@ -499,7 +509,7 @@ const StageHwLib = (function (root: any) {
       ? `<div class="sh-amb">${ic('alert')}<span><b>With this the rally does not count.</b> Its cars are imaginary: a rally with even one stage like that never counts for a championship, a record or a personal best, also when it was planned as a normal rally.</span></div>`
       : '';
     const bad = issues.filter(i => i.level === 'bad');
-    return `<header class="sh-dh">${tile(s)}<div><span class="eye">What times this stage</span><h3>${esc(s.name)}</h3></div></header><div class="sh-db"><div class="sh-picks">${cards}</div>${roles ? `<h4 class="sh-gh">Its sensors</h4><div class="sh-roleset">${roles}</div>` : ''}${outputs ? `<h4 class="sh-gh">What the board does here</h4><div class="sh-ticks">${outputs}</div>` : ''}${unreal}${flying}${bad.map(i => `<div class="sh-amb">${ic('alert')}<span>${esc(i.text)}.</span></div>`).join('')}</div><footer class="sh-df">${v.source ? btn('data-sh-none', 'Nothing times it', { cls: 'ghost' }) : ''}<span class="sp"></span>${btn('data-sh-cancel', 'Cancel', { cls: '' })}${btn('data-sh-save', 'Use this', { cls: 'primary', off: !draft || bad.length > 0 })}</footer>`;
+    return `<header class="sh-dh">${tile(s)}<div><span class="eye">What times this stage</span><h3>${esc(s.name)}</h3></div></header><div class="sh-db"><div class="sh-picks">${cards}</div>${roles ? `<h4 class="sh-gh">Its sensors</h4><div class="sh-roleset">${roles}</div>` : ''}${outputs ? `<h4 class="sh-gh">What the board does here</h4><div class="sh-ticks">${outputs}</div>` : ''}${unreal}${flying}${bad.map(i => `<div class="sh-amb">${ic('alert')}<span>${esc(i.text)}.</span></div>`).join('')}${limitsHtml(o.limits || [], 'What it does not do here')}</div><footer class="sh-df">${v.source ? btn('data-sh-none', 'Nothing times it', { cls: 'ghost' }) : ''}<span class="sp"></span>${btn('data-sh-cancel', 'Cancel', { cls: '' })}${btn('data-sh-save', 'Use this', { cls: 'primary', off: !draft || bad.length > 0 })}</footer>`;
   }
 
   // ---- adding a device (a window) ----

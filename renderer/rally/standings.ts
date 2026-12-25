@@ -522,6 +522,10 @@ const RallyStandingsLib = (function (root: any) {
       }))
     };
   }
+  /** whether a time can be the best of its stage, a personal best or a record: the rulebook can leave out the ones made by hand */
+  const canBest = (r: { marks?: Result['marks'] }, cfg: Pick<Cfg, 'timing'>) => !r.marks?.M || cfg.timing.manualRecords !== false;
+  const isBest = (row: SF.RallyStageRow, among: readonly SF.RallyStageRow[], cfg: Pick<Cfg, 'timing'>) =>
+    row.status === 'ok' && row.us !== null && canBest(row, cfg) && !among.some(x => x.status === 'ok' && x.us !== null && canBest(x, cfg) && x.us < row.us!); // prettier-ignore
   // the fastest time per stage: overall and per class (equal times share it)
   function stageBests(event: Ev, runs: readonly (Result | SF.RallyRunLike)[], cfg: Cfg) {
     const rs = results(event, runs, cfg);
@@ -712,6 +716,8 @@ const RallyStandingsLib = (function (root: any) {
     gapText,
     stampOf,
     matrix,
+    canBest,
+    isBest,
     stageBests,
     awardRows,
     awards,
