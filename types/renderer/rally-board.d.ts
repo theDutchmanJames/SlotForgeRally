@@ -153,6 +153,8 @@ declare namespace SF {
     source: string;
     /** the pin it came from */
     input?: string;
+    /** the board it came from, when that is not the one that has the slot of the stage */
+    uid?: string;
   }
   interface RallyBoardStatus {
     stage: number;
@@ -203,8 +205,10 @@ declare namespace SF {
     boardLights?: boolean;
     /** leaving this long before the go is no jump: the board cannot know that, so the engine judges */
     jumpToleranceMs?: number;
-    /** the app gives its sensors other roles than the board does: the engine judges everything */
+    /** a beam of the stage is not where the board looks for it (another role, another slot, another board): the engine ends the run, not the board */
     mapped?: boolean;
+    /** the beam it starts at is one of those: the board can neither see a jump nor a start by a crossing */
+    startElsewhere?: boolean;
     /** two cars at once, one per lane. With a slot for each lane the board does all of it per lane; with one slot it only times and switches */
     parallel?: boolean;
   }
@@ -214,6 +218,8 @@ declare namespace SF {
     slot: number;
     /** two cars at once: the slot of lane 2, so that each lane has its own lights, power and max time (slot: lane 1) */
     lane2?: number;
+    /** its beams that are on another slot or another board: only their passes come from there; lights, power and max time stay on `slot` */
+    far?: { uid: string; slot: number; role: RallyBoardInRole }[];
   }
   /** what the app keeps of a board it has met, by uid */
   interface RallyBoardKnown {

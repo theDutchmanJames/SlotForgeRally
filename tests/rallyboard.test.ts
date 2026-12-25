@@ -519,3 +519,132 @@ test('a sensor that keeps switching is named: on the card of the board, until it
   p.sim.setPin(pin, 1);
   await until(() => b.get('board:A').status.state === 'ok', 'quiet again');
 });
+
+// a Mega whose first group has a finish of its own beside its lap line, for another stage
+const lentLayout = () => {
+  const l = structuredClone(K.readyLayouts('mega')[0].layout);
+  l.slots[0].inputs.finish = { pin: 'A15', inv: 0, blackoutMs: 20, edge: 'b' };
+  return l;
+};
+const hearing = () => {
+  const got: Any[] = [],
+    t0 = performance.now(),
+    sink = { nowUs: () => Math.round((performance.now() - t0) * 1000), crossing: (c: Any) => got.push(c), status: (s: Any) => got.push(s), notice: (n: Any) => got.push(n) }; // prettier-ignore
+  return { got, sink, now: () => sink.nowUs() };
+};
+
+test('a finish on another group of the same board: it reaches its stage, the board neither ends the run nor cuts, and the other stage hears nothing', async () => {
+  const p = port({ ...A, layout: lentLayout() }),
+    b = bench([p]);
+  await b.boards.kind.usePort(p.port, {});
+  await until(() => b.boards.layoutOf('board:A')?.slots[0].inputs.finish, 'the pins');
+  const lay = b.boards.layoutOf('board:A'),
+    climb = P.sourceFor(lay, 2, 'board:A'),
+    lap = P.sourceFor(lay, 1, 'board:A');
+  climb.roles = climb.roles.map((r: Any) => (r.role === 'finish' ? { ...r, input: 'A15' } : r));
+  lap.roles = lap.roles.filter((r: Any) => r.role !== 'finish');
+  b.settings.stageSources = { [STAGES[0].id]: lap, [STAGES[1].id]: { ...climb, tested: 5 } };
+  assert.deepEqual(b.boards.places('board:A'), { 1: STAGES[0].id, 2: STAGES[1].id });
+  assert.deepEqual(Src.check(STAGES[1], climb, { stages: STAGES, settings: b.settings, get: D.get }), []);
+  const { got, sink, now } = hearing(),
+    night = Src.bindAll(STAGES, () => b.settings, sink),
+    sent = () => b.boards.link('board:A').lastLines.filter((l: Any) => l.out).map((l: Any) => l.text); // prettier-ignore
+  night.command({ cmd: 'arm', stage: 1, startType: 'flying', maxCutUs: 60e6 }, now());
+  night.command({ cmd: 'power', stage: 1, on: true }, now());
+  night.command({ cmd: 'countdown', stage: 2, schedule: { reds: 1, intervalMs: 100, delayMs: 50 }, onJump: 'abort', maxCutUs: 60e6 }, now()); // prettier-ignore
+  await until(() => got.some(x => x.kind === 'green'), 'the green');
+  assert.match(sent().filter((l: string) => l.startsWith('ARM 2')).pop(), /fin=- .*max=6\d{4} .*cut=1 pf=0/); // prettier-ignore
+  assert.match(
+    sent()
+      .filter((l: string) => l.startsWith('START 2'))
+      .pop(),
+    /j=a/,
+    'its own start line: the board still sees a jump'
+  );
+  // the finish that the board knows as this group's own, but nobody uses: nothing happens
+  p.sim.beam(2, 'finish', true);
+  p.sim.beam(2, 'split1', true);
+  await until(() => got.some(x => x.role === 'split1'), 'the split');
+  p.sim.beam(1, 'finish', true);
+  await until(() => got.some(x => x.role === 'finish'), 'the finish');
+  await wait(60);
+  const cars = got.filter(x => x.role);
+  assert.deepEqual(cars.map(x => [x.stage, x.role]), [[2, 'split1'], [2, 'finish']]); // prettier-ignore
+  assert.deepEqual([p.sim.slot(2).outputs.power, p.sim.slot(2).state], [true, 'r'], 'the board leaves the end to the app');
+  assert.equal(p.sim.slot(1).state, 'a', 'the stage of that group waits on');
+  night.command({ cmd: 'power', stage: 2, on: false }, now());
+  night.desk({ stage: 2, state: 'Finished', held: false });
+  await until(() => p.sim.slot(2).state === 'f' && !p.sim.slot(2).outputs.power, 'the end, by the app');
+  night.command({ cmd: 'disarm', stage: 1 }, now());
+  night.command({ cmd: 'disarm', stage: 2 }, now());
+  await until(() => !b.boards.busy('board:A'), 'the free board');
+  night.off();
+  // another setting saved to the board: the sensors of both stages stay as they were chosen
+  await b.get('board:A').setBlackout('A14', 50);
+  const roles = (i: number) => b.settings.stageSources[STAGES[i].id].roles.map((r: Any) => r.role + ' ' + r.input).sort();
+  assert.deepEqual(roles(1), ['finish A15', 'marshal D3', 'split1 A10', 'split2 A11', 'start A9']);
+  assert.deepEqual(roles(0), ['lap A8', 'marshal D2']);
+  assert.equal(b.settings.stageSources[STAGES[1].id].tested, 5);
+  // its pin moves: the stage goes along
+  b.boards.edit('board:A', P.setRole(b.boards.draftOf('board:A'), 1, 'finish', 'D19'));
+  assert.equal((await b.boards.save('board:A')).ok, true);
+  assert.ok(roles(1).includes('finish D19'), roles(1).join());
+  await b.boards.closeAll();
+});
+
+test('a finish on a second board: the first keeps the stage and its lights, and the time between them is right', async () => {
+  const pa = port({ ...A, ppm: 300 }),
+    pb = port({ ...B, ppm: -300 }, [0x10c4, 1]),
+    b = bench([pa, pb]);
+  await b.boards.kind.usePort(pa.port, {});
+  await b.boards.kind.usePort(pb.port, {});
+  await until(() => b.boards.layoutOf('board:A')?.slots[1].inputs.start && b.boards.layoutOf('board:B')?.slots[0].inputs.start, 'the pins');
+  const src = P.sourceFor(b.boards.layoutOf('board:A'), 2, 'board:A'),
+    pin = b.boards.layoutOf('board:B').slots[0].inputs.finish.pin;
+  src.roles = src.roles.map((r: Any) => (r.role === 'finish' ? { ...r, device: 'board:B', input: pin } : r));
+  b.settings.stageSources = { [STAGES[1].id]: src };
+  assert.deepEqual(
+    Src.check(STAGES[1], src, { stages: STAGES, settings: b.settings, get: D.get }).map((x: Any) => [x.level, x.code]),
+    [['warn', 'board']]
+  );
+  const { got, sink, now } = hearing(),
+    night = Src.bindAll(STAGES, () => b.settings, sink);
+  night.command({ cmd: 'countdown', stage: 2, schedule: { reds: 1, intervalMs: 100, delayMs: 50 }, onJump: 'abort', maxCutUs: 60e6 }, now()); // prettier-ignore
+  await until(() => got.some(x => x.kind === 'green'), 'the green');
+  assert.equal(pa.sim.slot(2).outputs.green, true, 'the lights are on the first board');
+  assert.equal(pb.sim.slot(1).state, 'i', 'the second one only watches');
+  const t1 = performance.now();
+  pa.sim.beam(2, 'split1', true);
+  await wait(700);
+  const t2 = performance.now();
+  pb.sim.beam(1, 'finish', true);
+  await until(() => got.some(x => x.role === 'finish'), 'the finish');
+  const [a, z] = got.filter(x => x.role);
+  assert.deepEqual([a.source, z.source, z.stage], ['board:A', 'board:B', 2]);
+  assert.ok(Math.abs((z.tUs - a.tUs) / 1000 - (t2 - t1)) < 25, `${(z.tUs - a.tUs) / 1000} is not ${t2 - t1}`); // (this test runs in real time)
+  assert.equal(pa.sim.slot(2).outputs.power, true);
+  night.off();
+  await b.boards.closeAll();
+});
+
+test('two stages that want the same group of pins: said, and a stage with a choice leaves it to the other one', async () => {
+  const p = port({ ...A, layout: lentLayout() }),
+    b = bench([p]);
+  await b.boards.kind.usePort(p.port, {});
+  await until(() => b.boards.layoutOf('board:A')?.slots[0].inputs.finish, 'the pins');
+  const r = (role: string, input: string) => ({ role, device: 'board:A', input }),
+    see = (i: number) =>
+      Src.check(STAGES[i], b.settings.stageSources[STAGES[i].id], { stages: STAGES, settings: b.settings, get: D.get })
+        .filter((x: Any) => x.code === 'board')
+        .map((x: Any) => x.level + ' ' + x.text);
+  // the climb starts on group 1 and ends on group 2; group 1 is all that the lap loop has
+  b.settings.stageSources = {
+    [STAGES[0].id]: { device: 'board:A', roles: [r('lap', 'A8')] },
+    [STAGES[1].id]: { device: 'board:A', roles: [r('start', 'A15'), r('finish', 'A12')] }
+  };
+  assert.deepEqual(b.boards.places('board:A'), { 1: STAGES[0].id, 2: STAGES[1].id });
+  assert.deepEqual([see(0), see(1)], [[], []]);
+  b.settings.stageSources[STAGES[1].id].roles = [r('start', 'A15')];
+  assert.match(see(1)[0], /^bad .*belong to stage 1 /);
+  await b.boards.closeAll();
+});

@@ -128,6 +128,7 @@ const StageHwLib = (function (root: any) {
     keyTwice: 'Same key twice',
     notConnected: 'Not timed',
     device: 'Look at it',
+    board: 'Look at it',
     notTested: 'Not tested'
   };
   function fixes(v: View, i: SF.StageIssue): string {
@@ -145,6 +146,7 @@ const StageHwLib = (function (root: any) {
       case 'notTested':
         return btn(`data-sh-test="${id}"`, 'Test the sensors');
       case 'device':
+      case 'board':
         return btn(`data-sh-open="${esc(v.device?.id)}"`, `Open ${v.device?.name}`, { cls: 'sm ghost' });
       case 'keyTwice':
         return btn('data-sh-page="keys"', 'Backup keys');

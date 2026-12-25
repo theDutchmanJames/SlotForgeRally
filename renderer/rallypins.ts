@@ -126,6 +126,18 @@ const RallyPinsLib = (function (root: any) {
     options: { ...l.options, sr: made.options.sr }
   });
 
+  // The sensors of a stage after its board got other pins: `made` is what its slot gives it now. A beam that was on another slot or another board stays its
+  // own and goes along with its pin; one whose pin is gone is given up (the slot of the stage may have that role itself).
+  function follow(roles: readonly SF.StageRole[], device: string, from: Layout, to: Layout, slots: readonly number[]): SF.StageRole[] {
+    const was = used(from);
+    return roles.flatMap(r => {
+      if (r.device !== device) return [r];
+      const at = was.get(r.input),
+        pin = at && isIn(at.role) ? to.slots[at.slot - 1]?.inputs[at.role]?.pin : undefined;
+      return !at || slots.includes(at.slot) || !pin ? [] : [{ ...r, input: pin }];
+    });
+  }
+
   // what differs from the board, one line each
   function changes(from: Layout, to: Layout, stageName: (slot: number) => string): string[] {
     const out: string[] = [];
@@ -199,17 +211,24 @@ const RallyPinsLib = (function (root: any) {
         group: String(i + 1)
       }))
     );
-  // the slot whose inputs time a stage
-  function slotOf(l: Layout, roles: readonly SF.StageRole[], device: string): number | null {
+  // The slot that has a stage: its lights, its power and its max time. The one with most of its beams; beams on another slot only give their passes. A slot
+  // that another stage cannot do without (avoid) is left to that one when there is a choice.
+  function slotOf(l: Layout, roles: readonly SF.StageRole[], device: string, avoid?: ReadonlySet<number>): number | null {
     const n = new Map<number, number>();
     for (const r of roles) {
       const at = r.device === device ? used(l).get(r.input) : undefined;
       if (at) n.set(at.slot, (n.get(at.slot) || 0) + (r.role === 'marshal' ? 1 : 10));
     }
-    return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    const best = [...n].sort((a, b) => b[1] - a[1]);
+    return (best.find(([slot, score]) => score >= 10 && !avoid?.has(slot)) || best[0])?.[0] ?? null;
   }
   // The same for a stage with a car on each lane: lane 1's slot and lane 2's, when each lane has its own.
-  function slotsOf(l: Layout, roles: readonly SF.StageRole[], device: string): { slot: number; lane2?: number } | null {
+  function slotsOf(
+    l: Layout,
+    roles: readonly SF.StageRole[],
+    device: string,
+    avoid?: ReadonlySet<number>
+  ): { slot: number; lane2?: number } | null {
     const at = (lane: number) => {
       const r = roles.find(x => x.device === device && x.role === 'lap' && x.lane === lane);
       return r && used(l).get(r.input)?.slot;
@@ -217,7 +236,7 @@ const RallyPinsLib = (function (root: any) {
     const a = at(1),
       b = at(2);
     if (a && b && a !== b) return { slot: a, lane2: b };
-    const slot = slotOf(l, roles, device);
+    const slot = slotOf(l, roles, device, avoid);
     return slot ? { slot } : null;
   }
   // a lap line of one lane: what a stage with two cars needs twice
@@ -313,7 +332,7 @@ const RallyPinsLib = (function (root: any) {
       return !!p && p !== x.pin;
     });
 
-  const api = { REDS, isIn, label, span, rows, used, chainOwns, free, problem, setRole, without, change, ready, changes, boardRole, stageRole, inputs, slotOf, slotsOf, oneLane, sourceForLanes, sourceFor, outputsOf, findStart, nextRole, findHit, findAgain, findDone, findUse, findOther }; // prettier-ignore
+  const api = { REDS, isIn, label, span, rows, used, chainOwns, free, problem, setRole, without, change, ready, changes, boardRole, stageRole, inputs, slotOf, slotsOf, follow, oneLane, sourceForLanes, sourceFor, outputsOf, findStart, nextRole, findHit, findAgain, findDone, findUse, findOther }; // prettier-ignore
   root.RallyPins = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;
