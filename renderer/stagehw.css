@@ -51,6 +51,8 @@ html .sh-sn{display:flex;align-items:center;gap:12px;padding:9px 14px 9px 10px;b
 html .sh-snt{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--accent-text,var(--accent))}
 html .sh-info,html .sh-amb{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--ink) 4%,var(--panel));font-size:13px;color:var(--muted)}
 html .sh-info b,html .sh-amb b{color:var(--ink);font-weight:600}
+html .sh-limits{margin-top:14px}
+html .sh-limits ul{margin:6px 0 0;padding-left:18px}
 html .sh-amb{flex-wrap:wrap;border-color:color-mix(in srgb,#f2b705 55%,var(--line));background:color-mix(in srgb,#f2b705 9%,var(--panel));color:var(--ink)}
 html .sh-amb>span{flex:1 1 260px;min-width:0}
 html .sh-amb .sh-ic{color:var(--warn);margin-top:1px}

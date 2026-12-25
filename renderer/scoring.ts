@@ -197,7 +197,7 @@ const ScoringLib = (function (root: any) {
       ],
       columns: 2,
       formulas: [
-        { key: 'mt', title: 'Max time (MT)', equation: 'a finish at or before the max time counts\nlater: stage time = max time', text: 'The run stops, the power goes off where the hardware can, and the stage is marked MT.' }, // prettier-ignore
+        { key: 'mt', title: 'Max time (MT)', equation: 'a finish at or before the max time counts\nlater: stage time = max time', text: 'The run stops and the stage is marked MT. Where a relay switches the track, the power goes off.' }, // prettier-ignore
         { key: 'total', title: 'What it does to the total', equation: 'total = the other stages + max time', text: 'A car that counts as "not classified" keeps its times but gets no place and no points.' } // prettier-ignore
       ],
       work(v, cfg) {

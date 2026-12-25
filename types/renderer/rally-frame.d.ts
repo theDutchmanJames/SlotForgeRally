@@ -226,6 +226,8 @@ declare namespace SF {
     record: RallyFrameRecord | null;
     classRecords: Record<string, RallyFrameRecord>;
     device: RallyFrameDevice | null;
+    /** a relay switches the track power here; without one the track always has power */
+    relay: boolean;
     power: boolean | null;
     commands: RallyCommandName[];
   }

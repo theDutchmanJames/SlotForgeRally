@@ -118,6 +118,7 @@ const StageDeskLib = (function (root: any) {
   // the band under the head: what is going on, one line about it, and what comes next
   function band(d: Desk, sc: Scene): { title: string; sub: string; side: string } {
     const st = d.stage,
+      relay = () => !!sc.source(st)?.power, // (only then the power went off)
       w = whereOf(sc, st),
       cfg = sc.cfgOf(st),
       e = sc.entry(d.entryId),
@@ -162,7 +163,7 @@ const StageDeskLib = (function (root: any) {
           ? { title: 'Ready', sub: serviceLate(d, sc) + 'Armed · the first crossing starts the clock', side: side('Flying', 'start') }
           : {
               title: 'Ready',
-              sub: `${serviceLate(d, sc)}Car at the start${d.power ? ' · power on' : ''} · lights armed`,
+              sub: `${serviceLate(d, sc)}Car at the start${d.power && relay() ? ' · power on' : ''} · lights armed`,
               side: side('Start', 'next')
             };
       case 'Countdown': {
@@ -196,7 +197,11 @@ const StageDeskLib = (function (root: any) {
           lap = d.timing?.laps.filter(l => l.us !== null).pop(),
           began = d.timing?.startUs ? sc.view.wall - (sc.view.nowUs - d.timing.startUs) / 1000 : null;
         if (d.held)
-          return { title: 'Stopped by the marshal', sub: 'The power is off, the clock goes on', side: side('Continue', 'or re-run') };
+          return {
+            title: 'Stopped by the marshal',
+            sub: relay() ? 'The power is off, the clock goes on' : 'The track still has power: take the car off by hand. The clock goes on',
+            side: side('Continue', 'or re-run')
+          };
         const start = flying(sc, st) ? `Flying start at ${T.hm(began, true)}` : `Green at ${T.hm(began, true)}`;
         return {
           title: `Running · ${s.startFinish ? to : `lap ${Math.min(d.lap, d.laps)} of ${d.laps}`}`,
@@ -220,7 +225,7 @@ const StageDeskLib = (function (root: any) {
           sub: d.timing?.flags.some(f => ASKS.includes(f) || f === 'lapShort')
             ? esc(upper(flagsText(d.timing.flags)))
             : esc(
-                `${(WHY[d.result?.reason || ''] || d.result?.reason || 'max time').replace(/^./, c => c.toUpperCase())} · counts as ${T.time(d.maxTimeUs, how)}`
+                `${(WHY[d.result?.reason || ''] || d.result?.reason || 'max time').replace(/^./, c => c.toUpperCase())} · counts as ${T.time(d.maxTimeUs, how)}${relay() ? '' : ' · the track still has power'}`
               ),
           side: ''
         };
@@ -235,7 +240,7 @@ const StageDeskLib = (function (root: any) {
         };
       }
       default:
-        return { title: 'Stage closed', sub: 'Power off · reopen from Tools', side: `${w.done || ''}` };
+        return { title: 'Stage closed', sub: `${relay() ? 'Power off · r' : 'R'}eopen from Tools`, side: `${w.done || ''}` };
     }
   }
   const voidReason = (d: Desk, sc: Scene) => (sc.run(d.runId)?.corrections.filter(c => c.kind === 'void' && !c.undoneBy).pop()?.reason || '').replace(/^./, c => c.toUpperCase()); // prettier-ignore
@@ -404,7 +409,7 @@ const StageDeskLib = (function (root: any) {
   }
   function ring(d: Desk, sc: Scene, big = false): string {
     const len = big ? RING_BIG : RING,
-      off = !d.entryId && !d.power,
+      off = !d.entryId && !d.power && !!sc.source(d.stage)?.power,
       left = d.state === 'Running' ? leftPart(d, sc.view.nowUs) : off || d.state === 'MaxTime' ? 0 : 1,
       box = big ? [120, 60, 52] : [54, 27, 22],
       text = d.state === 'Running' ? live('left') : off ? 'OFF' : String(Math.round(d.maxTimeUs / 1e6)),

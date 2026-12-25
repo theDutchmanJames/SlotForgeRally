@@ -21,7 +21,7 @@ const NightSheetLib = (function (root: any) {
       'One hour before',
       [
         'Mains power for the laptop. Open the app and the rally. Every stage has its timing: the light <b>Timing</b> is green.',
-        'One car through every stage: each sensor is seen, the lights work, the power goes on and off.',
+        'One car through every stage: each sensor is seen, the lights work. With relays: the power goes on and off.',
         'The screens in <b>Live Screens</b> show what they should. Phones: the QR code is on the wall.',
         'Sound: <b>Announce</b> can be heard in the whole hall.',
         'On paper: the groups for the wall, marshal sheets and empty time cards (<b>Groups &amp; rotation → Print…</b>). A stopwatch and a pen at every stage.'
@@ -64,7 +64,7 @@ const NightSheetLib = (function (root: any) {
     [
       'Danger on a track',
       [
-        '<b>Shift+Esc</b>, or the button <b>Hall stop</b>: every stage loses its power and every countdown stops. No answer? Use the switch in the track supply.',
+        '<b>Shift+Esc</b>, or the button <b>Hall stop</b>: every countdown stops, and a stage with a relay loses its power. A stage without one still has power: use the switch in the track supply.',
         'First the track, then the app: look that nobody has a hand on a stage before you go on.'
       ]
     ],

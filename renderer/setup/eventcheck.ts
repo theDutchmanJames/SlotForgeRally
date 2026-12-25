@@ -7,6 +7,8 @@ const EventCheckLib = (function (root: any) {
   const Ev: typeof RallyEventLib = node ? require!('../rally/event.js') : root.RallyEvent;
   const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
   const Rec: typeof RallyRecordsLib = node ? require!('../rallyrecords.js') : root.RallyRecords;
+  const Stage: typeof RallyStageLib = node ? require!('../rally/stage.js') : root.RallyStage;
+  const Limits: typeof StageLimitsLib = node ? require!('../stagelimits.js') : root.StageLimits;
   const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
   type Event = SF.RallyEvent;
   type Cfg = SF.RallyCfg;
@@ -117,6 +119,15 @@ const EventCheckLib = (function (root: any) {
     if (untimed.length) add('untimed', 'look', untimed.length === event.stages.length ? 'Nothing times the stages yet' : `Nothing times ${list(untimed.map(by))}`, 'You can still type every time from a stopwatch.', { act: 'desk', label: 'Choose the timing' }); // prettier-ignore
     if (untested.length) add('untested', 'look', `${list(untested.map(by))}: look at the timing`, list([...new Set(untested.map(h => h.issues[0]?.text).filter(Boolean))] as string[]) + '.', { act: 'test', label: 'Test the sensors' }); // prettier-ignore
     if (hw.length && hw.every(h => h.level === 'ok')) add('hardware', 'ok', 'Every stage is timed and tested', `${plural(hw.length, 'stage')} ready.`); // prettier-ignore
+    // (rules that do nothing on what times a stage: good to know, and it stops nobody)
+    const own = event.stages.map(s => Stage.cfgFor(s, cfg)),
+      useless = event.simulated ? [] : Limits.lines(hw, h => own.find(c => c.stage.stage === h.stage.stage)!, own.map(c => c.stage)); // prettier-ignore
+    if (useless.length) add('limits-hardware', 'look', 'What your timing does not do', useless.map(l => `${l.title}: ${l.text}`).join(' '), { act: 'desk', label: 'Timing Desk' }); // prettier-ignore
+    // (fuel, wear and failures by distance: nothing happens on a stage without a length)
+    const { fuel, tyres, damage } = cfg.game,
+      far = [fuel.mode !== 'off' && 'no fuel is used', tyres.mode !== 'off' && tyres.wearBy === 'distance' && 'tyres do not wear', damage.mode !== 'off' && damage.sources.random && 'nothing fails at random'].filter((x): x is string => !!x), // prettier-ignore
+      short = event.stages.filter(s => !(s.lengthM > 0));
+    if (far.length && short.length) add('noLength', 'look', `${list(short.map(s => `Stage ${s.stage} ${s.name}`))} ${short.length === 1 ? 'has' : 'have'} no length`, `Without a length ${list(far)} there. Fill in the length of the stage in the Database.`); // prettier-ignore
 
     // entries
     if (!event.entries.length)

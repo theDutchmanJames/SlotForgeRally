@@ -13,6 +13,8 @@ const HallRunLib = (function (root: any) {
   const G: typeof RallyGameLib = node ? require!('../rallygame.js') : root.RallyGame;
   const Fs: typeof FirstStageLib = node ? require!('../firststage.js') : root.FirstStage;
   const Rec: typeof RallyRecordsLib = node ? require!('../rallyrecords.js') : root.RallyRecords;
+  // (it loads after the hall)
+  const Limits = (): typeof StageLimitsLib => (node ? require!('../stagelimits.js') : root.StageLimits);
   type Hall = ReturnType<typeof H.create>;
   const TICK_MS = 20,
     CHECK_MS = 400, // a checkpoint this long after a change
@@ -53,8 +55,8 @@ const HallRunLib = (function (root: any) {
   // what tells a run apart from how it was saved: its attempts, and how many corrections it has
   const shapeOf = (r: SF.RallyRunRecord) => ({ attempts: r.attempts.map(a => [a.n, a.kind, a.end, a.raw.length, a.raw.filter(c => c.undone).length, a.startType ?? '', a.notes.length, a.stopUs ?? '', a.timing?.measuredUs ?? '', (a.penalties || []).length].join()).join(';'), corrections: r.corrections.length }); // prettier-ignore
 
-  // the words of a notice for the desk it is about (null: nothing to say)
-  function words(n: SF.RallyNotice, no: (id: string | undefined) => string): [string, SF.HallMessage['tone']] | null {
+  // the words of a notice for the desk it is about (null: nothing to say); power: a relay switches the track power of its stage
+  function words(n: SF.RallyNotice, no: (id: string | undefined) => string, power: boolean): [string, SF.HallMessage['tone']] | null {
     switch (n.kind) {
       case 'beamHeld':
         return ['Car on the start beam: move it back behind the beam before the start.', 'warn'];
@@ -92,7 +94,7 @@ const HallRunLib = (function (root: any) {
           'bad'
         ];
       case 'marshalStop':
-        return ['The marshal stopped the car: the power is off, the clock goes on.', 'bad'];
+        return [power ? 'The marshal stopped the car: the power is off, the clock goes on.' : `The marshal stopped the car. ${Limits().STILL_ON} The clock goes on.`, 'bad']; // prettier-ignore
       case 'maxTimeWarning':
         return [`${Math.round((n.us || 0) / 1e6)} seconds to the max time.`, 'warn'];
       case 'jumpStart':
@@ -388,7 +390,7 @@ const HallRunLib = (function (root: any) {
       for (const c of o.out) timing?.command(c, now);
       for (const n of o.notices) {
         if (n.kind === 'called') called.set(n.stage, now);
-        const w = words(n, id => `Car ${entry(id)?.no ?? '?'}`);
+        const w = words(n, id => `Car ${entry(id)?.no ?? '?'}`, !!timing?.of(n.stage)?.power);
         if (w) say(n.stage, w[0], w[1]);
       }
       for (const s of o.changed.stages) hint(s);

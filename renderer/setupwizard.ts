@@ -90,7 +90,7 @@ const SetupWizardLib = (function (root: any) {
       case 'cars':
         return G.carsHtml(lists.drivers, lists.slotcars, lists.raceclasses, pairs()) + G.foot(3);
       case 'hardware':
-        return G.hardwareHtml(views(), Devices.all(), [['mega', 'Mega'], ['uno', 'Uno'], ['nano', 'Nano'], ['esp32', 'ESP32']]) + G.foot(4, { skip: 'Skip this step' }); // prettier-ignore
+        return G.hardwareHtml(views(), Devices.all(), [['mega', 'Mega'], ['uno', 'Uno'], ['nano', 'Nano'], ['esp32', 'ESP32']], StageLimits.lines(views(), v => StageSources.cfgFor(v.stage as SF.RallyStage), StageSources.stages())) + G.foot(4, { skip: 'Skip this step' }); // prettier-ignore
       case 'sensors':
         return G.sensorsHtml(views()) + G.foot(5, { hint: G.leftToCheck(views()) });
       case 'screens':

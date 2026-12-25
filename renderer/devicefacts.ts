@@ -24,7 +24,7 @@ const DeviceFactsLib = (function (root: any) {
     // the box of a lap counter: a crossing per lane, and it takes no commands for a stage. (The Trackmate's one relay is for the whole box, so it is no
     // output of a stage; its Trackcall button reaches every stage it times.)
     trackmate: { unit: 'the Trackmate', inputs: 'lapLine', starts: ['flying'], marshal: true },
-    ds: { unit: 'the DS', inputs: 'lapLine', starts: ['flying'] },
+    ds: { unit: 'the DS', inputs: 'lapLine', starts: ['flying'], oneBridge: true },
     // one key, for whatever the stage expects next; the start lights are on the screen
     keyboard: { unit: 'the keyboard', inputs: 'next', byHand: true },
     virtual: { unit: 'the virtual hall', lights: true, power: true, marshal: true, maxCut: true, virtual: true }

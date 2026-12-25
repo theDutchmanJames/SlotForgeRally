@@ -675,6 +675,7 @@ const RallyFrameLib = (function (root: any) {
         record: records.overall,
         classRecords: records.classes,
         device: src.devices?.()[d.stage] ?? null,
+        relay: ['on', 'off'].includes(src.devices?.()[d.stage]?.power || ''),
         ...(src.keyOf ? { key: src.keyOf(d.stage) } : {}),
         power: d.power,
         commands: d.commands
