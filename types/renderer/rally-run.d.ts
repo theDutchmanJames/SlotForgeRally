@@ -355,6 +355,8 @@ declare namespace SF {
     atMax: 'maxTime' | 'dnf';
     blackoutUs: number;
     minLapUs: number;
+    /** a long loop, clock started without the car on the line: a first crossing sooner than this is the car leaving, not the lap (0: minLapUs does it) */
+    firstLapUs: number;
     /** no car can be back at the start line sooner after the green than this */
     freeUs: number;
     /** the setting timing.lateStartSec (null: automatic, RallyCrossings.lateAfter) and the least the automatic limit can be */

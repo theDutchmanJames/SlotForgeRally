@@ -12,6 +12,10 @@
 // Lap stages, standing behind the line: the first crossing after the green is the departure, but when it comes so late that the car can have driven a lap
 // by then (lateAfter), it may as well be that lap and the start beam missed the car. The run then has the flag 'lateStart' until a person says which of
 // the two it was (begin.early); until then it counts as the departure.
+// The other way round, a clock that started without the line (by hand, or on the green or the power with the car just past the line) and a car that stands
+// behind it: its first crossing is the car leaving, not a lap. A lap loop drops it with its shortest lap; a long loop has none, and its first crossing would
+// end the run at once. So that one crossing, sooner than any car can drive the lap (rc.firstLapUs), is a 'ghost' there; not after a split, which only a car
+// that went round has passed.
 // A run waits for its go (green, power on, the desk's start, or the first crossing after arm()); what is seen before that is 'beforeStart', except the
 // departure of a standing car, which may be early (a jump start).
 const RallyCrossingsLib = (function (root: any) {
@@ -55,6 +59,7 @@ const RallyCrossingsLib = (function (root: any) {
       ended: SF.RallyWalk['ended'] = null,
       manual = false,
       lineUs: number | null = null, // the last time the car was seen on the line (or its start)
+      unseen = false, // the clock started without the car on the line
       lastHardware: number | null = null,
       maxSplit = 0,
       seen = new Set<number>();
@@ -156,10 +161,14 @@ const RallyCrossingsLib = (function (root: any) {
         startUs = lineUs = t;
         startBy = rc.startType === 'flying' ? 'crossing' : 'manual';
         if (key) manual = true;
+        unseen = rc.startType === 'manual';
         count();
         return 'start';
       } else if (t < startUs) return 'beforeStart';
-      if (lineUs === null) lineUs = startUs;
+      if (lineUs === null) {
+        lineUs = startUs;
+        unseen = true;
+      }
 
       // ---- the clock runs ----
       if (t - startUs > rc.maxUs) {
@@ -211,7 +220,7 @@ const RallyCrossingsLib = (function (root: any) {
             return 'afterEnd';
           }
         }
-      } else if (since < rc.minLapUs) return 'ghost';
+      } else if (since < rc.minLapUs || (unseen && !done && !seen.size && since < rc.firstLapUs)) return 'ghost';
       done++;
       marks.push({ kind: 'lap', lap: done, tUs: t, ...(lane ? { lane } : {}) });
       lineUs = t;
