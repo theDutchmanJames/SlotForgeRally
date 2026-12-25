@@ -92,6 +92,8 @@ const HallRunLib = (function (root: any) {
           'bad'
         ];
       case 'marshalStop':
+        if (n.stopped === 'start') return ['The marshal stopped the start. Start again when the track is clear.', 'bad'];
+        if (n.stopped === 'practice') return ['The marshal stopped the practice: the power is off until you give it back.', 'bad'];
         return ['The marshal stopped the car: the power is off, the clock goes on.', 'bad'];
       case 'maxTimeWarning':
         return [`${Math.round((n.us || 0) / 1e6)} seconds to the max time.`, 'warn'];

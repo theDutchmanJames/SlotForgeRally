@@ -100,6 +100,7 @@ const RallyBoardsLib = (function (root: any) {
       power: run.power.mode,
       boardLights: s.lightsBy === 'board',
       jumpToleranceMs: run.jump.toleranceMs,
+      ignoreMarshal: run.marshalButton === 'ignore',
       parallel: s.type === 'crossover' && s.crossoverMode === 'parallel'
     };
   }
@@ -317,6 +318,7 @@ const RallyBoardsLib = (function (root: any) {
             return;
           }
           // (the board has done this already, before its Q line tells)
+          const start = x.phase === 'countdown' && (!lay || lay.mb === 'cut');
           if (!lay || lay.mb === 'cut') {
             x.stopped = x.lit = true;
             if (x.power) x.power = false;
@@ -329,6 +331,8 @@ const RallyBoardsLib = (function (root: any) {
             cross({ role: 'marshal', lane: 1 });
             cross({ role: 'marshal', lane: 2 });
           } else cross({ role: 'marshal' });
+          // (a desk that lets the press pass still waits for a green that does not come)
+          if (start) sayStatus({ stage, kind: 'countdownLost', by: 'marshal', ...(lane ? { lane } : {}), tUs: t, source });
           return;
         case 'green':
           x.phase = 'running';
@@ -520,7 +524,8 @@ const RallyBoardsLib = (function (root: any) {
     }
 
     function command(c: Command): SF.RallyBoardAnswer {
-      if (c.cmd === 'power') wanted.set(wantKey(c.stage, c.lane), c.on);
+      // (off for the marshal: the engine wants it on, and restorePower() gives it back)
+      if (c.cmd === 'power' && !c.stop) wanted.set(wantKey(c.stage, c.lane), c.on);
       const src = sources.get(c.stage),
         u = src && unitOf(src.uid);
       if (!src) return { ok: false, text: `Stage ${c.stage} is not timed by a Rally board` };
@@ -608,8 +613,9 @@ const RallyBoardsLib = (function (root: any) {
         }
         case 'power': {
           const on = c.on || (!!setup.parallel && [1, 2].some(l => wanted.get(c.stage + '/' + l)));
-          relay(on);
-          return put(K.C.power(slot, on));
+          relay(on && !c.stop);
+          if (c.stop) x.off = false;
+          return put(K.C.power(slot, on && !c.stop));
         }
         case 'lights':
           x.lit = c.green || c.reds > 0;
@@ -658,8 +664,9 @@ const RallyBoardsLib = (function (root: any) {
         }
       }
       // the rulebook lets a marshal press pass: the board did not know that
-      if (x.stopped && desk.state === 'Running' && !desk.held) x.off = true;
-      if (x.off && (!x.stopped || desk.state === 'Running') && desk.state !== 'JumpStart') {
+      const pass = !!setups.get(stage)?.ignoreMarshal && desk.state !== 'Countdown';
+      if (x.stopped && (pass || (desk.state === 'Running' && !desk.held))) x.off = true;
+      if (x.off && (!x.stopped || pass || desk.state === 'Running') && desk.state !== 'JumpStart') {
         x.off = false;
         if (x.power === false && wanted.get(wantKey(stage, lane))) restorePower(stage);
       }

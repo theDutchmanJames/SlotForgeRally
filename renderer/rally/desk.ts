@@ -462,11 +462,21 @@ const RallyDeskLib = (function (root: any) {
     }
     function marshal(c: SF.RallyCrossing) {
       send({ cmd: 'marshalAck' });
-      const a = attempt();
+      const a = attempt(),
+        ignore = cfg.run.marshalButton === 'ignore';
+      // (no clock runs yet: whatever the rulebook does with a run, a press stops the start)
+      if (d.state === 'Countdown' && a && !ignore) {
+        a.raw.push(c);
+        return stopStart(c.tUs, true);
+      }
+      if (d.state === 'Practice' && !ignore && !d.powerLost) {
+        stopPower();
+        tell('marshalStop', { stopped: 'practice' });
+      }
       if (d.state !== 'Running' || !a) return stray(c);
       a.raw.push(c);
       save();
-      if (cfg.run.marshalButton === 'ignore' || d.held) return;
+      if (ignore || d.held) return;
       if (cfg.run.marshalButton === 'maxTime') {
         a.cut = { us: c.tUs, kind: 'maxTime', why: 'marshal', by: 'Marshal' };
         audit('marshalStop', 'Marshal', c.tUs, { after: { status: 'MT' } });
@@ -475,6 +485,26 @@ const RallyDeskLib = (function (root: any) {
       hold();
       audit('marshalStop', 'Marshal', c.tUs, { after: { held: true } });
       tell('marshalStop');
+    }
+    // The start lights stop, and the car waits for a new start. After the marshal the track stays without power until then.
+    function stopStart(us: number, marshal: boolean) {
+      const a = attempt()!;
+      a.end = 'aborted';
+      a.endWall = wallAt(us);
+      save();
+      send({ cmd: 'abortCountdown' });
+      lights(0, false);
+      setReady(us);
+      if (!marshal) return;
+      if (cfg.run.marshalButton !== 'ignore') stopPower();
+      audit('marshalStop', 'Marshal', us, { after: { start: true } });
+      tell('marshalStop', { stopped: 'start' });
+    }
+    // off while the desk goes on as it was: it comes back with the next start, or when somebody gives it back
+    function stopPower() {
+      if (!d.power) return;
+      send({ cmd: 'power', on: false, stop: true });
+      d.powerLost = touched = true;
     }
     function hold() {
       d.held = true;
@@ -606,12 +636,7 @@ const RallyDeskLib = (function (root: any) {
       abort(_, ctx) {
         const a = attempt();
         if (d.state === 'Countdown') {
-          a!.end = 'aborted';
-          a!.endWall = wallAt(ctx.nowUs);
-          save();
-          send({ cmd: 'abortCountdown' });
-          lights(0, false);
-          setReady(ctx.nowUs);
+          stopStart(ctx.nowUs, ctx.by === 'Marshal');
           return;
         }
         if (a) {

@@ -623,6 +623,15 @@ test('a finish on a second board: the first keeps the stage and its lights, and 
   assert.deepEqual([a.source, z.source, z.stage], ['board:A', 'board:B', 2]);
   assert.ok(Math.abs((z.tUs - a.tUs) / 1000 - (t2 - t1)) < 25, `${(z.tUs - a.tUs) / 1000} is not ${t2 - t1}`); // (this test runs in real time)
   assert.equal(pa.sim.slot(2).outputs.power, true);
+  // a stop by the marshal that only the app knows of: a person gives the power back
+  night.command({ cmd: 'power', stage: 2, on: true }, now());
+  night.command({ cmd: 'power', stage: 2, on: false, stop: true }, now());
+  await until(() => !pa.sim.slot(2).outputs.power, 'the power off');
+  await wait(60);
+  assert.equal(b.get('board:A').powerHeld(2), 'The marshal stopped it');
+  assert.equal(b.get('board:A').powerBack(2).ok, true);
+  await until(() => pa.sim.slot(2).outputs.power, 'the power back');
+  assert.equal(b.get('board:A').powerHeld(2), '');
   night.off();
   await b.boards.closeAll();
 });

@@ -36,6 +36,7 @@ const RallyBoardLib = (function (root: any) {
   const KIND = 'board',
     HELLO_MS = 3200,
     RETRY_MS = 2000,
+    BY_MARSHAL = 'The marshal stopped it',
     READ_TRIES = 5; // (reading errors in a row before a port is given up)
   const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
@@ -72,6 +73,7 @@ const RallyBoardLib = (function (root: any) {
       retry = new Map<string, any>(), // any: timers of boards whose cable came loose
       bound = new Map<number, { id: string; hint: (h: SF.RallyBoardHint) => void }>(), // by the number of the stage
       held = new Map<number, string>(), // stages whose power the board keeps off
+      stops = new Set<number>(), // stages whose power the desk took off for the marshal, on a board that only reports the button
       pressed = new Map<string, Record<number, number>>(); // the marshal buttons that were seen, by board and slot
     let timer: any = 0, // any: an interval's id
       count = 0;
@@ -283,9 +285,9 @@ const RallyBoardLib = (function (root: any) {
       if (m.type === 'state') {
         // (a power that the board keeps off waits for a person)
         const n = B.stageOf(uidOf(u.id), m.state.slot),
-          why = { marshal: 'The marshal stopped it', safe: 'The board was in its safe state' }[m.state.cause as string];
+          why = { marshal: BY_MARSHAL, safe: 'The board was in its safe state' }[m.state.cause as string];
         if (n !== null) {
-          if (why && m.state.power === false) held.set(n, why);
+          if ((why || stops.has(n)) && m.state.power === false) held.set(n, why || BY_MARSHAL);
           else held.delete(n);
         }
       }
@@ -586,7 +588,14 @@ const RallyBoardLib = (function (root: any) {
         onStatus(s) {
           if (s.stage !== n) return;
           if (s.kind === 'powerOn') held.delete(n);
-          sink.status({ stage: n, kind: s.kind, ...(s.lane ? { lane: s.lane } : {}), tUs: hall(s.tUs / 1000), source: id });
+          sink.status({
+            stage: n,
+            kind: s.kind,
+            ...(s.lane ? { lane: s.lane } : {}),
+            tUs: hall(s.tUs / 1000),
+            source: id,
+            ...(s.by ? { by: s.by } : {})
+          });
         },
         onHint: h => h.uid === uidOf(id) && mine.hint(h)
       });
@@ -603,6 +612,7 @@ const RallyBoardLib = (function (root: any) {
           bound.delete(n);
           binds.delete(n);
           held.delete(n);
+          stops.delete(n);
           B.setSource(n, null);
         },
         command(c) {
@@ -619,7 +629,13 @@ const RallyBoardLib = (function (root: any) {
           if (c.cmd === 'arm' || c.cmd === 'countdown') place(n);
           if (c.cmd === 'power') {
             if (relayOff()) return;
-            if (c.on || held.has(n)) held.delete(n);
+            held.delete(n);
+            stops.delete(n);
+            if (c.stop) {
+              held.set(n, BY_MARSHAL);
+              stops.add(n);
+              changed();
+            }
           }
           const a = B.command(c);
           if (!a.ok && c.cmd !== 'power') note('info', `${nameOf(id)}: ${a.text}.`);
@@ -636,6 +652,7 @@ const RallyBoardLib = (function (root: any) {
       const a = B.restorePower(stage);
       if (a.ok) {
         held.delete(stage);
+        stops.delete(stage);
         changed();
       }
       return a;

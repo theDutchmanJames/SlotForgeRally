@@ -159,6 +159,8 @@ declare namespace SF {
   interface RallyBoardStatus {
     stage: number;
     kind: 'green' | 'jump' | 'maxCut' | 'powerOn' | 'powerOff' | 'countdownLost';
+    /** countdownLost: the board stopped it for the marshal's button */
+    by?: 'marshal';
     /** two cars at once: whose */
     lane?: RallyLane;
     tUs: number;
@@ -205,6 +207,8 @@ declare namespace SF {
     boardLights?: boolean;
     /** leaving this long before the go is no jump: the board cannot know that, so the engine judges */
     jumpToleranceMs?: number;
+    /** the rulebook lets a marshal press pass: a power that the board cut for it comes back */
+    ignoreMarshal?: boolean;
     /** a beam of the stage is not where the board looks for it (another role, another slot, another board): the engine ends the run, not the board */
     mapped?: boolean;
     /** the beam it starts at is one of those: the board can neither see a jump nor a start by a crossing */

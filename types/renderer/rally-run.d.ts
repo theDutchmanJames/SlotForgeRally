@@ -732,13 +732,16 @@ declare namespace SF {
   interface RallyStatusEvent {
     stage?: number;
     kind: 'green' | 'jump' | 'maxCut' | 'powerOn' | 'powerOff' | 'countdownLost';
+    /** countdownLost: the board stopped it for the marshal's button */
+    by?: 'marshal';
     lane?: RallyLane;
     tUs: number;
     source: string;
   }
   /** what the board, the relay and the lights are asked to do */
   type RallyDeskCommandBody =
-    | { cmd: 'power'; on: boolean }
+    /** stop: off because the marshal stopped the car; the device may give it back when a person asks for that */
+    | { cmd: 'power'; on: boolean; stop?: true }
     | { cmd: 'arm'; startType: RallyCfg['run']['startType']; maxCutUs: number | null }
     | { cmd: 'countdown'; schedule: RallySchedule; onJump: 'abort' | 'continue'; maxCutUs: number | null }
     | { cmd: 'lights'; reds: number; green: boolean; blink: boolean }
@@ -783,6 +786,8 @@ declare namespace SF {
     gapUs?: number;
     nth?: number;
     ledTo?: 'restart' | 'penalty' | 'note';
+    /** marshalStop: what was stopped (not given: the run) */
+    stopped?: 'start' | 'practice';
     /** jumpStart: the seconds it costs */
     sec?: number;
     lateOffer?: boolean;
