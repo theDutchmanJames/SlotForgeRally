@@ -107,6 +107,12 @@ const StageSourcesLib = (function (root: any) {
     return group(at[0]) === group(at[1]);
   }
 
+  // The splits a source really has: up to the last one with a sensor. A stage never waits for a split nobody can see (a backup key would be that split
+  // instead of the lap line, and every run would miss one). A key and the virtual hall are every split by themselves.
+  function splitsOf(s: SF.RallyStage, src: SF.StageSource, facts?: SF.DeviceFacts | null): number {
+    if (!s.splits || !facts || facts.virtual || facts.inputs === 'next') return s.splits;
+    return Math.min(s.splits, Math.max(0, ...src.roles.map(r => (r.role.startsWith('split') ? Number(r.role.slice(5)) : 0))));
+  }
   // The stage as its source makes it. A lap counter needs a flying start, and what gives the lights, the power and the marshal's button is the source.
   // (two cars at once need start lights per lane: a device with one set for both leaves them to the screen)
   function apply(s: SF.RallyStage, src: SF.StageSource | null, facts?: SF.DeviceFacts | null, get?: Find): SF.RallyStage {
@@ -117,7 +123,8 @@ const StageSourcesLib = (function (root: any) {
       lightsBy: lights ? 'board' : s.lightsBy === 'board' ? 'software' : s.lightsBy,
       powerRelay: !!src.outputs?.power,
       marshalButton: !!src.outputs?.marshal,
-      keyboard: facts ? facts.inputs === 'next' : s.keyboard
+      keyboard: facts ? facts.inputs === 'next' : s.keyboard,
+      splits: splitsOf(s, src, facts)
     };
     if (src.flying) {
       const { 'run.startType': _path, ...o } = s.overrides,
@@ -205,7 +212,7 @@ const StageSourcesLib = (function (root: any) {
       for (const n of need)
         if (!roles.some(r => same(r, n))) {
           const needed = must.some(m => same(m, n));
-          say(needed ? 'bad' : 'warn', 'roleMissing', `${roleName(n)} has no sensor`, n);
+          say(needed ? 'bad' : 'warn', 'roleMissing', `${roleName(n)} has no sensor${needed ? '' : ': it is not timed'}`, n);
         }
     }
 
@@ -250,7 +257,12 @@ const StageSourcesLib = (function (root: any) {
       for (const id of devicesOf(src)) {
         const d = get(id)!;
         if (!d.connected) issues.push({ level: 'bad', code: 'notConnected', text: `${d.name} is not connected` });
-        else if (d.status.silent) issues.push({ level: 'bad', code: 'notConnected', text: `${d.name} sends nothing` });
+        else if (d.status.silent)
+          issues.push({
+            level: 'bad',
+            code: 'notConnected',
+            text: `${d.name}: ${d.status.text[0].toLowerCase() + d.status.text.slice(1)}`
+          });
         else if (d.status.state !== 'ok') issues.push({ level: 'warn', code: 'device', text: `${d.name}: ${d.status.text.toLowerCase()}` });
       }
     // (a key and an imaginary car need no test)
@@ -258,7 +270,8 @@ const StageSourcesLib = (function (root: any) {
       issues.push({ level: 'warn', code: 'notTested', text: 'Its sensors are not tested yet' });
     const inputs = device ? device.inputs(stage) : [],
       byKey = device?.facts.inputs === 'next',
-      roles = beams(stage).map(at => {
+      // (every split the organiser asked for, also the ones without a sensor: here they get one)
+      roles = beams({ ...stage, splits: s.splits }).map(at => {
         const r = src?.roles.find(x => same(x, at)),
           own = device?.facts.virtual ? inputs.find(i => i.role && same(i as SF.RallyRoleAt, at)) : byKey ? inputs[0] : undefined,
           d = r ? get(r.device) : device,
@@ -288,7 +301,8 @@ const StageSourcesLib = (function (root: any) {
     list.map(s => view(s, settings, list, get));
 
   // ---- changes ----
-  // The roles a device would have on a stage: a board by what its pins say they are (one group of pins per stage), a lap counter its first free lanes.
+  // The roles a device would have on a stage: a board by what its pins say they are (one group of pins per stage), a lap counter its first free lanes, a Trackmate
+  // a free sensor for each timing point, in the order the car passes them.
   function suggest(s: SF.RallyStage, d: SF.DeviceInstance, settings: Settings, list: readonly SF.RallyStage[] = known): SF.StageRole[] {
     if (d.facts.inputs === 'next' || d.facts.virtual || Facts.cannot(d.facts, s)) return [];
     const used = taken(list, settings, s.id),
@@ -304,6 +318,12 @@ const StageSourcesLib = (function (root: any) {
     if (d.facts.inputs === 'lapLine') {
       const lanes = free.filter(i => !i.role);
       best = need.filter(r => r.role === 'lap').flatMap((r, i) => (lanes[i] ? [give(r, lanes[i])] : []));
+    } else if (d.facts.inputs === 'sensors') {
+      const sensors = free.filter(i => !i.role),
+        isSplit = (r: SF.RallyRoleAt) => r.role.startsWith('split'),
+        spare = Math.max(0, sensors.length - need.filter(r => !isSplit(r)).length);
+      let k = 0;
+      best = need.filter(r => !isSplit(r) || k++ < spare).flatMap((r, i) => (sensors[i] ? [give(r, sensors[i])] : []));
     } else {
       for (const g of new Set(free.map(i => i.group || ''))) {
         const mine = free.filter(i => (i.group || '') === g),
@@ -326,7 +346,8 @@ const StageSourcesLib = (function (root: any) {
         }
       }
     }
-    const call = d.facts.inputs === 'lapLine' && best.length ? free.find(i => i.role === 'marshal') : undefined;
+    const call =
+      (d.facts.inputs === 'lapLine' || d.facts.inputs === 'sensors') && best.length ? free.find(i => i.role === 'marshal') : undefined;
     return call ? [...best, give({ role: 'marshal' }, call)] : best;
   }
   // A stage gets a source (null: none any more). An input it takes from another stage is taken away there; a changed source has to be tested again.
@@ -394,7 +415,9 @@ const StageSourcesLib = (function (root: any) {
     const D = registry(),
       get: Find = D.get,
       { cfgOf, ...rest } = o,
-      last = new Map<number, number>();
+      last = new Map<number, number>(),
+      waits = new Map<number, number>(), // the stages that wait for a crossing of a box that says nothing in between: since when
+      asked = new Set<number>(); // and the ones the desk was asked about
     const hear: SF.DeviceSink = {
       ...sink,
       nowUs: () => sink.nowUs(),
@@ -402,6 +425,10 @@ const StageSourcesLib = (function (root: any) {
       status: s => sink.status(s),
       crossing(c) {
         if (c.role !== 'marshal') last.set(c.stage, c.tUs);
+        if (c.role !== 'marshal' && c.source !== Keys.ID && waits.has(c.stage)) {
+          waits.set(c.stage, c.tUs);
+          asked.delete(c.stage);
+        }
         sink.crossing(c);
       }
     };
@@ -424,12 +451,17 @@ const StageSourcesLib = (function (root: any) {
     const made = list.map(wire);
     const at = (n: number) => made.find(m => m.stage.stage === n) || null;
     const byKey = (src: SF.StageSource | null) => !!src && get(src.device)?.facts.inputs === 'next';
+    // Nobody can tell a dead DS from one that no car passes. After a while without a crossing in a run the desk asks, and the key of the stage counts too
+    // (a crossing that does come within a moment of the press is the same one: keyboardMergeMs).
+    const DOUBT_US = 30e6;
+    const doubt = (n: number, nowUs = sink.nowUs()) => waits.has(n) && nowUs - waits.get(n)! >= DOUBT_US;
+    const hears = (n: number, src: SF.StageSource | null) => answers(src, get) && !doubt(n);
     // the backup keys: a press of a stage's key while its source does not answer (or always)
     const hall = D.toHall(sink),
       off = D.onEvent((id, e) => {
         if (id !== Keys.ID) return;
         const m = at(Number(e.input.slice(4)));
-        if (!m || byKey(m.src) || !Keys.counts(settings(), answers(m.src, get))) return;
+        if (!m || byKey(m.src) || !Keys.counts(settings(), hears(m.stage.stage, m.src))) return;
         hear.crossing({ stage: m.stage.stage, role: 'next', tUs: hall(e.at), source: Keys.ID });
       });
     return {
@@ -444,10 +476,16 @@ const StageSourcesLib = (function (root: any) {
       /** whether the key of a stage counts now: '' or why not */
       whyNoKey(n: number): string {
         const src = at(n)?.src || null;
-        if (byKey(src) || Keys.counts(settings(), answers(src, get))) return '';
+        if (byKey(src) || Keys.counts(settings(), hears(n, src))) return '';
         return settings().backupKeys === 'never'
           ? 'The backup keys are off (App Settings › Timing hardware › Keyboard).'
           : `${get(src!.device)?.name || 'Its source'} times this stage: the key only counts while it does not answer.`;
+      },
+      /** the other stages with the same marshal's button (a Trackmate has one for all) */
+      sameButton(n: number): number[] {
+        const of = (x: number) => (at(x)?.src?.roles || []).filter(r => r.role === 'marshal').map(r => r.device + '|' + r.input),
+          mine = of(n);
+        return made.map(m => m.stage.stage).filter(x => x !== n && of(x).some(b => mine.includes(b)));
       },
       /** whether the device that has the start lights of a stage does not answer now */
       silent(n: number): boolean {
@@ -466,10 +504,27 @@ const StageSourcesLib = (function (root: any) {
         made[i].bound?.off();
         made[i] = wire(list.find(s => s.stage === n)!);
         last.delete(n);
+        waits.delete(n);
       },
-      command: (c: SF.RallyDeskCommand, nowUs: number) => at(c.stage)?.bound?.command(c, nowUs),
-      desk: (d: SF.DeviceDeskHint) => at(d.stage)?.bound?.desk?.(d),
+      command(c: SF.RallyDeskCommand, nowUs: number) {
+        if (c.cmd === 'arm' && get(at(c.stage)?.src?.device || '')?.facts.mute) {
+          waits.set(c.stage, nowUs);
+          asked.delete(c.stage);
+        } else if (c.cmd === 'disarm') waits.delete(c.stage);
+        at(c.stage)?.bound?.command(c, nowUs);
+      },
+      desk(d: SF.DeviceDeskHint) {
+        if (d.state !== 'Ready' && d.state !== 'Running') waits.delete(d.stage);
+        at(d.stage)?.bound?.desk?.(d);
+      },
       tick(nowUs: number) {
+        for (const n of waits.keys())
+          if (doubt(n, nowUs) && !asked.has(n)) {
+            asked.add(n);
+            const src = at(n)!.src!,
+              key = Keys.keyOf(at(n)!.stage, settings());
+            sink.notice?.({ stage: n, device: src.device, kind: 'box', text: `${get(src.device)?.name || 'The box'} gave no crossing for ${DOUBT_US / 1e6} seconds. Is it still running?${key && settings().backupKeys !== 'never' ? ` ${key} counts too now.` : ''}` }); // prettier-ignore
+          }
         for (const m of made) m.bound?.tick?.(nowUs);
       },
       off() {

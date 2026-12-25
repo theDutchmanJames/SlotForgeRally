@@ -450,8 +450,10 @@ const HallRunLib = (function (root: any) {
     function told(n: SF.DeviceNotice) {
       if (n.kind === 'back') ready(n.stage);
       if (n.noisy) for (const f of listeners) f([{ kind: 'noisySensor', stage: n.stage }]);
+      // (what only matters while a car is on the stage)
+      if ((n.kind === 'covered' || n.kind === 'box') && !desksOf(n.stage).some(d => ['Practice', 'Ready', 'Countdown', 'Running'].includes(d.state))) return; // prettier-ignore
       const s = n.kind === 'lost' ? timing?.of(n.stage) : null;
-      say(n.stage, s?.keyNow && s.key ? `${n.text} ${s.key} times this stage until it is back.` : n.text, ({ lost: 'bad', missed: 'warn' } as const)[n.kind as 'lost'] || 'info', n.kind === 'lost' ? 20e6 : SAY_US); // prettier-ignore
+      say(n.stage, s?.keyNow && s.key ? `${n.text} ${s.key} times this stage until it is back.` : n.text, ({ lost: 'bad', missed: 'warn', covered: 'warn', box: 'warn' } as const)[n.kind as 'lost'] || 'info', n.kind === 'lost' || n.kind === 'covered' || n.kind === 'box' ? 20e6 : SAY_US); // prettier-ignore
     }
 
     // ---- going in ----
@@ -459,7 +461,13 @@ const HallRunLib = (function (root: any) {
       // (two cars at once: a source that does not know lanes means the lane on the page, but a marshal stops both)
       crossing(c) {
         const lane = c.lane ? undefined : laneOf(c.stage);
-        for (const l of lane && c.role === 'marshal' ? [1, 2] : [lane]) take(hall.crossing({ ...c, ...ofLane(l) }));
+        // (one button for several stages: every car it may be about is held, and a person says which one it was)
+        const runs = (n: number) => desksOf(n).some(d => d.state === 'Running'),
+          mates = c.role === 'marshal' && runs(c.stage) ? (timing?.sameButton(c.stage) || []).filter(runs) : [];
+        for (const l of lane && c.role === 'marshal' ? [1, 2] : [lane])
+          take(hall.crossing({ ...c, ...ofLane(l), ...(mates.length ? { shared: true as const } : {}) }));
+        if (mates.length && hall.cfgOf(c.stage).run.marshalButton !== 'ignore')
+          say(c.stage, `The marshal pressed the button of stages ${[c.stage, ...mates].sort((a, b) => a - b).join(' and ')}. Not for this car? Press Continue.`, 'bad', 20e6); // prettier-ignore
       },
       status: s => void take(hall.status(s.lane ? s : { ...s, ...ofLane(laneOf(s.stage)) })),
       nowUs: time.nowUs,

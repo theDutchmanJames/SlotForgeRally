@@ -26,8 +26,9 @@ declare namespace SF {
   interface DeviceFacts {
     /** 'the DS', 'the board': the part that acts, for the words on the screens */
     unit: string;
-    /** what its inputs can be: 'roles' anything, 'lapLine' only a lap line, 'next' a key that is every role in turn */
-    inputs: 'roles' | 'lapLine' | 'next';
+    /** what its inputs can be: 'roles' anything, and it knows itself what each one is; 'sensors' anything a person says (one clock for all of them);
+     *  'lapLine' only a lap line; 'next' a key that is every role in turn */
+    inputs: 'roles' | 'sensors' | 'lapLine' | 'next';
     /** the ways a stage it times can start */
     starts: readonly RallyCfg['run']['startType'][];
     /** outputs per stage */
@@ -41,6 +42,8 @@ declare namespace SF {
     byHand: boolean;
     /** nothing real is timed */
     virtual: boolean;
+    /** it says nothing between two cars, so nobody can tell a quiet box from a dead one */
+    mute: boolean;
   }
   type DeviceState = 'ok' | 'warn' | 'looking' | 'off';
   interface DeviceStatus {
@@ -65,6 +68,10 @@ declare namespace SF {
     sure?: boolean;
     /** the crossings of this input that got lost just before this one, when the device can tell */
     missed?: number;
+    /** no crossing, but something to say on every stage the device times (the DS was stopped by hand) */
+    note?: string;
+    /** a car stands on the sensor ('on') or has left it ('off'): no crossing */
+    covered?: 'on' | 'off';
     /** what came in, for Diagnostics */
     raw?: string;
   }
@@ -108,7 +115,7 @@ declare namespace SF {
   interface DeviceNotice {
     stage: number;
     device: string;
-    kind: 'lost' | 'back' | 'missed' | 'info';
+    kind: 'lost' | 'back' | 'missed' | 'covered' | 'box' | 'info';
     text: string;
     /** a sensor of this stage keeps switching (the voice says so too) */
     noisy?: true;
@@ -173,6 +180,8 @@ declare namespace SF {
     connected: boolean;
     status: DeviceStatus;
     facts: DeviceFacts;
+    /** whether a car stands on this sensor now, when the device can tell */
+    covered?(input: string): boolean;
     /** its inputs (stage: the ones it has for this stage: the key, the beams of the virtual hall) */
     inputs(stage?: RallyStage): DeviceInput[];
     /** '10 inputs · 21 outputs' */

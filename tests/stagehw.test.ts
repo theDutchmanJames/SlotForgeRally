@@ -153,8 +153,8 @@ test('the lanes of a DS: only stages it can time, and what it cannot do is said 
       .split('</select>')[0]
       .matchAll(/<option[^>]*>([^<]*)/g)
   ].map(m => m[1]);
-  assert.deepEqual(options, ['Not used', '1 Forest Loop · lap line', '3 Twin Ridge · lap line lane 1', '3 Twin Ridge · lap line lane 2', '4 Snow Pass · lap line']); // prettier-ignore
-  assert.match(html, /value="snow-pass\|" selected/);
+  assert.deepEqual(options, ['Not used', '1 Forest Loop · lap line', '3 Twin Ridge · lap line · lane 1', '3 Twin Ridge · lap line · lane 2', '4 Snow Pass · lap line']); // prettier-ignore
+  assert.match(html, /value="snow-pass\|\|lap" selected/);
   link.setConnected(false);
   assert.match(text(Hw.lanesHtml(D.get('ds'), Src.views({}, STAGES), now)), /No DS yet.*Connect a DS/);
   link.setConnected(true, 'ds200');

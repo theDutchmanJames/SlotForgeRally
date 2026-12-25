@@ -393,7 +393,7 @@ const RallyDeskLib = (function (root: any) {
       touched = true;
     }
     function crossing(input: SF.RallyCrossing): SF.RallyDeskOutput {
-      const c: SF.RallyCrossing = { role: input.role, tUs: input.tUs, source: input.source, ...(input.lane ? { lane: input.lane } : {}) };
+      const c: SF.RallyCrossing = { role: input.role, tUs: input.tUs, source: input.source, ...(input.lane ? { lane: input.lane } : {}), ...(input.lost ? { lost: true as const } : {}), ...(input.shared ? { shared: true as const } : {}) }; // prettier-ignore
       if (typeof c.tUs !== 'number' || !Number.isFinite(c.tUs)) return result('A crossing needs its time.');
       see(c.tUs);
       if (c.role === 'marshal') {
@@ -467,7 +467,8 @@ const RallyDeskLib = (function (root: any) {
       a.raw.push(c);
       save();
       if (cfg.run.marshalButton === 'ignore' || d.held) return;
-      if (cfg.run.marshalButton === 'maxTime') {
+      // (one button for several stages with a car on them: a person says which one it was, so nobody gets max time by it)
+      if (cfg.run.marshalButton === 'maxTime' && !c.shared) {
         a.cut = { us: c.tUs, kind: 'maxTime', why: 'marshal', by: 'Marshal' };
         audit('marshalStop', 'Marshal', c.tUs, { after: { status: 'MT' } });
         return cutOff(a, c.tUs, 'Marshal');

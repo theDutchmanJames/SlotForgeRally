@@ -102,6 +102,7 @@ const StageHwView = (() => {
 
   // ---- what comes in while a page is open ----
   Devices.onEvent((id, e) => {
+    if (e.note || e.covered) return;
     const now = StageSources.stages().length ? views() : [];
     // two pulses of one sensor for one car: said on its card (the engine counts them as one)
     for (const v of now) {
@@ -488,7 +489,7 @@ const StageHwView = (() => {
       ev.stopPropagation();
       const input = t.dataset.shLane,
         stages = StageSources.stages(),
-        [to, lane] = t.value.split('|'),
+        [to, lane, role = 'lap'] = t.value.split('|'),
         was = views().find(v => v.roles.some(r => r.device === id && r.input === input));
       let map = settings().stageSources || {};
       const change = (s: SF.RallyStage, next: Partial<SF.StageSource> | null) =>
@@ -502,9 +503,12 @@ const StageHwView = (() => {
         const s = stages.find(x => x.id === to)!,
           d = Devices.get(id)!;
         if (DeviceFacts.needsFlying(d.facts, StageSources.startOf(s)) && !(await flyingOk(s, d.facts.unit))) return again();
-        const keep = map[to]?.device === id ? map[to].roles.filter(r => (r.lane || 0) !== Number(lane || 0) || r.role !== 'lap') : [],
+        const keep = map[to]?.device === id ? map[to].roles.filter(r => (r.lane || 0) !== Number(lane || 0) || r.role !== role) : [],
           button = d.inputs().find(i => i.role === 'marshal'),
-          roles: SF.StageRole[] = [...keep, { role: 'lap', device: id, input, ...(lane ? { lane: Number(lane) as SF.RallyLane } : {}) }];
+          roles: SF.StageRole[] = [
+            ...keep,
+            { role: role as SF.RallyRole, device: id, input, ...(lane ? { lane: Number(lane) as SF.RallyLane } : {}) }
+          ];
         if (button && !roles.some(r => r.role === 'marshal')) roles.push({ role: 'marshal', device: id, input: button.id });
         change(s, { device: id, roles });
         await useSource(to, map);

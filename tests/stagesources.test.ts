@@ -85,14 +85,20 @@ test('checks: a role or a sensor used twice, also by two stages', () => {
   assert.match(i.text, /already times stage 4 Snow Pass/);
 });
 
-test('checks: a lap counter times a lap line with a flying start, nothing else', () => {
+test('checks: a DS times a lap line with a flying start, nothing else; a Trackmate every timing point, with a flying start', () => {
   for (const d of ['ds', 'trackmate']) {
     const lap = at('lap', d, 'lane:1');
     assert.deepEqual(codes(SNOW, { device: d, roles: [lap] }), []);
     assert.deepEqual(codes(FOREST, { device: d, roles: [lap] }), ['needsFlying'], 'a standing start');
     assert.deepEqual(codes(FOREST, { device: d, roles: [lap], flying: true }), []);
-    assert.deepEqual(codes(QUARRY, { device: d, roles: [at('start', d, 'lane:1'), at('finish', d, 'lane:2')] }).slice(0, 2), ['lapLineOnly', 'lapLineOnly']); // prettier-ignore
-    assert.deepEqual(codes(HARBOUR, { device: d, roles: [] })[0], 'lapLineOnly', 'a point-to-point stage, whatever is set');
+    const p2p = codes(QUARRY, { device: d, roles: [at('start', d, 'lane:1'), at('finish', d, 'lane:2')] });
+    if (d === 'ds') {
+      assert.deepEqual(p2p.slice(0, 2), ['lapLineOnly', 'lapLineOnly']);
+      assert.deepEqual(codes(HARBOUR, { device: d, roles: [] })[0], 'lapLineOnly', 'a point-to-point stage, whatever is set');
+    } else {
+      assert.equal(p2p.includes('lapLineOnly'), false);
+      assert.ok(p2p.includes('needsFlying'), 'its sensors cannot give a standing start');
+    }
     assert.deepEqual(
       codes(TWIN, { device: d, roles: [at('lap', d, 'lane:1', 1)], flying: true }),
       ['roleMissing'],

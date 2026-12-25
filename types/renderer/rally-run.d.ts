@@ -403,6 +403,10 @@ declare namespace SF {
     /** a key press that was taken back (undoKey): it never counts */
     undone?: true;
     verdict?: RallyVerdict;
+    /** the device lost crossings of this lap line just before this one: the lap that ends here is more than one */
+    lost?: true;
+    /** a marshal's button that belongs to several stages with a car on them: it cannot say which one was meant */
+    shared?: true;
     /** the car is imaginary (the virtual hall, a virtual Rally board): the attempt is marked, this is not stored with it */
     sim?: true;
   }
@@ -430,6 +434,8 @@ declare namespace SF {
     tUs: number | null;
     lane?: RallyLane;
     missed?: boolean;
+    /** the device lost a crossing before this one */
+    lost?: true;
     /** a split right after the one before it, so its sector is known */
     inOrder?: boolean;
   }
@@ -455,6 +461,8 @@ declare namespace SF {
     /** from the last split beam to the lap line */
     sectorUs?: number | null;
     missed?: boolean;
+    /** the device lost a crossing in it: it is more than one lap */
+    lost?: true;
   }
   /** a half-lap of a crossover: `lane` = the beam that ended it, `on` = the lane it was driven on */
   interface RallyHalf {

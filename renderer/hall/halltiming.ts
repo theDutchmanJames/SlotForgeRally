@@ -13,9 +13,9 @@ const HallTimingLib = (function (root: any) {
   type EventStage = SF.RallyEventStage;
   type Night = ReturnType<typeof StageSourcesLib.bindAll>;
   // what a source decides about a stage
-  const PARTS = ['lightsBy', 'powerRelay', 'marshalButton', 'keyboard', 'overrides'] as const;
+  const PARTS = ['lightsBy', 'powerRelay', 'marshalButton', 'keyboard', 'splits', 'overrides'] as const;
   type Parts = Pick<SF.RallyStage, (typeof PARTS)[number]>;
-  const partsOf = (s: SF.RallyStage): Parts => ({ lightsBy: s.lightsBy, powerRelay: s.powerRelay, marshalButton: s.marshalButton, keyboard: s.keyboard, overrides: s.overrides }); // prettier-ignore
+  const partsOf = (s: SF.RallyStage): Parts => ({ lightsBy: s.lightsBy, powerRelay: s.powerRelay, marshalButton: s.marshalButton, keyboard: s.keyboard, splits: s.splits, overrides: s.overrides }); // prettier-ignore
 
   const own = (s: EventStage): SF.RallyStage => S.clean({ ...s, ...(s.own as Partial<Parts> | undefined) });
   /** the parts of a stage that change with its source of now; null: it is right already */
@@ -53,7 +53,7 @@ const HallTimingLib = (function (root: any) {
       state: v.level,
       text: first ? (short[first.code] ?? 'check it') : d?.status.short || 'ok',
       why: v.issues.map(i => i.text).join('. '),
-      inputs: byKey ? (v.key ? `${v.key} is every beam` : 'typed times') : d.facts.inputs === 'lapLine' ? 'lap line' : inputsOf(v.stage),
+      inputs: byKey ? (v.key ? `${v.key} is every beam` : 'typed times') : d.facts.inputs === 'lapLine' ? 'lap line' : inputsOf(v.stage), // (a Trackmate says which sensors)
       outputs: out.join(' · ') || 'no lights/power',
       lights,
       power,
@@ -121,6 +121,7 @@ const HallTimingLib = (function (root: any) {
       moved: (n: number) => !!night?.moved(n),
       rewire: (n: number) => night?.rewire(n),
       whyNoKey: (n: number) => night?.whyNoKey(n) ?? '',
+      sameButton: (n: number) => night?.sameButton(n) ?? [],
       silent: (n: number) => !!night?.silent(n),
       command: (c: SF.RallyDeskCommand, nowUs: number) => night?.command(c, nowUs),
       desk: (d: SF.DeviceDeskHint) => night?.desk(d),

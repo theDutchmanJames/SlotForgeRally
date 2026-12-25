@@ -17,14 +17,16 @@ const DeviceFactsLib = (function (root: any) {
     marshal: false,
     maxCut: false,
     byHand: false,
-    virtual: false
+    virtual: false,
+    mute: false
   };
   const LIST: Record<string, Partial<Facts>> = {
     board: { unit: 'the board', lights: true, power: true, marshal: true, maxCut: true },
-    // the box of a lap counter: a crossing per lane, and it takes no commands for a stage. (The Trackmate's one relay is for the whole box, so it is no
-    // output of a stage; its Trackcall button reaches every stage it times.)
-    trackmate: { unit: 'the Trackmate', inputs: 'lapLine', starts: ['flying'], marshal: true },
-    ds: { unit: 'the DS', inputs: 'lapLine', starts: ['flying'] },
+    // the box of a lap counter takes no commands for a stage. A Trackmate has up to eight sensors on one clock, so each can be a start, a split, a finish
+    // or a lap line. (Its one relay is for the whole box, so it is no output of a stage; its Trackcall button reaches every stage it times.) A DS measures
+    // laps, a clock per lane: a lane can only be a lap line.
+    trackmate: { unit: 'the Trackmate', inputs: 'sensors', starts: ['flying'], marshal: true },
+    ds: { unit: 'the DS', inputs: 'lapLine', starts: ['flying'], mute: true },
     // one key, for whatever the stage expects next; the start lights are on the screen
     keyboard: { unit: 'the keyboard', inputs: 'next', byHand: true },
     virtual: { unit: 'the virtual hall', lights: true, power: true, marshal: true, maxCut: true, virtual: true }

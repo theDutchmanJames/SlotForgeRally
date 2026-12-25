@@ -15,10 +15,11 @@ const RallyDamageLib = (function (root: any) {
   const heavyParts = (l: Levels) => PARTS.filter(p => l[p] >= MAX);
 
   // the laps that took far longer than the car's best other lap of the run: the moments they ended (µs from the start)
-  function deslots(laps: readonly { cumUs: number | null }[], cfg: Cfg): number[] {
+  // (a lap in which the device lost a crossing is two laps: that is no slow car)
+  function deslots(laps: readonly { cumUs: number | null; lost?: true }[], cfg: Cfg): number[] {
     const times = laps.map((l, i) => {
       const from = i ? laps[i - 1].cumUs : 0;
-      return l.cumUs === null || from === null ? null : l.cumUs - from;
+      return l.cumUs === null || from === null || l.lost ? null : l.cumUs - from;
     });
     return laps.flatMap((l, i) => {
       const others = times.filter((t, k): t is number => k !== i && t !== null);
@@ -42,7 +43,7 @@ const RallyDamageLib = (function (root: any) {
     km: number;
     measuredUs: number;
     notes: readonly { kind: string; atUs?: number }[];
-    laps: readonly { cumUs: number | null }[];
+    laps: readonly { cumUs: number | null; lost?: true }[];
     orders: readonly SF.RallyDamageOrder[];
     draw: ((kind: string, extra?: number) => number) | null;
     cfg: Cfg;

@@ -55,6 +55,7 @@ module.exports = [
   ['runreview.test.js', 'node-test'],
   ['hallrun.test.js', 'node-test'],
   ['boxnight.test.js', 'node-test'],
+  ['boxfaults.test.js', 'node-test'],
   ['devices.test.js', 'node-test'],
   ['keyboarddevice.test.js', 'node-test'],
   ['stagesources.test.js', 'node-test'],

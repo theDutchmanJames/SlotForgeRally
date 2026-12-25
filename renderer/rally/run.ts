@@ -75,7 +75,7 @@ const RallyRunLib = (function (root: any) {
           }
           halfLine = cum;
         } else {
-          laps.push({ n: m.lap, us: line === null ? null : cum! - line, cumUs: cum, sectorUs: point === null ? null : cum! - point });
+          laps.push({ n: m.lap, us: line === null ? null : cum! - line, cumUs: cum, sectorUs: point === null ? null : cum! - point, ...(m.lost ? { lost: true as const } : {}) }); // prettier-ignore
           line = point = cum;
         }
       }

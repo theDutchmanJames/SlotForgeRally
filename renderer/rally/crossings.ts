@@ -213,7 +213,7 @@ const RallyCrossingsLib = (function (root: any) {
         }
       } else if (since < rc.minLapUs) return 'ghost';
       done++;
-      marks.push({ kind: 'lap', lap: done, tUs: t, ...(lane ? { lane } : {}) });
+      marks.push({ kind: 'lap', lap: done, tUs: t, ...(lane ? { lane } : {}), ...(c.lost ? { lost: true as const } : {}) });
       lineUs = t;
       closeLap();
       if (key) manual = true;

@@ -34,9 +34,12 @@ const DevicesLib = (function (root: any) {
     function register(kind: SF.DeviceKind) {
       if (!kind || !kind.id || list.some(x => x.kind.id === kind.id)) return;
       const offE = kind.onEvent((id, e) => {
-          last.set(id + '|' + e.input, e);
-          log.push({ id, e });
-          if (log.length > 400) log.splice(0, 100);
+          // (a word of the device, or a car that stands on a sensor, is no crossing)
+          if (!e.note && !e.covered) {
+            last.set(id + '|' + e.input, e);
+            log.push({ id, e });
+            if (log.length > 400) log.splice(0, 100);
+          }
           tell(events, id, e);
         }),
         offC = kind.onChange(() => tell(changes));
@@ -120,6 +123,15 @@ const DevicesLib = (function (root: any) {
         clock = runClock();
       const offE = on(events, (id, e) => {
         if (id !== d.id) return;
+        // (said by the device itself, about everything it times)
+        if (e.note) {
+          sink.notice?.({ stage: stage.stage, device: d.id, kind: 'box', text: e.note });
+          return;
+        }
+        if (e.covered) {
+          if (starts.some(r => r.input === e.input) && (!began || began === e.input)) stand(e.covered === 'on');
+          return;
+        }
         const mine = roles.filter(r => r.input === e.input);
         if (!mine.length) return;
         if (e.missed)
@@ -131,13 +143,53 @@ const DevicesLib = (function (root: any) {
           });
         // (a marshal's button is no time of the run)
         const tUs = hall(mine.every(r => r.role === 'marshal') ? e.at : clock.at(e));
-        for (const r of mine)
-          sink.crossing({ stage: stage.stage, role: r.role, ...(r.lane ? { lane: r.lane } : {}), tUs, source: d.source || d.id });
+        if (mine.some(r => r.role !== 'marshal')) {
+          began = waits ? e.input : '';
+          waits = false;
+        }
+        for (const r of mine) {
+          sink.crossing({
+            stage: stage.stage,
+            role: r.role,
+            ...(r.lane ? { lane: r.lane } : {}),
+            tUs,
+            source: d.source || d.id,
+            ...(e.missed && r.role === 'lap' ? { lost: true as const } : {})
+          });
+        }
       });
+      // A car that waits on the sensor of a flying start: the box saw it come, and it cannot say well when it leaves. So its start would be missed, and the
+      // run would be a lap too long. (waits: the stage listens for the start)
+      const starts = roles.filter(r => r.role === 'start' || r.role === 'lap');
+      let waits = false,
+        stood = false,
+        began = ''; // the sensor that started the run, until the next crossing
+      function stand(on: boolean) {
+        if (on && began) {
+          began = '';
+          sink.notice?.({ stage: stage.stage, device: d.id, kind: 'covered', text: 'The clock runs, but the car stands on the start sensor. Was it only put there? Then restart the run.' }); // prettier-ignore
+          return;
+        }
+        if (on ? !waits : !stood || !waits) return;
+        stood = on;
+        sink.notice?.({
+          stage: stage.stage,
+          device: d.id,
+          kind: 'covered',
+          text: on
+            ? 'The car stands on the start sensor: its start would be missed. Put it before the sensor.'
+            : 'The start sensor is free. Did the car drive off? Then its start was missed: put it before the sensor and let it go again.'
+        });
+      }
       return {
         off: offE,
         command(c) {
-          if (c.cmd === 'arm' || c.cmd === 'disarm') clock.reset();
+          if (c.cmd !== 'arm' && c.cmd !== 'disarm') return;
+          clock.reset();
+          waits = c.cmd === 'arm';
+          stood = false;
+          began = '';
+          if (waits && starts.some(r => d.covered?.(r.input))) stand(true);
         }
       };
     }

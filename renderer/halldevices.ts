@@ -52,6 +52,7 @@ const HallDevices = (() => {
       lanes: DsTiming.lanes,
       typeName: Hardware.dsTypeName,
       baud: () => dscSavedCfg().baud,
+      received: () => (dsc.open ? dsc.bytes : 0),
       actions: {
         port: () => (dsc.open ? portOf(dsc.info) : ''),
         connect: () => (dsc.dev && !dsc.open ? dscOpen() : dscAutoConnect()),
