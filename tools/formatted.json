@@ -406,6 +406,7 @@
     "tests/sqlite-rally.test.ts",
     "tests/stagedesk.test.ts",
     "tests/stagehw.test.ts",
+    "tests/dsreconnect.test.ts",
     "tests/lightrepeat.test.ts",
     "tests/stagelimits.test.ts",
     "tests/stagesources.test.ts",

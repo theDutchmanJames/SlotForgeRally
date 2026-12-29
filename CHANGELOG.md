@@ -6,7 +6,11 @@
 
 - **Extra start lights**: lamps of a Rally board can show the start lights of any stage once more, for the audience or the far side of a large track. That includes stages timed by a DS, a Trackmate or the keys. Off until you choose it, under what times the stage. These lamps only show: losing that board never stops or delays a run. The sketch is unchanged.
 
-Not tried yet: this on a real board.
+**Better**
+
+- **DS after a loose cable**: when another device has the same USB chip, the app no longer takes its port for the DS. It listens for a Rally board first, and asks you when two ports look the same. Connect and the start of the app are as careful, also for a Trackmate.
+
+Not tried yet: any of this on a real board, DS or Trackmate.
 
 ## 0.2.0
 

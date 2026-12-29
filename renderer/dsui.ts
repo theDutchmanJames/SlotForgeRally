@@ -250,14 +250,23 @@ async function dscOpenNow() {
 }
 // (2.7.1) reconnecting by itself after the connection was lost (a cable that came loose, a box switched off and on):
 // every 2 seconds, and at once when a serial port is plugged in, until the same port is back. Disconnect stops it.
-let dscRetry: { timer: ReturnType<typeof setInterval> | null; dev: any; info: any; tries: number } | null = null; // any: a Web Serial port and its info
+// there: the ports that were there while the DS was gone, so none of them is the DS; busy: a try that listens on a port takes a few seconds
+let dscRetry: {
+  timer: ReturnType<typeof setInterval> | null;
+  dev: any;
+  info: any;
+  tries: number;
+  there: Promise<any[]>;
+  busy: boolean;
+} | null = null; // any: a Web Serial port and its info
 function dscRetryStop() {
   if (dscRetry && dscRetry.timer) clearInterval(dscRetry.timer);
   dscRetry = null;
 }
 function dscRetryStart() {
   dscRetryStop();
-  dscRetry = { timer: null, dev: dsc.dev, info: { ...dsc.info }, tries: 0 };
+  const there = (async () => (typeof navigator === 'undefined' ? [] : await navigator.serial.getPorts()))().catch(() => []);
+  dscRetry = { timer: null, dev: dsc.dev, info: { ...dsc.info }, tries: 0, there, busy: false };
   dscRetry.timer = setInterval(() => void dscRetryNow(), 2000);
   dscMsg('The connection to the DS box was lost. SlotForge Rally reconnects by itself as soon as the box is back.');
 }
@@ -269,20 +278,38 @@ async function dscRetryNow() {
     dscRetryStop();
     return false;
   }
-  if (dscOpening || dscClosing || dscFinding || dscSaving || dsc.needsClose || typeof navigator === 'undefined' || !navigator.serial)
+  if (
+    r.busy ||
+    dscOpening ||
+    dscClosing ||
+    dscFinding ||
+    dscSaving ||
+    dsc.needsClose ||
+    typeof navigator === 'undefined' ||
+    !navigator.serial
+  )
     return false;
   r.tries++;
+  r.busy = true;
   let port: any = null; // any: a Web Serial port
   try {
     const ports = (await navigator.serial.getPorts()).filter((p: unknown) => typeof Devices === 'undefined' || !Devices.claimedBy(p));
-    const same = (p: any) => {
-      // any: a Web Serial port
-      const i = p.getInfo ? p.getInfo() : {};
-      return r.info.usbVendorId !== undefined && i.usbVendorId === r.info.usbVendorId && i.usbProductId === r.info.usbProductId;
-    };
-    port = ports.find((p: any) => p === r.dev) || ports.find(same) || null; // any: a Web Serial port
+    port = ports.find((p: any) => p === r.dev) || null; // any: a Web Serial port
+    if (!port && typeof Devices !== 'undefined') {
+      // (a DS says nothing by itself, so on a wrong port it would only look quiet: no guess)
+      const there = await r.there,
+        like = await Devices.portsLike('ds', ports, { vid: r.info.usbVendorId, pid: r.info.usbProductId }),
+        fresh = like.filter(p => !there.includes(p));
+      if (fresh.length === 1) port = fresh[0];
+      else if (like.length && dscRetry === r && !dsc.open)
+        dscMsg(
+          'The connection to the DS box was lost, and another device here has the same USB chip. SlotForge Rally cannot tell which one is the DS. Choose its port, or plug the DS in again.'
+        );
+    }
   } catch (_) {
     return false;
+  } finally {
+    r.busy = false;
   }
   // (the person may have connected, found another port or switched hardware while the ports were listed)
   if (!port || dscRetry !== r || dsc.open || dscOpening || dscClosing || dscFinding || dscSaving || dsc.needsClose) return false;
@@ -347,7 +374,10 @@ async function dscAutoConnect() {
   try {
     const d = state.settings.dsDevice;
     if (!d || dsc.open || typeof navigator === 'undefined' || !navigator.serial) return false;
-    const port = Devices.portFor('ds', await navigator.serial.getPorts(), state.settings);
+    // (two that look the same: a person says which one is the DS)
+    const like = await Devices.portsLike('ds', await navigator.serial.getPorts(), d),
+      port = like.length === 1 ? Devices.portFor('ds', like, state.settings) : null;
+    if (dsc.open) return false;
     return port ? await dscUsePort(port) : false;
   } catch (x) {
     return false;

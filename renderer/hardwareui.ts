@@ -363,8 +363,9 @@ async function tmAutoConnect(force = false) {
   try {
     const t = tmSettings();
     if ((!t.auto && !force) || !t.device || typeof navigator === 'undefined' || !navigator.serial || hw.open) return false;
-    const port = Devices.portFor('trackmate', await navigator.serial.getPorts(), state.settings); // (beside the other devices of the hall)
-    if (!port) return false;
+    // (beside the other devices of the hall)
+    const port = Devices.portFor('trackmate', await Devices.portsLike('trackmate', await navigator.serial.getPorts(), t.device), state.settings); // prettier-ignore
+    if (!port || hw.open) return false;
     hw.kind = 'serial';
     hw.dev = port;
     hw.info = port.getInfo();

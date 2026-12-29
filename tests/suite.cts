@@ -105,6 +105,7 @@ module.exports = [
   ['dsprotocol.test.js', 'node-test'],
   ['dstiming.test.js', 'node-test'],
   ['dscapture.test.js', 'node-test'],
+  ['dsreconnect.test.js', 'node-test'],
   ['desktopbuild.test.js', 'node-test'],
   ['pluginaudit.test.js', 'plain'],
   ['plugindisplayclient.test.js', 'plain'],

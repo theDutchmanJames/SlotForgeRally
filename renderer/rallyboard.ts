@@ -1088,6 +1088,12 @@ const RallyBoardLib = (function (root: any) {
       onEvent: f => on(events, f),
       onChange: f => on(changes, f),
       knows: info => ids().some(id => !connected(id) && same(saved(id).usb, { vid: info.usbVendorId, pid: info.usbProductId })),
+      async takes(port) {
+        // (somebody listens to it already: then the answer comes there)
+        if (registry().claimedBy(port)) return null;
+        const u = await open(port, { listen: true }).catch(() => undefined);
+        return u === undefined ? null : !!u;
+      },
       async autoConnect() {
         for (const id of ids()) if (saved(id).virtual && assigned(id)) await virtualOne(id).catch(() => null);
         await find(ids());

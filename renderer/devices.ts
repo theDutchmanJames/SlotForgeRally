@@ -299,6 +299,21 @@ const DevicesLib = (function (root: any) {
       });
       return twin ? null : found.find(p => same(mine, p) && !ports.has(p)) || null;
     }
+    // The free ports with these USB numbers. A device that can tell by itself what it is (a Rally board) and that has the same USB chip is let listen first: when
+    // it is on a port, it is connected there. One that could not listen now is left out, for the next time.
+    async function portsLike(id: string, found: readonly unknown[], u: Usb): Promise<any[]> {
+      // any: Web Serial ports
+      const out: any[] = []; // any: as above
+      for (const p of found) {
+        if (!same(u, p) || ports.has(p)) continue;
+        let free = true;
+        for (const k of kinds())
+          if (free && k.id !== id && k.takes && k.knows?.((p as { getInfo(): SF.UsbInfo }).getInfo()))
+            free = (await k.takes(p).catch(() => null)) === false;
+        if (free) out.push(p);
+      }
+      return out.filter(p => !ports.has(p));
+    }
     // every device the app knows, at the start of the app: one after the other, so two never open the same port
     async function autoConnect() {
       for (const k of kinds())
@@ -332,6 +347,7 @@ const DevicesLib = (function (root: any) {
       claimedBy,
       claims,
       portFor,
+      portsLike,
       autoConnect
     };
   }
