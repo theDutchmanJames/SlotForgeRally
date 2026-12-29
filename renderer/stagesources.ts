@@ -13,6 +13,7 @@ const StageSourcesLib = (function (root: any) {
   const Facts: typeof DeviceFactsLib = node ? require!('./devicefacts.js') : root.DeviceFacts;
   const Keys: typeof KeyboardDeviceLib = node ? require!('./keyboarddevice.js') : root.KeyboardDevice;
   const Virtual: typeof VirtualHallLib = node ? require!('./virtualhall.js') : root.VirtualHall;
+  const Repeat: typeof LightRepeatLib = node ? require!('./lightrepeat.js') : root.LightRepeat;
   const registry = (): Pick<typeof DevicesLib, 'get' | 'bindStage' | 'onEvent' | 'toHall'> =>
     node ? require!('./devices.js') : root.Devices;
   type Settings = SF.Settings;
@@ -271,6 +272,8 @@ const StageSourcesLib = (function (root: any) {
     // (a key and an imaginary car need no test)
     if (src && !src.tested && !issues.length && device?.facts.inputs !== 'next' && !device?.facts.virtual)
       issues.push({ level: 'warn', code: 'notTested', text: 'Its sensors are not tested yet' });
+    // (these only show the lights: never more than amber)
+    for (const text of Repeat.check(s, settings, get, list)) issues.push({ level: 'warn', code: 'repeat', text });
     const inputs = device ? device.inputs(stage) : [],
       byKey = device?.facts.inputs === 'next',
       // (every split the organiser asked for, also the ones without a sensor: here they get one)
@@ -297,6 +300,7 @@ const StageSourcesLib = (function (root: any) {
       issues,
       level: issues.some(i => i.level === 'bad') ? 'bad' : issues.length ? 'warn' : 'ok',
       key: Keys.keyOf(s, settings),
+      repeats: [...new Set(Repeat.of(settings, s.id).map(x => get(x.device)?.name || ''))].filter(Boolean),
       keyNow: byKey || (policy !== 'never' && !!src && !answers(src, get))
     };
   }
@@ -477,6 +481,8 @@ const StageSourcesLib = (function (root: any) {
         const s = list.find(x => x.stage === n);
         return s ? view(s, settings(), list, get) : null;
       },
+      /** what a stage is bound to */
+      source: (n: number) => at(n)?.src || null,
       facts: (n: number) => get(at(n)?.src?.device || '')?.facts || null,
       /** µs of the last crossing of a stage, on the clock of the hall */
       last: (n: number) => last.get(n) ?? null,

@@ -94,6 +94,8 @@ declare namespace SF {
     garage?: { cars?: Record<string, CarLookRecord> };
     /** what times each stage, by the id of the stage (stagesources.ts) */
     stageSources?: Record<string, StageSource>;
+    /** where the start lights of a stage are shown once more, by the id of the stage (lightrepeat.ts) */
+    lightRepeats?: Record<string, LightRepeat[]>;
     /** what the app remembers of a timing device, by the id of the instance */
     devices?: Record<string, DeviceSetting>;
   }

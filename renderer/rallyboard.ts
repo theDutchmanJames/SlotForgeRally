@@ -12,6 +12,7 @@ const RallyBoardLib = (function (root: any) {
   const Sim: typeof RallyBoardSimLib = node ? require!('./rallysim.js') : root.RallyBoardSim;
   const Pins: typeof RallyPinsLib = node ? require!('./rallypins.js') : root.RallyPins;
   const Facts: typeof DeviceFactsLib = node ? require!('./devicefacts.js') : root.DeviceFacts;
+  const Repeat: typeof LightRepeatLib = node ? require!('./lightrepeat.js') : root.LightRepeat;
   const S: typeof RallyStageLib = node ? require!('./rally/stage.js') : root.RallyStage;
   const Virtual: typeof VirtualHallLib = node ? require!('./virtualhall.js') : root.VirtualHall;
   const registry = (): Pick<typeof DevicesLib, 'toHall' | 'claim' | 'release' | 'claimedBy'> =>
@@ -423,7 +424,11 @@ const RallyBoardLib = (function (root: any) {
         powerBack,
         outputState: stage => outputState(id, stage),
         testOutput: (stage, what) => testOutput(id, stage, what),
-        issues: (stage, src, cfg) => issues(id, stage, src, cfg)
+        issues: (stage, src, cfg) => issues(id, stage, src, cfg),
+        lamps: () => lampsAt(id),
+        showLamps: (group, state) => showLamps(id, group, state),
+        lampsOf: (stage, lane) => lampsOf(id, stage, lane),
+        testLamps: group => testLamps(id, group)
       };
       if (sim) Object.assign(it, { imaginary: true, walk: (stage: SF.RallyStage) => walk(id, stage) });
       return it;
@@ -433,7 +438,8 @@ const RallyBoardLib = (function (root: any) {
       return [...new Set([...known, ...units.filter(u => u.link.version).map(u => u.id)])].sort();
     };
     const assigned = (id: string) =>
-      Object.values(o.settings().stageSources || {}).some(s => s.device === id || (s.roles || []).some(r => r.device === id));
+      Object.values(o.settings().stageSources || {}).some(s => s.device === id || (s.roles || []).some(r => r.device === id)) ||
+      Repeat.uses(o.settings(), id);
 
     async function connect(id: string): Promise<boolean> {
       if (connected(id)) return true;
@@ -734,6 +740,44 @@ const RallyBoardLib = (function (root: any) {
         : { ok: false, text: 'The board does not answer now. Try again in a moment.' };
     }
 
+    // ---- lamps that show the lights of a stage somewhere else (lightrepeat.ts) ----
+    function lampsAt(id: string): SF.DeviceLamps[] {
+      const at = savedPlaces(id);
+      return (layoutOf(id)?.slots || []).flatMap((s, i) => {
+        const reds = Pins.REDS.filter(r => s.outputs[r]).length,
+          green = !!s.outputs.green;
+        return reds || green ? [{ group: String(i + 1), reds, green, stage: at[i + 1] || '' }] : [];
+      });
+    }
+    // the slot, when its lamps are of no stage and the board can be used
+    function freeLamps(id: string, group: string) {
+      const u = unitOf(id),
+        l = lampsAt(id).find(x => x.group === group);
+      return !u?.link.version?.uid || !l || l.stage || !u.link.sketch().usable ? null : { u, uid: u.link.version.uid, slot: Number(group) };
+    }
+    function showLamps(id: string, group: string, state: string): boolean {
+      const at = freeLamps(id, group);
+      return !!at && B.lamps(at.uid, at.slot, state);
+    }
+    function testLamps(id: string, group: string): { ok: boolean; text: string } {
+      const at = freeLamps(id, group);
+      if (!at || B.stageOf(at.uid, at.slot) !== null) return { ok: false, text: `${nameOf(id)} cannot light slot ${group} now.` };
+      // (what a hall left behind that was closed with a car at the start)
+      if (['armed', 'countdown', 'running'].includes(at.u.link.slots[at.slot - 1]?.state || '')) at.u.link.send(K.C.clear(at.slot));
+      return at.u.link.send(K.C.testLights(at.slot, 3000)) === 'sent'
+        ? { ok: true, text: '' }
+        : { ok: false, text: 'The board does not answer now. Try again in a moment.' };
+    }
+    function lampsOf(id: string, stage: number, lane?: number): string | null {
+      const u = unitOf(id),
+        src = B.sourceOf(stage);
+      if (!u || !src || src.uid !== uidOf(id) || silent(u)) return null;
+      const slot = lane === 2 && src.lane2 ? src.lane2 : src.slot,
+        is = u.link.slots[slot - 1],
+        lay = layoutOf(id);
+      return !is || is.cause === 'test' || !lay || !Pins.outputsOf(lay, slot).lights ? null : is.lights;
+    }
+
     // ---- virtual boards ----
     // the Mega and the ESP32 of a hall with four stages, with imaginary cars; for this session, and again when a stage is still given to one
     const VIRTUAL: { uid: string; name: string; board: SF.RallyBoardKind; layout: number }[] = [
@@ -790,7 +834,7 @@ const RallyBoardLib = (function (root: any) {
     const draftOf = (id: string): Layout => drafts.get(id)?.layout || base(id);
     const stageList = () => o.stages?.() || [];
     // which stage of the app is on which slot (by its id): as saved, with what the draft changes
-    function places(id: string): Record<number, string> {
+    function savedPlaces(id: string): Record<number, string> {
       const out: Record<number, string> = {},
         lay = layoutOf(id);
       if (lay)
@@ -807,8 +851,9 @@ const RallyBoardLib = (function (root: any) {
           if (at) out[at.slot] = stage;
           if (at?.lane2) out[at.lane2] = stage;
         }
-      return { ...out, ...drafts.get(id)?.places };
+      return out;
     }
+    const places = (id: string): Record<number, string> => ({ ...savedPlaces(id), ...drafts.get(id)?.places });
     const stageOn = (id: string, slot: number) => stageList().find(s => s.id === places(id)[slot]) || null;
     // two cars at once with a slot for each lane: whose slot this is (as saved; a new pair: the first slot is lane 1)
     function laneAt(id: string, slot: number, lay = draftOf(id)): SF.RallyLane | null {
@@ -1005,7 +1050,7 @@ const RallyBoardLib = (function (root: any) {
         await queue;
         const devs = { ...all(), [next]: mine };
         delete devs[old];
-        await o.save({ devices: devs, stageSources: map });
+        await o.save({ devices: devs, stageSources: map, ...(o.settings().lightRepeats ? { lightRepeats: Repeat.rename(o.settings(), old, next) } : {}) }); // prettier-ignore
         u.id = next;
         const dr = drafts.get(old);
         if (dr) drafts.set(next, dr);

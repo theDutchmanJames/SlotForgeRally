@@ -820,6 +820,7 @@ const Help = (() => {
             <li><b>Devices</b> work <b>at the same time</b>, and a known one connects by itself. <b>Add a device</b> asks what it is and which port it is on.</li>
             <li><b>Sensor test</b>: walk a car through a stage. Every sensor lights in turn, with the time between them; double pulses and swapped sensors are named. Reed switches do not work: rally cars have no magnets.</li>
             <li>A lane of a <b>DS</b> can be the lap line of a lap-loop stage. A sensor of a <b>Trackmate</b> can be a lap line, a start, a split or a finish. Neither has start lights or power per stage: the lights count down on the screen, and the car waits before the sensor. Set it on the page of the device, <b>Lanes and stages</b>.</li>
+            <li><b>Show the start lights somewhere else too</b>: on free lamps of a Rally board, chosen where you choose the source. They only show.</li>
             <li><b>Keyboard backup</b>: F1 to F5 for stages 1 to 5. One key is every sensor of its stage in turn; it counts while the source fails, always, or never.</li>
             <li><b>Virtual hall</b>: imaginary cars on any stage, to try a rally night without hardware. A rally with even one stage on it never counts for a championship, a record or a personal best.</li>
           </ul>`

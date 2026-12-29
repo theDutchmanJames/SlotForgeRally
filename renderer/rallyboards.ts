@@ -25,6 +25,7 @@ const RallyBoardsLib = (function (root: any) {
   const USB_VENDORS: Record<number, string> = { 0x2341: 'Arduino', 0x2a03: 'Arduino', 0x1a86: 'CH340', 0x10c4: 'CP210x', 0x0403: 'FTDI' };
   const CUT_MARGIN_MS = 200,
     SILENT_MS = 1500,
+    HUSH_MS = 380, // (a board says something four times a second)
     GO_LATE_MS = 2500, // (a green this much later than planned does not come any more)
     ON_WAY_MS = 50,
     LEFT_MS = 600000; // (how long a board without a port is remembered with the run on it)
@@ -162,6 +163,7 @@ const RallyBoardsLib = (function (root: any) {
       jumpStops: boolean; // the board ends the countdown on a jump by itself
       stopped: boolean; // a marshal stop holds the slot until P 1 or CLR
       lit: boolean; // lamps of the last run may still burn
+      lent: string | null; // what its lamps were told last while it was of no stage (lightrepeat.ts)
       asked: boolean; // START is on its way: the board has not said yet that it counts down
       since: number; // when the desk last armed the slot or started its lights (now()): a pass of before is not of this run
       off: boolean; // the board switched the power off on its own, or with a command that does: look whether the engine wants it on
@@ -205,6 +207,7 @@ const RallyBoardsLib = (function (root: any) {
       jumpStops: false,
       stopped: false,
       lit: false,
+      lent: null,
       asked: false,
       since: -Infinity,
       off: false,
@@ -657,6 +660,26 @@ const RallyBoardsLib = (function (root: any) {
           return { ok: true, text: '' };
       }
     }
+    // The lamps of a slot that is of no stage show the lights of one somewhere else (lightrepeat.ts). true: the board says that it does.
+    // (lit: the stage that gets this slot after that begins with putting them out, in sync())
+    function lamps(uid: string, slot: number, state: string): boolean {
+      const u = unitOf(uid),
+        x = u?.slots[slot - 1],
+        is = u?.link.slots[slot - 1],
+        silentMs = u?.link.health().silentMs ?? Infinity;
+      // (a board that is quiet for a moment would get it later, perhaps after the slot got a stage)
+      if (!u || !x || stageOf(uid, slot) !== null || u.link.safe || silentMs > HUSH_MS || is?.cause === 'test') return false;
+      // (what a hall left behind that was closed with a car at the start)
+      if (['armed', 'countdown', 'running'].includes(is?.state || '')) {
+        u.link.send(K.C.clear(slot));
+        return false;
+      }
+      if (x.lent === state && is?.lights === state) return true;
+      x.lent = state;
+      x.lit = state !== '0';
+      u.link.send(K.C.lights(slot, state));
+      return false;
+    }
     // the slot and its board follow what became of the desk: after the commands of an Output, with the desk as it is then. The engine has no command for
     // these: a run that ended for the engine and not for the board, a jump only the engine saw, lamps of the last run, a power the board switched off itself
     function sync(stage: number, desk: { lane?: number; state: SF.RallyDeskState; held: boolean }) {
@@ -891,6 +914,7 @@ const RallyBoardsLib = (function (root: any) {
       hasStage: (stage: number) => setups.has(stage),
       setStage: (stage: number, s: Setup) => void setups.set(stage, { ...s }),
       command,
+      lamps,
       sync,
       restorePower,
       wantsPower: (stage: number) => [undefined, 1, 2].some(l => wanted.get(wantKey(stage, l))),

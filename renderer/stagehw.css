@@ -286,3 +286,7 @@ html .sr-dot.warn{background:#f2b705}html .sr-dot.bad{background:#e5484d}
 /* the outputs of a stage in its test */
 html .sh-outs{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}html .sh-outs h5{margin:0;font-size:12.5px}html .sh-outs p{font-size:12.5px;color:var(--muted)}html .sh-outs p.w{color:var(--warn)}
 html .sh-ot{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}html .sh-ot .sh-o{min-width:140px}html .sh-ot small{color:var(--muted)}html .sh-ot .r{display:flex;gap:6px;margin-left:auto}
+html .sh-reps{display:grid;gap:6px}
+html .sh-rep{display:flex;align-items:center;justify-content:space-between;gap:12px}
+html .sh-rep small{color:var(--muted)}
+html .sh-rep select{width:auto}

@@ -10,6 +10,8 @@ const HallTimingLib = (function (root: any) {
   // (these load after the hall)
   const Sources = (): typeof StageSourcesLib => (node ? require!('../stagesources.js') : root.StageSources);
   const Limits = (): typeof StageLimitsLib => (node ? require!('../stagelimits.js') : root.StageLimits);
+  const Repeat = (): typeof LightRepeatLib => (node ? require!('../lightrepeat.js') : root.LightRepeat);
+  const Devs = (): Pick<typeof DevicesLib, 'get'> => (node ? require!('../devices.js') : root.Devices);
   const Keys = (): typeof KeyboardDeviceLib => (node ? require!('../keyboarddevice.js') : root.KeyboardDevice);
   type EventStage = SF.RallyEventStage;
   type Night = ReturnType<typeof StageSourcesLib.bindAll>;
@@ -44,6 +46,7 @@ const HallTimingLib = (function (root: any) {
       notConnected: keyNow && v.key ? `lost · ${v.key} times it` : 'not connected',
       device: (d?.status.short || d?.status.text || '').toLowerCase(),
       notTested: 'not tested yet',
+      repeat: 'look at the extra lights',
       noSource: 'by hand'
     } as Partial<Record<SF.StageIssue['code'], string>>;
     return {
@@ -73,9 +76,13 @@ const HallTimingLib = (function (root: any) {
       lastUs?: (stage: number) => number | null;
     }
   ) {
+    // (looked up once: this is asked at every tick)
+    const R = Repeat(),
+      D = Devs();
     const { settings, noise, references } = o,
       stages = o.event().stages.map(own);
-    let night: Night | null = null;
+    let night: Night | null = null,
+      extra: ReturnType<typeof LightRepeatLib.create> | null = null; // the lamps that show the lights of a stage somewhere else
     const view = (n: number): SF.StageHardware | null => {
       const s = stages.find(x => x.stage === n);
       return s ? (night?.view(n) ?? Sources().view(s, settings(), stages)) : null;
@@ -89,6 +96,11 @@ const HallTimingLib = (function (root: any) {
         v && words(v, last === null ? null : o.wallAt(last), night ? !night.whyNoKey(n) : v.keyNow, settings().backupKeys !== 'never');
       seen?.set(n, x);
       return x;
+    };
+    // what a stage shows: a stop comes first (it may be of another board than the one with the lights); else the board that counts down itself knows best
+    const shownBy = (n: number, device: string | undefined, v: SF.RallyDeskView & { stopped: boolean }): string => {
+      const is = R.stateOf(v);
+      return is === 'S' || v.lightsOnScreen || !device ? is : (D.get(device)?.lampsOf?.(n, v.lane) ?? is);
     };
     const WORST = { ok: 0, warn: 1, bad: 2 };
     return {
@@ -112,10 +124,14 @@ const HallTimingLib = (function (root: any) {
         return out;
       },
       start(sink: SF.DeviceSink) {
+        extra?.off();
+        extra = R.create({ settings, get: D.get });
         night?.off();
         night = Sources().bindAll(stages, settings, sink, { cfgOf: o.cfgOf, entries: o.event().entries, seed: o.event().seed, ...(noise ? { noise } : {}), ...(references ? { references } : {}) }); // prettier-ignore
       },
       stop() {
+        extra?.off();
+        extra = null;
         night?.off();
         night = null;
       },
@@ -126,7 +142,33 @@ const HallTimingLib = (function (root: any) {
       silent: (n: number) => !!night?.silent(n),
       command: (c: SF.RallyDeskCommand, nowUs: number) => night?.command(c, nowUs),
       desk: (d: SF.DeviceDeskHint) => night?.desk(d),
-      tick: (nowUs: number) => night?.tick(nowUs)
+      tick: (nowUs: number) => night?.tick(nowUs),
+      /** at every tick: the extra lights show what each stage shows (desksOf: the desks of a stage as they are now) */
+      extraLights(desksOf: (stage: number) => readonly { view: SF.RallyDeskView; stopped: boolean }[]) {
+        if (!extra) return;
+        const all = settings();
+        extra.show(
+          stages
+            .filter(s => R.of(all, s.id).length)
+            .flatMap(s => {
+              const src = night?.source(s.stage);
+              return desksOf(s.stage).map(({ view: v, stopped }) => ({
+                id: s.id,
+                ...(v.lane ? { lane: v.lane } : {}),
+                state: shownBy(s.stage, src?.device, { ...v, stopped })
+              }));
+            })
+        );
+      },
+      /** the stages whose extra lights are on a board that does not answer, with the words for it */
+      extraLost: (): { stage: number; text: string }[] =>
+        stages.flatMap(s => {
+          const all = settings(),
+            gone = R.of(all, s.id)
+              .map(x => D.get(x.device))
+              .find(d => d && (!d.connected || d.status.silent));
+          return gone ? [{ stage: s.stage, text: `The extra lights on ${gone.name} do not answer. The stage goes on without them.` }] : [];
+        })
     };
   }
 

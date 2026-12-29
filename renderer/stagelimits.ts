@@ -16,7 +16,7 @@ const StageLimitsLib = (function (root: any) {
   const F = (): typeof DeviceFactsLib => (node ? require!('./devicefacts.js') : root.DeviceFacts);
   type Facts = SF.DeviceFacts;
   const startOf = (s: SF.RallyStage) => ((node ? require!('./stagesources.js') : root.StageSources) as typeof StageSourcesLib).startOf(s);
-  type View = Pick<SF.StageHardware, 'stage' | 'startType' | 'source' | 'device'>;
+  type View = Pick<SF.StageHardware, 'stage' | 'startType' | 'source' | 'device'> & { repeats?: readonly string[] };
   type Rules = Pick<SF.RallyCfg, 'run' | 'timing'>;
   interface Limit {
     id: 'power' | 'start' | 'lights' | 'jump' | 'marshal' | 'splits';
@@ -80,7 +80,7 @@ const StageLimitsLib = (function (root: any) {
       if (start === 'power') say('start', 'Start on track power', 'No relay switches the power: the clock starts when you press Start.');
     }
     if (start === 'standing') {
-      if (!(v.source?.outputs?.lights && f.lights)) say('lights', 'Start lights', 'There are none at the stage: they are on the screen.'); // prettier-ignore
+      if (!(v.source?.outputs?.lights && f.lights)) say('lights', 'Start lights', v.repeats?.length ? `They count down on the screen. The lamps on ${v.repeats.join(' and ')} show them too, and can be a moment later.` : 'There are none at the stage: they are on the screen.'); // prettier-ignore
       if (!c.jump && run.jump.mode !== 'ignore') say('jump', 'Jump start', 'No sensor sees it. The Director gives the penalty by hand.'); // prettier-ignore
     }
     if (run.marshalButton !== 'ignore' && !v.source?.outputs?.marshal) say('marshal', 'Marshal button', 'There is none here. Stop the car in Hall Control.'); // prettier-ignore

@@ -80,6 +80,7 @@
     "test:setup-guide:electron": "node tools/node-ts.cts --electron tools/qa/setup-guide-electron.cts",
     "test:share-picture:electron": "node tools/node-ts.cts --electron tools/qa/share-picture-electron.cts",
     "test:rally-board:electron": "node tools/node-ts.cts --electron tools/qa/rally-board-electron.cts",
+    "test:extra-lights:electron": "node tools/node-ts.cts --electron tools/qa/extra-lights-electron.cts",
     "test:timing-desk:electron": "node tools/node-ts.cts --electron tools/qa/timing-desk-electron.cts",
     "test:settings-hub:electron": "node tools/node-ts.cts --electron tools/qa/settings-hub-electron.cts",
     "test:shots:electron": "node tools/node-ts.cts --electron tools/qa/mockup-shots-electron.cts",

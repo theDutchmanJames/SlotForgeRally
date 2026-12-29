@@ -8,6 +8,7 @@ const StageHwLib = (function (root: any) {
   const Facts: typeof DeviceFactsLib = node ? require!('./devicefacts.js') : root.DeviceFacts;
   const Keys: typeof KeyboardDeviceLib = node ? require!('./keyboarddevice.js') : root.KeyboardDevice;
   const Limits: typeof StageLimitsLib = node ? require!('./stagelimits.js') : root.StageLimits;
+  const Repeat: typeof LightRepeatLib = node ? require!('./lightrepeat.js') : root.LightRepeat;
   const Test: typeof StageTestLib = node ? require!('./stagetest.js') : root.StageTest;
   type View = SF.StageHardware;
   type Device = SF.DeviceInstance;
@@ -110,7 +111,7 @@ const StageHwLib = (function (root: any) {
         : na('bulb', v.startType === 'standing' ? 'Lights on the screen' : 'No lights')
     }${on.power && (f.virtual || Limits.relay(v)) ? yes('power', 'Power', live ? (live.power ? 'on' : 'off') : 'relay') : na('power', 'No power control')}${
       on.marshal ? yes('hand', 'Marshal', 'ready') : f.maxCut ? '' : na('cut', 'Max time: clock only')
-    }</div>`;
+    }${v.repeats?.length ? yes('bulb', 'Lights also on', esc(v.repeats.join(' + '))) : ''}</div>`;
   }
   // what is wrong with a stage in a word or two, and the buttons that put it right
   const WORD: Record<SF.StageIssue['code'], string> = {
@@ -130,7 +131,8 @@ const StageHwLib = (function (root: any) {
     notConnected: 'Not timed',
     device: 'Look at it',
     board: 'Look at it',
-    notTested: 'Not tested'
+    notTested: 'Not tested',
+    repeat: 'Extra lights'
   };
   function fixes(v: View, i: SF.StageIssue): string {
     const id = esc(v.stage.id),
@@ -152,6 +154,8 @@ const StageHwLib = (function (root: any) {
       case 'device':
       case 'board':
         return btn(`data-sh-open="${esc(v.device?.id)}"`, `Open ${v.device?.name}`, { cls: 'sm ghost' });
+      case 'repeat':
+        return change('Extra lights');
       case 'keyTwice':
         return btn('data-sh-page="keys"', 'Backup keys');
       default:
@@ -165,7 +169,7 @@ const StageHwLib = (function (root: any) {
       issue = v.issues.find(i => i.level === v.level) || null,
       live = v.level === 'bad' ? null : o.live?.(s.stage) || null,
       last = lastOf(v, o),
-      older = issue?.code === 'device' && !!live,
+      older = (issue?.code === 'device' || issue?.code === 'repeat') && !!live,
       say = issue && !older ? issue : null;
     const p = say
       ? pill(say.code === 'roleMissing' ? 'warn' : say.level, WORD[say.code])
@@ -283,7 +287,8 @@ const StageHwLib = (function (root: any) {
         : lanes.length
           ? [taken.length && `${taken.length > 1 ? 'lanes' : 'lane'} ${list(taken)}`, free.length && d.connected && `${free.length > 1 ? 'lanes' : 'lane'} ${list(free)} free`].filter(Boolean).join(' · ') // prettier-ignore
           : d.counts || (mine.length ? '' : 'Times no stage yet');
-    return { stages: mine.map(v => v.stage), text };
+    const shows = views.filter(v => Repeat.of(settings, v.stage.id).some(x => x.device === d.id)).map(v => v.stage.stage);
+    return { stages: mine.map(v => v.stage), text: [text, shows.length && `also shows the lights of ${stageWord(shows)}`].filter(Boolean).join(' · ') }; // prettier-ignore
   }
   function rowHtml(d: Device, views: readonly View[], settings: SF.Settings) {
     const f = feedsOf(d, views, settings),
@@ -451,12 +456,57 @@ const StageHwLib = (function (root: any) {
     )}${row('Where they work', 'In Hall Control. On other pages the keys do nothing, so typing is never taken for a crossing.', '')}${row('Undo the last press', 'Ctrl and Shift with the stage’s key.', `${cap('Ctrl')}+${cap('Shift')}+${cap('F1–F5')}`)}${row('Type a time', 'Ctrl with the stage’s key: type <span class="num">42.31</span> from a stopwatch or lap counter.', `${cap('Ctrl')}+${cap('F1–F5')}`)}${row('Keys while a text field has focus', 'F keys still time while you type a name in Hall Control.', `<button type="button" role="switch" class="sh-sw" data-sh-fields aria-checked="${settings.keysInFields !== false}" aria-label="Keys while a text field has focus"></button>`)}</div>`;
   }
 
+  // ---- the start lights once more, on lamps somewhere else (in the window of what times this stage) ----
+  function repeatHtml(
+    s: SF.RallyStage,
+    draft: SF.StageSource | null,
+    devices: readonly Device[],
+    o: { stages: readonly SF.RallyStage[]; repeats?: readonly SF.LightRepeat[]; say?: string }
+  ): string {
+    const list = o.repeats || [],
+      two = s.type === 'crossover' && s.crossoverMode === 'parallel',
+      at = (k: string) => list.find(x => Repeat.keyOf(x) === k),
+      places = Repeat.places(devices).filter(p => !p.lamps.stage || at(p.device.id + '|' + p.lamps.group)),
+      // (chosen once, and not there any more: it can still be taken off)
+      lost = list.filter(x => !places.some(p => p.device.id === x.device && p.lamps.group === x.group));
+    if (!places.length && !lost.length) return '';
+    const row = (k: string, name: string, small: string, test: boolean) => {
+      const now = at(k),
+        lane = !now ? '' : now.lane ? String(now.lane) : 'all',
+        pick = two
+          ? `<select data-sh-repeat="${esc(k)}" aria-label="${esc(name)}">${[['', 'Off'], ['all', 'Both lanes'], ['1', 'Lane 1'], ['2', 'Lane 2']].map(([v, t]) => `<option value="${v}"${v === lane ? ' selected' : ''}>${t}</option>`).join('')}</select>`
+          : `<input type="checkbox" data-sh-repeat="${esc(k)}"${now ? ' checked' : ''}>`; // prettier-ignore
+      return `<div class="sh-rep"><label class="sh-tick">${pick} <span>${esc(name)} <small>${esc(small)}</small></span></label>${test ? btn(`data-sh-lamptest="${esc(k)}"`, 'Light them', { cls: 'sm ghost' }) : ''}</div>`;
+    };
+    const start = Src.startOf(draft ? Src.apply(s, draft, devices.find(d => d.id === draft.device)?.facts) : s);
+    return `<h4 class="sh-gh">Show the start lights somewhere else too</h4><div class="sh-reps">${places
+      .map(({ device: d, lamps: l }) => {
+        const owner = l.stage && o.stages.find(x => x.id === l.stage),
+          why = l.stage ? `belongs to ${owner ? `stage ${owner.stage}` : 'another stage'}` : !d.connected ? 'not connected' : '';
+        return row(`${d.id}|${l.group}`, `${d.name} · slot ${l.group}`, [Repeat.lampsText(l), why].filter(Boolean).join(' · '), !why);
+      })
+      .join('')}${lost.map(x => row(Repeat.keyOf(x), `${devices.find(d => d.id === x.device)?.name || 'A board that is not known any more'} · slot ${x.group}`, 'has no lamps now', false)).join('')}</div>${o.say ? `<p class="hint">${esc(o.say)}</p>` : ''}<p class="hint">${
+      start === 'standing'
+        ? 'For the audience, or the far side of the track. These lamps only show: the start, the jump start and the times stay with what times the stage, and they can be a moment later.'
+        : 'This stage has no start lights with this start: these lamps only turn red when the car is stopped.'
+    }</p>`; // prettier-ignore
+  }
+
   // ---- what times this stage (a window) ----
   function sourceHtml(
     v: View,
     draft: SF.StageSource | null,
     devices: readonly Device[],
-    o: { stages: readonly SF.RallyStage[]; settings: SF.Settings; limits?: ReturnType<typeof Limits.lines> }
+    o: {
+      stages: readonly SF.RallyStage[];
+      settings: SF.Settings;
+      limits?: ReturnType<typeof Limits.lines>;
+      /** the extra lights as they are chosen now, and why a test of them did not start */
+      repeats?: readonly SF.LightRepeat[];
+      /** only the extra lights are changed: they can be kept, whatever is wrong with the source */
+      changed?: boolean;
+      say?: string;
+    }
   ) {
     const s = v.stage,
       raw = o.stages.find(x => x.id === s.id) || s,
@@ -508,8 +558,9 @@ const StageHwLib = (function (root: any) {
     const unreal = d?.imaginary
       ? `<div class="sh-amb">${ic('alert')}<span><b>With this the rally does not count.</b> Its cars are imaginary: a rally with even one stage like that never counts for a championship, a record or a personal best, also when it was planned as a normal rally.</span></div>`
       : '';
-    const bad = issues.filter(i => i.level === 'bad');
-    return `<header class="sh-dh">${tile(s)}<div><span class="eye">What times this stage</span><h3>${esc(s.name)}</h3></div></header><div class="sh-db"><div class="sh-picks">${cards}</div>${roles ? `<h4 class="sh-gh">Its sensors</h4><div class="sh-roleset">${roles}</div>` : ''}${outputs ? `<h4 class="sh-gh">What the board does here</h4><div class="sh-ticks">${outputs}</div>` : ''}${unreal}${flying}${bad.map(i => `<div class="sh-amb">${ic('alert')}<span>${esc(i.text)}.</span></div>`).join('')}${limitsHtml(o.limits || [], 'What it does not do here')}</div><footer class="sh-df">${v.source ? btn('data-sh-none', 'Nothing times it', { cls: 'ghost' }) : ''}<span class="sp"></span>${btn('data-sh-cancel', 'Cancel', { cls: '' })}${btn('data-sh-save', 'Use this', { cls: 'primary', off: !draft || bad.length > 0 })}</footer>`;
+    const bad = issues.filter(i => i.level === 'bad'),
+      extra = repeatHtml(raw, draft, devices, o);
+    return `<header class="sh-dh">${tile(s)}<div><span class="eye">What times this stage</span><h3>${esc(s.name)}</h3></div></header><div class="sh-db"><div class="sh-picks">${cards}</div>${roles ? `<h4 class="sh-gh">Its sensors</h4><div class="sh-roleset">${roles}</div>` : ''}${outputs ? `<h4 class="sh-gh">What the board does here</h4><div class="sh-ticks">${outputs}</div>` : ''}${unreal}${flying}${extra}${bad.map(i => `<div class="sh-amb">${ic('alert')}<span>${esc(i.text)}.</span></div>`).join('')}${limitsHtml(o.limits || [], 'What it does not do here')}</div><footer class="sh-df">${v.source ? btn('data-sh-none', 'Nothing times it', { cls: 'ghost' }) : ''}<span class="sp"></span>${btn('data-sh-cancel', 'Cancel', { cls: '' })}${btn('data-sh-save', 'Use this', { cls: 'primary', off: !o.changed && (!draft || bad.length > 0) })}</footer>`;
   }
 
   // ---- adding a device (a window) ----

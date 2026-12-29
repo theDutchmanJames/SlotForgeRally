@@ -56,6 +56,7 @@ const KEPT: { name: string; minutes?: number }[] = [
   // timing hardware (made-up devices, no port is opened)
   { name: 'timing-desk', minutes: 10 },
   { name: 'rally-board', minutes: 10 },
+  { name: 'extra-lights', minutes: 10 },
   { name: 'interfaces' },
   { name: 'ds-timing' },
   { name: 'hardware-update' }
@@ -75,7 +76,7 @@ const APART: Record<string, string> = {
   'sqlite-volume.cts': 'a measurement of the storage with a very large database',
   'sqlite-volume-app.cts': 'a measurement of the storage with a very large database',
   'sqlite-write-scale.cts': 'a measurement of the storage with a very large database',
-  'widget-engine-suite.cts': 'runs the unit tests with a log for each',
+  'widget-engine-suite.cts': 'runs the unit tests with a log for each'
 };
 
 /** what the checks load */

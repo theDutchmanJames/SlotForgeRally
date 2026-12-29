@@ -24,14 +24,14 @@ const StageHwView = (() => {
     if (typeof MainBar !== 'undefined') MainBar.lights();
   }
   // saves what times the stages, unless a car is on a stage that would get another source (false)
-  async function sourcesNow(map: Record<string, SF.StageSource>): Promise<boolean> {
+  async function sourcesNow(map: Record<string, SF.StageSource>, more: Partial<SF.Settings> = {}): Promise<boolean> {
     const no = StageSources.refused(settings(), map);
     if (no.length) {
       await Dialog.alert(no.map(x => x.why).join('\n'), { title: 'Not while a car is on the stage' });
       draw();
       return false;
     }
-    await save({ stageSources: map });
+    await save({ ...more, stageSources: map });
     return true;
   }
 
@@ -190,7 +190,11 @@ const StageHwView = (() => {
     if (!v) return done?.();
     const stages = StageSources.stages(),
       raw = stages.find(s => s.id === id)!;
-    let map = { ...(settings().stageSources || {}) };
+    let map = { ...(settings().stageSources || {}) },
+      repeats = LightRepeat.of(settings(), id),
+      say = ''; // why the extra lights could not be lit
+    const changedLights = () => JSON.stringify(repeats) !== JSON.stringify(LightRepeat.of(settings(), id)),
+      onlyLights = () => changedLights() && JSON.stringify(map[id]) === JSON.stringify(settings().stageSources?.[id]);
     const d = document.createElement('dialog');
     d.className = 'appdlg sh sh-dlg wide';
     const drawIt = () =>
@@ -199,7 +203,12 @@ const StageHwView = (() => {
         StageHw.sourceHtml(v, map[id]?.device ? map[id] : null, Devices.all(), {
           stages,
           settings: settings(),
-          limits: limitsOf([StageSources.view(raw, { ...settings(), stageSources: map })])
+          repeats,
+          changed: onlyLights(),
+          say,
+          limits: limitsOf([
+            StageSources.view(raw, { ...settings(), stageSources: map, lightRepeats: LightRepeat.set(settings(), id, repeats) })
+          ])
         })
       );
     const close = () => {
@@ -213,6 +222,15 @@ const StageHwView = (() => {
     d.onchange = ev => {
       const t = ev.target as HTMLInputElement & HTMLSelectElement,
         src = map[id];
+      if (t.dataset.shRepeat) {
+        const [device, group] = t.dataset.shRepeat.split('|'),
+          tick = (ev.target as HTMLElement).nodeName === 'INPUT',
+          on = tick ? t.checked : !!t.value,
+          lane = tick ? 0 : Number(t.value) || 0; // ('all': both)
+        repeats = repeats.filter(x => LightRepeat.keyOf(x) !== t.dataset.shRepeat);
+        if (on) repeats = [...repeats, { device, group, ...(lane ? { lane: lane as SF.RallyLane } : {}) }];
+        return drawIt();
+      }
       if (t.name === 'sh-source') return change({ device: t.value });
       if (t.dataset.shRole !== undefined) {
         const r = StageSources.beams(raw)[Number(t.dataset.shRole)],
@@ -231,9 +249,19 @@ const StageHwView = (() => {
         await sourcesNow(StageSources.assign(settings(), raw, null, stages));
         return done?.();
       }
+      if (b.dataset.shLamptest) {
+        const [device, group] = b.dataset.shLamptest.split('|'),
+          r = Devices.get(device)?.testLamps?.(group);
+        say = r?.text || '';
+        return drawIt();
+      }
       if (b.hasAttribute('data-sh-save')) {
+        const lights = changedLights() ? { lightRepeats: LightRepeat.set(settings(), id, repeats) } : {},
+          only = onlyLights();
         close();
-        await useSource(id, map);
+        // (both or neither: a source that may not change now keeps the lights as they were too)
+        if (only) await save(lights);
+        else await useSource(id, map, lights);
         done?.();
       }
     };
@@ -245,10 +273,10 @@ const StageHwView = (() => {
     drawIt();
     d.showModal();
   }
-  async function useSource(id: string, map: Record<string, SF.StageSource>) {
+  async function useSource(id: string, map: Record<string, SF.StageSource>, more: Partial<SF.Settings> = {}) {
     const src = map[id],
       dev = Devices.get(src?.device);
-    if (!(await sourcesNow(map))) return;
+    if (!(await sourcesNow(map, more))) return;
     await dev?.prepare?.(src.roles);
     if (dev?.facts.virtual && !dev.connected) await dev.connect?.();
     if (testAt === id) startTest(id);

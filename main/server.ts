@@ -32,7 +32,8 @@ const PRIVATE_KEYS = [
   'dsDevice',
   'liveScreens', // (Rally: the monitors of this computer; a browser screen asks for its own at /api/screen)
   'devices',
-  'stageSources'
+  'stageSources',
+  'lightRepeats'
 ];
 const PRIVATE_SETTING = /^(net[A-Z]\w*|autoBackup\w*)$|(password|token|secret|folder|path)$/i;
 // o: { root (the renderer folder), appRoot (holds node_modules), schema, getSettings(), list(entity), customFields(entity), rally (rally-net.ts) }

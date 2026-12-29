@@ -209,6 +209,30 @@ declare namespace SF {
     setBlackout?(input: string, ms: number): Promise<unknown> | unknown;
     /** what is wrong, or worth a look, with a stage on this device that only the device itself can tell */
     issues?(stage: RallyStage, src: StageSource, cfg: RallyStageCfg): Pick<StageIssue, 'level' | 'text'>[];
+    /** its groups of start lights */
+    lamps?(): DeviceLamps[];
+    /** lets a group that is of no stage show this ('0', '1'–'5', 'G', 'S'); true: the device says that it does */
+    showLamps?(group: string, state: string): boolean;
+    /** what the start lights of a stage it times show now; null: it has none there, or cannot say */
+    lampsOf?(stage: number, lane?: number): string | null;
+    /** lights a group for a moment, to see which lamps they are */
+    testLamps?(group: string): { ok: boolean; text: string };
+  }
+  /** a group of start lights of a device (DeviceInstance.lamps) */
+  interface DeviceLamps {
+    /** the group of pins: '2' */
+    group: string;
+    reds: number;
+    green: boolean;
+    /** the stage (its id) that has these lights as its own: they show nothing else */
+    stage: string;
+  }
+  /** (settings.lightRepeats, by the id of the stage) lamps somewhere else that show the start lights of a stage too (lightrepeat.ts) */
+  interface LightRepeat {
+    device: string;
+    group: string;
+    /** two cars at once: of this lane only */
+    lane?: RallyLane;
   }
   /** a kind of device as it registers itself (Devices.register) */
   interface DeviceKind {
@@ -261,7 +285,8 @@ declare namespace SF {
       | 'board'
       | 'notConnected'
       | 'device'
-      | 'notTested';
+      | 'notTested'
+      | 'repeat';
     text: string;
     role?: RallyRoleAt;
   }
@@ -277,6 +302,8 @@ declare namespace SF {
     /** its backup key, and whether the key times the stage now (as its source, or because the source does not answer) */
     key: string;
     keyNow: boolean;
+    /** the devices with lamps that show its start lights too */
+    repeats: string[];
   }
   /** what the hall says about a stage while an event runs (StageSources.setProvider live) */
   interface StageLive {

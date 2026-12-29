@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (not released yet)
+
+**New**
+
+- **Extra start lights**: lamps of a Rally board can show the start lights of any stage once more, for the audience or the far side of a large track. That includes stages timed by a DS, a Trackmate or the keys. Off until you choose it, under what times the stage. These lamps only show: losing that board never stops or delays a run. The sketch is unchanged.
+
+Not tried yet: this on a real board.
+
 ## 0.2.0
 
 2026-12-25. What works on which timing hardware was checked for every feature, with simulated hardware. What was wrong is right now, and the app says what your hardware cannot do.

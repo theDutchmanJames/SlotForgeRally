@@ -347,6 +347,7 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'rallyboarddraw.js',
   'rallywiring.js',
   'devicefacts.js',
+  'lightrepeat.js',
   'stagelimits.js',
   'helpview.js',
   'help.js',

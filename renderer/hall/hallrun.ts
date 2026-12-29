@@ -543,11 +543,32 @@ const HallRunLib = (function (root: any) {
       say(stage, o.error || 'The last press of the key does not count any more.', o.error ? 'warn' : 'info');
       return o;
     }
+    // The lamps that show the lights of a stage somewhere else. One that is lost is said once, and never over something that matters more.
+    const extraGone = new Set<number>();
+    let extraAt = -Infinity;
+    function extraLights(now: number) {
+      if (!timing) return;
+      timing.extraLights(n =>
+        (hall.desk(n) ? [hall.desk(n)] : [hall.desk(n, 1), hall.desk(n, 2)]).flatMap(d =>
+          d ? [{ view: d.view(now), stopped: !!d.data.powerStopped }] : []
+        )
+      );
+      if (now - extraAt < 1e6) return;
+      extraAt = now;
+      const gone = timing.extraLost();
+      for (const n of extraGone) if (!gone.some(x => x.stage === n)) extraGone.delete(n);
+      for (const x of gone)
+        if (!extraGone.has(x.stage) && !says.has(x.stage)) {
+          extraGone.add(x.stage);
+          say(x.stage, x.text, 'warn');
+        }
+    }
     function tick() {
       const now = time.nowUs();
       timing?.tick(now);
       lostLights();
       take(hall.tick(now));
+      extraLights(now);
       for (const [s, m] of says)
         if (m.untilUs <= now) {
           says.delete(s);
