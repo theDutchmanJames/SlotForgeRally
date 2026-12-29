@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.3.0 (not released yet)
+## 0.3.0
+
+2026-12-29. Start lights where people can see them, and a DS that comes back on the right port.
 
 **New**
 

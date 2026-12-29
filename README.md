@@ -12,7 +12,7 @@ SlotForge Rally is a desktop app for slot car **rally**: one driver on a stage a
 
 Use it to practise at home or for a full club night, with live displays on a second monitor, TV or phone. What clubs disagree about is a setting, so the rally follows your rules.
 
-> **Before you connect a stage:** version 0.2.0 is tested with simulated cars and hardware. No club has used the app yet, and no real timing board has been connected to it. Test your wiring, and above all the hall stop and the stage power, before you drive a rally with it.
+> **Before you connect a stage:** version 0.3.0 is tested with simulated cars and hardware. No club has used the app yet, and no real timing board has been connected to it. Test your wiring, and above all the hall stop and the stage power, before you drive a rally with it.
 
 [Download Rally](https://github.com/theDutchmanJames/SlotForgeRally/releases/latest) · [See the app](#pictures-of-the-app) · [Explore the features](#features-and-functionality) · [How to install](#how-to-install) · [Report a problem](#reporting-problems)
 
@@ -110,7 +110,7 @@ Choose what times each stage in **App Settings → Timing Hardware**. Several de
 
 | Source | Support in this version |
 | --- | --- |
-| SlotForge Rally board | An Arduino Mega 2560 (4 stages), Uno R3 or Nano V3 (2) or a classic ESP32 (3): beams, splits, start lights, track power and a marshal button, for every kind of stage. The sketch comes with the app. Not yet tried on a real board. |
+| SlotForge Rally board | An Arduino Mega 2560 (4 stages), Uno R3 or Nano V3 (2) or a classic ESP32 (3): beams, splits, start lights, track power and a marshal button, for every kind of stage. Free lamps can repeat the start lights of any stage. The sketch comes with the app. Not yet tried on a real board. |
 | DS Electronics | DS-030, DS-200, DS-200b, DS-300 and DS-300 RC, for lap loops, with a standing start (lights on the screen) or a flying start. No splits. Not yet tried in a rally. |
 | Trackmate | Lap loops and stages from a start to a finish, with splits, with a standing start (lights on the screen) or a flying start. Not yet tried in a rally. |
 | Keyboard | Every kind of stage by hand, and the backup of every device. |
